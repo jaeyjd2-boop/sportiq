@@ -483,7 +483,7 @@ def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "") 
         '<div class="line-row"><span class="line-num">② 변수체크</span><input id="qpLine2" class="inp" type="text" maxlength="200" placeholder="주전 결장, 연전 체력 부담, 홈/원정 환경 변수" required /></div>'
         '<div class="line-row"><span class="line-num">③ 최종픽</span><input id="qpLine3" class="inp" type="text" maxlength="200" placeholder="최종 선택 방향과 예상 스코어 결론" required /></div>'
         f'<div class="meter-bar" id="qpSeoMeter"><span>검색 색인 품질 게이지: <strong id="qpCharCount">0</strong> / {MIN_INDEXABLE_CHARS}자</span><span id="qpSeoBadge" class="meter-warn">45자 이상 작성 시 Google 색인 + 사이트맵 자동 등재</span></div>'
-        '<div class="grid-2" style="margin-bottom:12px"><div><label class="lbl" for="qpAuthor">닉네임 (2~20자)</label><input id="qpAuthor" class="inp" type="text" maxlength="20" placeholder="예: 북런던전술가" required /></div>'
+        '<div class="grid-2" style="margin-bottom:12px"><div><label class="lbl" for="qpAuthor">닉네임 (2~20자)</label><input id="qpAuthor" class="inp" type="text" maxlength="20" placeholder="예: 북런던전술가" required /><label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:.78rem;color:var(--sub);cursor:pointer"><input type="checkbox" id="qpRememberAuthor" checked style="accent-color:#539bf5" /> 다음에도 이 닉네임 자동 입력 (3전 공인 리더보드 누적용)</label></div>'
         '<div><label class="lbl" for="qpPin">삭제용 4자리 숫자 PIN</label><input id="qpPin" class="inp" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="숫자 4자리 (예: 1234)" required /></div></div>'
         '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><span class="sub" style="font-size:.8rem">가입 없이 즉시 등록 · 영구 고유 URL 생성</span><button type="submit" class="btn-primary" id="qpSubmitBtn">3줄 퀵 픽 등록하기 →</button></div>'
         '<div id="qpFormMsg" class="toast-msg" role="status" aria-live="polite"></div></form></section>'
@@ -492,18 +492,22 @@ def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "") 
         'var group=document.getElementById("qpPickGroup"),codeInp=document.getElementById("qpPickCode");if(group&&codeInp){group.addEventListener("click",function(e){var btn=e.target.closest("[data-pick-code]");if(!btn)return;codeInp.value=btn.getAttribute("data-pick-code");Array.prototype.forEach.call(group.querySelectorAll(".pick-pill"),function(b){b.classList.toggle("active",b===btn);});});}'
         f'var l1=document.getElementById("qpLine1"),l2=document.getElementById("qpLine2"),l3=document.getElementById("qpLine3"),cntEl=document.getElementById("qpCharCount"),badgeEl=document.getElementById("qpSeoBadge");function syncMeter(){{var raw=((l1&&l1.value)||"")+((l2&&l2.value)||"")+((l3&&l3.value)||"");var n=raw.replace(/\\s+/g,"").length;if(cntEl)cntEl.textContent=String(n);if(badgeEl){{if(n>={MIN_INDEXABLE_CHARS}){{badgeEl.className="meter-ok";badgeEl.textContent="✓ Google 색인(index, follow) 및 사이트맵 자동 등재 충족";}}else{{badgeEl.className="meter-warn";badgeEl.textContent=({MIN_INDEXABLE_CHARS}-n)+"자 더 입력하면 검색 색인 대상이 됩니다";}}}}}}'
         '[l1,l2,l3].forEach(function(el){if(el)el.addEventListener("input",syncMeter);});var form=document.getElementById("qpWriteForm"),msg=document.getElementById("qpFormMsg");'
-        'if(form){form.addEventListener("submit",function(e){e.preventDefault();var btn=document.getElementById("qpSubmitBtn");if(btn)btn.disabled=true;fetch("/api/picks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({league:lgSel.value,match_label:mInp.value.trim(),pick_code:codeInp.value,confidence:parseInt(document.getElementById("qpConf").value||"4",10),headline:document.getElementById("qpHeadline").value.trim(),line1_reason:l1.value.trim(),line2_factor:l2.value.trim(),line3_pick:l3.value.trim(),author_name:document.getElementById("qpAuthor").value.trim(),pin:document.getElementById("qpPin").value.trim(),website:form.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});}).then(function(res){if(btn)btn.disabled=false;if(!res.ok){msg.style.color="#da8b93";msg.textContent=(res.data&&res.data.detail)||"입력 항목을 다시 확인해 주세요.";return;}msg.style.color="#22c55e";msg.textContent="등록 완료! 고유 페이지로 이동합니다...";window.location.href=res.data.url;}).catch(function(){if(btn)btn.disabled=false;msg.style.color="#da8b93";msg.textContent="네트워크 오류가 발생했습니다.";});});}})();</script>'
+        'var auInp=document.getElementById("qpAuthor"),remChk=document.getElementById("qpRememberAuthor"),NICK_KEY="sportiq_saved_author_v1";try{var savedNick=localStorage.getItem(NICK_KEY);if(savedNick&&auInp&&!auInp.value)auInp.value=savedNick;if(remChk){remChk.addEventListener("change",function(){try{if(!remChk.checked)localStorage.removeItem(NICK_KEY);else if(auInp&&auInp.value.trim())localStorage.setItem(NICK_KEY,auInp.value.trim());}catch(e){}});}}catch(e){}if(form){form.addEventListener("submit",function(e){e.preventDefault();var btn=document.getElementById("qpSubmitBtn");if(btn)btn.disabled=true;var auVal=auInp?auInp.value.trim():"";try{if(remChk&&remChk.checked&&auVal)localStorage.setItem(NICK_KEY,auVal);else if(remChk&&!remChk.checked)localStorage.removeItem(NICK_KEY);}catch(err){}fetch("/api/picks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({league:lgSel.value,match_label:mInp.value.trim(),pick_code:codeInp.value,confidence:parseInt(document.getElementById("qpConf").value||"4",10),headline:document.getElementById("qpHeadline").value.trim(),line1_reason:l1.value.trim(),line2_factor:l2.value.trim(),line3_pick:l3.value.trim(),author_name:auVal,pin:document.getElementById("qpPin").value.trim(),website:form.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});}).then(function(res){if(btn)btn.disabled=false;if(!res.ok){msg.style.color="#da8b93";msg.textContent=(res.data&&res.data.detail)||"입력 항목을 다시 확인해 주세요.";return;}msg.style.color="#22c55e";msg.textContent="등록 완료! 고유 페이지로 이동합니다...";window.location.href=res.data.url;}).catch(function(){if(btn)btn.disabled=false;msg.style.color="#da8b93";msg.textContent="네트워크 오류가 발생했습니다.";});});}})();</script>'
     )
 
 
 def _pick_card_html(p: Dict[str, Any]) -> str:
     lg_name, pick_label = ALLOWED_LEAGUES.get(p["league"], p["league"]), PICK_CHOICES.get(p["pick_code"], p["pick_code"])
-    author_href = f"/picks/author/{urllib.parse.quote(str(p['author_slug']), safe='')}"
+    a_slug = str(p.get("author_slug") or "").strip().lower()
+    author_href = f"/picks/author/{urllib.parse.quote(a_slug, safe='')}"
     return (
-        f'<article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(p["match_label"])}</span><span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
+        f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}">'
+        f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(p["match_label"])}</span><span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
-        f'<div class="meta-row"><span>작성자 <a href="{_e(author_href)}">{_e(p["author_name"])}</a> · {_e(_fmt_kst_human(p["created_at"]))}</span><span>공감 {int(p.get("likes_count") or 0)} · 댓글 {int(p.get("comments_count") or 0)} · 조회 {int(p.get("views_count") or 0)}</span></div></article>'
+        f'<div class="meta-row"><span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px">작성자 <a href="{_e(author_href)}">{_e(p["author_name"])}</a>'
+        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(a_slug)}" data-follow-name="{_e(p["author_name"])}" style="padding:2px 8px;font-size:.74rem;border-radius:999px">☆ 관심</button>'
+        f'· {_e(_fmt_kst_human(p["created_at"]))}</span><span>공감 {int(p.get("likes_count") or 0)} · 댓글 {int(p.get("comments_count") or 0)} · 조회 {int(p.get("views_count") or 0)}</span></div></article>'
     )
 
 
@@ -561,18 +565,31 @@ def _prefill_jump_js(prefill: str) -> str:
 
 
 def _pick_sister_html(pick: Dict[str, Any]) -> str:
-    """"이 경기 더 보기" under a pick: the same match on ergrow / zynktv / 경기판, when it is found."""
+    """"이 경기 더 보기" under a pick: canonical /match/{slug} hub + ergrow / zynktv / 경기판."""
+    links: Dict[str, Optional[str]] = {}
     try:
         from app.sportiq_sister_links import links_for_pick
         created = datetime.fromisoformat(str(pick.get("created_at") or ""))
         links = links_for_pick(str(pick.get("league") or ""), str(pick.get("match_label") or ""), created)
     except Exception:
-        return ""
-    inner = _sister_links_html(links)
+        links = {}
+    hub_btn = ""
+    try:
+        from app import sportiq_pro_hub as ph
+        from app import sportiq_pick_ledger as pl
+        h, a = pl._split_matchup(str(pick.get("match_label") or ""))
+        if h and a:
+            for m in ph.list_persisted_matches(limit=120):
+                if pl._teams_match(h, a, m["home_team"], m["away_team"]):
+                    hub_btn = f'<a href="{_e(m["canonical_path"])}">🏟️ 정규 매치 허브 · 실시간 투표</a>'
+                    break
+    except Exception:
+        hub_btn = ""
+    inner = hub_btn + _sister_links_html(links)
     if not inner:
         return ""
     return (f'<section class="card" aria-labelledby="qpSisterTitle"><h2 id="qpSisterTitle">🔗 이 경기 더 보기</h2>'
-            f'<p class="sub" style="margin-bottom:10px">{_e(pick["match_label"])} 경기의 분석, 전적·기록, 중계·시청 정보를 이어서 확인해 보세요.</p><div class="sis-links">{inner}</div></section>')
+            f'<p class="sub" style="margin-bottom:10px">{_e(pick["match_label"])} 경기의 정규 매치 허브, 분석, 전적·기록, 중계·시청 정보를 이어서 확인해 보세요.</p><div class="sis-links">{inner}</div></section>')
 
 
 class QuickPickCreateIn(BaseModel):
@@ -614,9 +631,19 @@ def ssr_picks_hub(request: Request):
     except Exception:
         pass
     picks = list_recent_picks(league=active_lg, limit=25)
-    chips = [f'<a class="filter-chip{" active" if not active_lg else ""}" href="/picks">전체 리그</a>'] + [f'<a class="filter-chip{" active" if active_lg == c else ""}" href="/picks?league={c}">{_e(n)}</a>' for c, n in ALLOWED_LEAGUES.items()]
+    chips = (
+        [f'<a class="filter-chip{" active" if not active_lg else ""}" href="/picks" id="qpAllChip">전체 리그</a>']
+        + ['<button type="button" class="filter-chip" id="qpFollowFilterBtn" style="cursor:pointer;color:#ffd166">★ 관심 예측가 (<span id="qpFollowCnt">0</span>)</button>']
+        + [f'<a class="filter-chip{" active" if active_lg == c else ""}" href="/picks?league={c}">{_e(n)}</a>' for c, n in ALLOWED_LEAGUES.items()]
+    )
     cards = "".join(_pick_card_html(p) for p in picks) or '<div class="card"><p class="sub">아직 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측 퀵 픽을 남겨 보세요!</p></div>'
-    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{cards}</section>'
+    follow_empty = '<div class="card" id="qpFollowEmpty" style="display:none"><p class="sub">아직 관심 등록한 예측가가 없거나 현재 목록에 해당 작성자의 픽이 없습니다. 각 카드의 <strong>☆ 관심</strong> 버튼이나 <a href="/leaderboard">실측 리더보드</a>에서 관심 예측가를 선택해 보세요.</p></div>'
+    follow_js = (
+        '<script>(function(){try{var KEY="sportiq_followed_authors_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),emptyEl=document.getElementById("qpFollowEmpty");'
+        'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);var shown=0;document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var vis=(!onlyFollowed||!!map[s]);card.style.display=vis?"":"none";if(vis)shown++;});document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});if(emptyEl)emptyEl.style.display=(onlyFollowed&&shown===0)?"":"none";}'
+        'document.addEventListener("click",function(e){var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
+    )
+    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks")])
     col_ld = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "SportIQ 승부예측 3줄 퀵 픽 라운지", "url": f"{SITE}/picks", "inLanguage": "ko-KR", "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "url": f"{SITE}/picks/{p['id']}", "name": p["headline"]} for i, p in enumerate(picks[:15], start=1)]}}
     html_out = _render_ssr_shell(canonical_path="/picks", title="승부예측 3줄 퀵 픽 라운지 · 경기별 한줄 근거 커뮤니티 | SportIQ", description="EPL·K리그1·NBA·MLB 오늘 경기의 핵심 근거, 결장 변수, 최종 승부픽을 3줄로 공유하는 실시간 스포츠 토론 포럼입니다.", robots=NOINDEX if has_query else INDEX_ROBOTS, ld_blocks=[crumbs, col_ld], body_html=body)
@@ -635,7 +662,7 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (display_name, f"{SITE}{canon_path}")])
     from app import sportiq_pick_ledger as _pl_au
     _pl_au.settle_pending_picks(force=False)
-    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + "".join(_pick_card_html(p) for p in picks)
+    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
 
@@ -668,7 +695,7 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         '<textarea id="qpCmtBody" class="inp" rows="2" maxlength="450" placeholder="경기에 대한 추가 의견이나 반론을 남겨 주세요." required style="margin-bottom:8px"></textarea><button type="submit" class="btn-primary">댓글 등록</button><div id="qpCmtMsg" class="toast-msg" role="status"></div></form></section>'
         f'<script>(function(){{var pid={pick_id},likeBtn=document.getElementById("qpLikeBtn"),actMsg=document.getElementById("qpActionMsg");if(likeBtn){{likeBtn.addEventListener("click",function(){{fetch("/api/picks/"+pid+"/like",{{method:"POST"}}).then(function(r){{return r.json();}}).then(function(d){{if(typeof d.likes_count==="number")document.getElementById("qpLikeCnt").textContent=String(d.likes_count);actMsg.style.color=d.added?"#22c55e":"#ffd166";actMsg.textContent=d.added?"공감이 반영되었습니다!":"이미 공감한 게시글입니다.";}});}});}}'
         'var delBtn=document.getElementById("qpDelBtn");if(delBtn){delBtn.addEventListener("click",function(){var pin=(document.getElementById("qpDelPin").value||"").trim();if(!/^\\d{4}$/.test(pin)){actMsg.style.color="#ff6372";actMsg.textContent="4자리 숫자 PIN을 입력해 주세요.";return;}fetch("/api/picks/"+pid,{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:pin})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){actMsg.style.color="#ff6372";actMsg.textContent=res.d.detail||"삭제 실패";return;}window.location.href="/picks";});});}'
-        'var cForm=document.getElementById("qpCommentForm"),cMsg=document.getElementById("qpCmtMsg");if(cForm){cForm.addEventListener("submit",function(e){e.preventDefault();fetch("/api/picks/"+pid+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({author_name:document.getElementById("qpCmtAuthor").value.trim(),pin:document.getElementById("qpCmtPin").value.trim(),body:document.getElementById("qpCmtBody").value.trim(),website:cForm.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){cMsg.style.color="#ff6372";cMsg.textContent=res.d.detail||"댓글 등록 실패";return;}window.location.reload();});});}})();</script>'
+        'try{var sn=localStorage.getItem("sportiq_saved_author_v1"),ca=document.getElementById("qpCmtAuthor");if(sn&&ca&&!ca.value)ca.value=sn;}catch(e){}var cForm=document.getElementById("qpCommentForm"),cMsg=document.getElementById("qpCmtMsg");if(cForm){cForm.addEventListener("submit",function(e){e.preventDefault();fetch("/api/picks/"+pid+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({author_name:document.getElementById("qpCmtAuthor").value.trim(),pin:document.getElementById("qpCmtPin").value.trim(),body:document.getElementById("qpCmtBody").value.trim(),website:cForm.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){cMsg.style.color="#ff6372";cMsg.textContent=res.d.detail||"댓글 등록 실패";return;}window.location.reload();});});}})();</script>'
     )
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (pick["headline"], f"{SITE}{canon_path}")])
     forum_ld = build_discussion_forum_jsonld(pick, comments, author_post_count=author_total)

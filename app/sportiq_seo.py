@@ -157,7 +157,7 @@ _CSS = (
 )
 
 
-def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dict[str, Any]] = None) -> str:
+def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dict[str, Any]] = None, og_image: str = "") -> str:
     import json
 
     url = SITE + path
@@ -191,13 +191,14 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
         f'<meta property="og:title" content="{_e(title)}" />\n'
         f'<meta property="og:description" content="{_e(desc)}" />\n'
         f'<meta property="og:url" content="{_e(url)}" />\n'
-        f'<meta property="og:image" content="{SITE}/og-cover.png?v=28" />\n'
+        f'<meta property="og:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n'
         '<meta name="theme-color" content="#ff4d5e" />\n'
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />\n'
         '<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />\n'
         '<meta name="twitter:card" content="summary_large_image" />\n'
         f'<meta name="twitter:title" content="{_e(title)}" />\n'
         f'<meta name="twitter:description" content="{_e(desc)}" />\n'
+        f'<meta name="twitter:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n'
         '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />\n'
         '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />\n'
         '<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n'
