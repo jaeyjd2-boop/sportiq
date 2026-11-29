@@ -319,8 +319,8 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
                 a = tp.korean_name(g["away"]["name"], sport) or g["away"]["name"]
                 samples.append(f"{lg_name} {h} {g['hs']}-{g['as']} {a}")
         blocks.append(
-            f"<h2>{_e(lg_name)} ({len(lg['games'])}경기)</h2><table><thead><tr><th>홈</th>"
-            f"<th class=\"num\">스코어</th><th>원정</th><th>상태</th></tr></thead><tbody>{''.join(trs)}</tbody></table>"
+            f"<h2>{_e(lg_name)} ({len(lg['games'])}경기)</h2><div class='tbl-scroll'><table><thead><tr><th>홈</th>"
+            f"<th class=\"num\">스코어</th><th>원정</th><th>상태</th></tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
         )
     if not blocks:
         blocks.append('<p class="note">이 날짜에 끝난 주요 리그 경기가 없습니다.</p>')
@@ -331,6 +331,8 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     if next_d < today_kst():
         nav.append(f'<a href="/livescore/{next_d.isoformat()}">{_e(date_ko(next_d))} 결과 →</a>')
     nav.append('<a href="/livescore">오늘 라이브스코어</a>')
+    nav.append('<a href="/matches">매치 허브</a>')
+    nav.append('<a href="/leaderboard">리더보드</a>')
     wd = WD_KO[day.weekday()]
     title = f"{date_ko(day)} 스포츠 경기 결과·최종 스코어 | SportIQ"
     desc = f"{date_ko(day)}({wd}) 끝난 {finished}경기 결과" + (f": {', '.join(samples)} 등." if samples else ".")

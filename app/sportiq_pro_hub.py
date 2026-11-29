@@ -741,10 +741,32 @@ def page_tools_tactical_board(request: Request) -> HTMLResponse:
 # ---------------------------------------------------------------------------
 # 5. Stage 3 — Canonical SSR Match Hub (/matches & /match/{slug})
 # ---------------------------------------------------------------------------
+def _count_picks_by_match(matches: List[Dict[str, Any]]) -> Dict[str, int]:
+    counts: Dict[str, int] = {}
+    if not matches:
+        return counts
+    try:
+        from app import sportiq_quick_picks as qp
+        from app import sportiq_pick_ledger as pl
+        picks = qp.list_recent_picks(limit=80) or []
+        for pk in picks:
+            pk_mk = str(pk.get("match_key") or "").strip()
+            ph, pa = pl._split_matchup(str(pk.get("match_label") or ""))
+            for m in matches:
+                mk = str(m.get("match_key") or "")
+                if (pk_mk and pk_mk == mk) or (ph and pa and pl._teams_match(ph, pa, m["home_team"], m["away_team"])):
+                    counts[mk] = counts.get(mk, 0) + 1
+                    break
+    except Exception:
+        pass
+    return counts
+
+
 @router.api_route("/matches", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_matches_hub(request: Request) -> HTMLResponse:
     matches = harvest_live_matches()
     top3 = select_bowling_pin_top3(matches)
+    pick_counts = _count_picks_by_match(matches[:80])
     _e = seo._e
 
     pin_html = ""
@@ -752,28 +774,77 @@ def page_matches_hub(request: Request) -> HTMLResponse:
         cards = []
         for m in top3:
             sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
+            pcnt = pick_counts.get(str(m["match_key"]), 0)
+            pk_txt = f" · 🎯 픽 {pcnt}건" if pcnt > 0 else ""
             cards.append(
                 f'<section class="ph-card"><p class="muted">{_e(m["league"])} · {_e(m["status_text"])}</p>'
                 f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} {sc} {_e(m["away_team"])}</a></h2>'
-                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 {int(m["total_votes"])}표</p>'
+                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 {int(m["total_votes"])}표{_e(pk_txt)}</p>'
                 f'<p><a class="ph-btn" href="{_e(m["canonical_path"])}">매치 허브 열기</a></p></section>'
             )
         pin_html = f'<h2>오늘의 핵심 빅매치 3선 매치룸</h2><div class="ph-cards">{"".join(cards)}</div>'
 
     if matches:
+        shown = matches[:80]
+        cnt_in = sum(1 for m in shown if str(m.get("state") or "pre") == "in")
+        cnt_pre = sum(1 for m in shown if str(m.get("state") or "pre") == "pre")
+        cnt_post = sum(1 for m in shown if str(m.get("state") or "pre") == "post")
         trs = []
-        for m in matches[:60]:
+        for m in shown:
+            st = str(m.get("state") or "pre").lower()
+            sp_raw = str(m.get("sport") or "soccer").lower()
+            sp_grp = "soccer" if sp_raw in ("soccer", "football") else (sp_raw if sp_raw in ("basketball", "baseball", "hockey", "volleyball") else "other")
             sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
+            pcnt = pick_counts.get(str(m["match_key"]), 0)
+            pk_pill = (
+                f' <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:.75rem;font-weight:700">🎯 픽 {pcnt}</span>'
+                if pcnt > 0 else ""
+            )
+            q_blob = f"{m['league']} {m['home_team']} {m['away_team']}".lower()
             trs.append(
-                f'<tr><td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
-                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a></td>'
+                f'<tr class="mh-row" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
+                f'<td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
+                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}</td>'
                 f'<td class="num">{sc}</td><td class="num">{int(m["total_votes"])}표</td></tr>'
             )
+        filter_bar = (
+            '<div id="mhFilterBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
+            f'<button type="button" class="ph-btn" data-mh-state="all" style="min-height:36px;padding:6px 12px">전체 ({len(shown)})</button>'
+            f'<button type="button" class="ph-btn sec" data-mh-state="in" style="min-height:36px;padding:6px 12px">진행 중 ({cnt_in})</button>'
+            f'<button type="button" class="ph-btn sec" data-mh-state="pre" style="min-height:36px;padding:6px 12px">예정 ({cnt_pre})</button>'
+            f'<button type="button" class="ph-btn sec" data-mh-state="post" style="min-height:36px;padding:6px 12px">종료 ({cnt_post})</button>'
+            '<select id="mhSportFilter" aria-label="종목 필터" style="padding:7px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px">'
+            '<option value="all">전체 종목</option><option value="soccer">축구</option><option value="basketball">농구</option>'
+            '<option value="hockey">아이스하키</option><option value="baseball">야구</option><option value="volleyball">배구</option><option value="other">기타</option>'
+            '</select>'
+            '<input id="mhSearch" type="search" placeholder="팀명·리그 검색 (예: 리버풀, K리그1)" aria-label="팀명 또는 리그 검색" '
+            'style="flex:1;min-width:190px;padding:7px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px" />'
+            '</div>'
+        )
+        filter_js = (
+            "<script>(function(){"
+            "var curSt='all',spEl=document.getElementById('mhSportFilter'),qEl=document.getElementById('mhSearch');"
+            "var rows=Array.prototype.slice.call(document.querySelectorAll('.mh-row'));"
+            "function apply(){var sp=spEl?spEl.value:'all',q=(qEl?qEl.value:'').trim().toLowerCase();"
+            "rows.forEach(function(r){var okSt=(curSt==='all'||r.getAttribute('data-state')===curSt);"
+            "var okSp=(sp==='all'||r.getAttribute('data-sport')===sp);"
+            "var okQ=(!q||(r.getAttribute('data-q')||'').indexOf(q)!==-1);"
+            "r.style.display=(okSt&&okSp&&okQ)?'':'none';});}"
+            "document.querySelectorAll('[data-mh-state]').forEach(function(b){b.addEventListener('click',function(){"
+            "curSt=b.getAttribute('data-mh-state')||'all';"
+            "document.querySelectorAll('[data-mh-state]').forEach(function(x){x.className='ph-btn sec';});"
+            "b.className='ph-btn';apply();});});"
+            "if(spEl)spEl.addEventListener('change',apply);"
+            "if(qEl)qEl.addEventListener('input',apply);"
+            "})();</script>"
+        )
         tbl_html = (
             "<h2>전체 경기 정규 매치 허브</h2>"
-            "<div class='tbl-scroll'><table><thead><tr><th>시간(KST)</th><th>리그</th><th>매치업</th>"
+            + filter_bar
+            + "<div class='tbl-scroll'><table><thead><tr><th>시간(KST)</th><th>리그</th><th>매치업</th>"
             "<th class='num'>스코어</th><th class='num'>실측 투표</th></tr></thead>"
             f"<tbody>{''.join(trs)}</tbody></table></div>"
+            + filter_js
         )
     else:
         tbl_html = '<p class="note">현재 수집된 오늘 경기가 없습니다. 실시간 경기가 열리면 자동으로 매치 허브 주소가 생성됩니다.</p>'
