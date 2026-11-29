@@ -3296,10 +3296,24 @@ _FRONTEND_V22_JS = r'''
       }
     }
 
-    // 2. Locate right-bottom floating dock / pills (IQ중계티비 & AI 아이큐)
+    // 2. Locate right-bottom floating dock / pills (짱돌티비 & AI 아이큐)
     var dockWrapper = document.querySelector("[data-sq-floating-dock='1']");
     var tvFixedEl = document.querySelector("[data-sq-floating-item='tv']");
     var aiFixedEl = document.querySelector("[data-sq-floating-item='ai']");
+    if (!dockWrapper) {
+      var directDock = document.getElementById("sqDualFloatingDock");
+      if (directDock) {
+        dockWrapper = directDock;
+        directDock.setAttribute("data-sq-floating-dock", "1");
+      }
+    }
+    if (!tvFixedEl) {
+      var directTv = document.getElementById("sqDockIqTvBtn");
+      if (directTv && (!dockWrapper || !dockWrapper.contains(directTv))) {
+        tvFixedEl = directTv;
+        directTv.setAttribute("data-sq-floating-item", "tv");
+      }
+    }
     if (document.body && !dockWrapper && (!tvFixedEl || !aiFixedEl)) {
       var allEls = document.body.querySelectorAll("div, aside, nav, section, button, a");
       for (var i = 0; i < allEls.length; i++) {
@@ -3310,7 +3324,7 @@ _FRONTEND_V22_JS = r'''
         if (pos !== "fixed") continue;
         if (el.offsetWidth > 340 || el.offsetHeight > 280) continue;
         var txt = el.textContent || "";
-        var hasTv = txt.indexOf("IQ중계") !== -1;
+        var hasTv = Boolean(el.id === "sqDockIqTvBtn" || (el.querySelector && el.querySelector("#sqDockIqTvBtn")) || txt.indexOf("짱돌티비") !== -1 || txt.indexOf("IQ중계") !== -1);
         var hasAi = txt.indexOf("AI 아이큐") !== -1;
         if (hasTv && hasAi) {
           dockWrapper = el;
@@ -3327,7 +3341,7 @@ _FRONTEND_V22_JS = r'''
           if (pos2 !== "fixed") continue;
           if (el2.offsetWidth > 340 || el2.offsetHeight > 260) continue;
           var txt2 = el2.textContent || "";
-          if (!tvFixedEl && txt2.indexOf("IQ중계") !== -1) {
+          if (!tvFixedEl && (el2.id === "sqDockIqTvBtn" || txt2.indexOf("짱돌티비") !== -1 || txt2.indexOf("IQ중계") !== -1)) {
             tvFixedEl = el2;
             el2.setAttribute("data-sq-floating-item", "tv");
           } else if (!aiFixedEl && txt2.indexOf("AI 아이큐") !== -1) {
@@ -3480,7 +3494,7 @@ _FRONTEND_V22_JS = r'''
         if (!csC || csC.position !== "fixed") return;
         if ((candEl.offsetWidth || 0) > 340 || (candEl.offsetHeight || 0) > 260) return;
         var txC = String(candEl.textContent || "");
-        if (txC.indexOf("IQ중계") !== -1 || txC.indexOf("AI 아이큐") !== -1) {
+        if (candEl.id === "sqDualFloatingDock" || candEl.id === "sqDockIqTvBtn" || (candEl.querySelector && candEl.querySelector("#sqDockIqTvBtn")) || txC.indexOf("짱돌티비") !== -1 || txC.indexOf("IQ중계") !== -1 || txC.indexOf("AI 아이큐") !== -1) {
           candEl.setAttribute("data-sq-dock-min-hidden", "1");
           candEl.style.setProperty("display", "none", "important");
         }
@@ -3491,7 +3505,7 @@ _FRONTEND_V22_JS = r'''
       var minRight = isMobile ? 10 : 14;
       minBtn.setAttribute("aria-expanded", "false");
       minBtn.setAttribute("aria-label", "플로팅 메뉴 펼치기");
-      minBtn.title = "중계 안내 · AI 아이큐 검색 펼치기";
+      minBtn.title = "짱돌티비 · AI 아이큐 검색 펼치기";
       if (minBtn.getAttribute("data-sq-mode") !== "min") {
         minBtn.setAttribute("data-sq-mode", "min");
         minBtn.textContent = "⚡ IQ ▴";

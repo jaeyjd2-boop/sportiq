@@ -444,7 +444,17 @@ _SSR_CSS = (
     ".qp-prob-bar{display:flex;height:11px;border-radius:999px;overflow:hidden;background:#14171c;margin:10px 0;border:1px solid #2e3441}"
     ".qp-prob-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:.88rem;font-variant-numeric:tabular-nums}"
     ".qp-model-cmp{margin-top:10px;padding:10px 12px;border-radius:10px;background:#161920;border:1px solid #343a46;font-size:.87rem;color:var(--sub)}"
-    "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}}"
+    ".qp-settle-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:14px;background:linear-gradient(180deg,#22262e 0%,#1b1f27 100%);border:1px solid #354156;border-radius:14px;max-width:100%;overflow:hidden}"
+    ".qp-settle-badges{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;max-width:100%}"
+    ".qp-settle-pill{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;border-radius:999px;background:#161920;border:1px solid var(--border);color:var(--sub);font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums;max-width:100%;box-sizing:border-box}"
+    ".qp-settle-pill strong{color:var(--txt);font-weight:800}"
+    ".qp-settle-pill.is-settled{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.1);color:#86efac}.qp-settle-pill.is-settled strong{color:#4ade80}"
+    ".qp-settle-pill.is-locked{border-color:rgba(255,209,102,.45);background:rgba(255,209,102,.1);color:#fde68a}.qp-settle-pill.is-locked strong{color:#ffd166}"
+    ".qp-settle-pill.is-open{border-color:rgba(83,155,245,.45);background:rgba(83,155,245,.12);color:#bae6fd}.qp-settle-pill.is-open strong{color:#8ec0ff}"
+    ".qp-settle-sub{color:var(--muted);font-weight:600;font-size:.76rem}"
+    ".qp-settle-cta{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 13px;border-radius:999px;background:rgba(83,155,245,.16);border:1px solid rgba(83,155,245,.55);color:#8ec0ff;font-size:.82rem;font-weight:800;white-space:nowrap;text-decoration:none;box-sizing:border-box;flex-shrink:0}"
+    ".qp-settle-cta:hover{background:var(--accent);color:#14161b;text-decoration:none}"
+    "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}.qp-settle-bar{padding:10px 12px}}"
 )
 
 _GA4_SNIPPET = (
@@ -499,6 +509,14 @@ def _persisted_hub_matches_safe() -> List[Dict[str, Any]]:
         return []
 
 
+def _harvest_hub_matches_safe() -> List[Dict[str, Any]]:
+    try:
+        from app import sportiq_pro_hub as ph
+        return ph.harvest_live_matches() or []
+    except Exception:
+        return []
+
+
 def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
     try:
         from app import sportiq_pick_ledger as pl
@@ -516,7 +534,9 @@ def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str,
             return None
         p_ko = pl._parse_iso_kst(pick.get("kickoff_at"))
         for m in items:
-            if not pl._teams_match(h, a, str(m.get("home_team") or ""), str(m.get("away_team") or "")):
+            mh = str(m.get("home_team") or m.get("home") or "")
+            ma = str(m.get("away_team") or m.get("away") or "")
+            if not pl._teams_match(h, a, mh, ma):
                 continue
             if p_ko:
                 m_ko = ph._parse_match_kickoff_kst(m)
@@ -584,6 +604,10 @@ def _pick_model_forecast_html(pick: Dict[str, Any], match_pool: Optional[List[Di
         from app import sportiq_pro_hub as ph
         matched_m = _find_hub_match_for_pick(pick, match_pool)
         if not matched_m:
+            harvested_pool = _harvest_hub_matches_safe()
+            if harvested_pool:
+                matched_m = _find_hub_match_for_pick(pick, harvested_pool)
+        if not matched_m:
             return ""
         fc = ph._lookup_match_forecast(matched_m)
         if not isinstance(fc, dict) or fc.get("available") is not True:
@@ -591,8 +615,8 @@ def _pick_model_forecast_html(pick: Dict[str, Any], match_pool: Optional[List[Di
     except Exception:
         return ""
 
-    home = str(matched_m.get("home_team") or "홈팀").strip()
-    away = str(matched_m.get("away_team") or "원정팀").strip()
+    home = str(matched_m.get("home_team") or matched_m.get("home") or "홈팀").strip()
+    away = str(matched_m.get("away_team") or matched_m.get("away") or "원정팀").strip()
     model_ver = str(fc.get("model_version") or "poisson-form-v0.2")
     probs = fc.get("probabilities") or {}
     ph_pct = round(float(probs.get("home") or 0.0) * 100, 1)
@@ -882,6 +906,49 @@ class QuickPickDeleteIn(BaseModel):
     pin: str
 
 
+def _settlement_summary_bar_html() -> str:
+    total_cnt = 0
+    settled_cnt = 0
+    hit_cnt = 0
+    locked_pending_cnt = 0
+    open_pre_cnt = 0
+    try:
+        from app import sportiq_pick_ledger as pl
+        pl.ensure_ledger_schema()
+        now_k = datetime.now(KST)
+        with _db_tx() as ctx:
+            rows = _q_all(
+                ctx,
+                "SELECT kickoff_at, settlement_status FROM quick_picks WHERE status != 'deleted'",
+            )
+        total_cnt = len(rows)
+        for r in rows:
+            st = str(r.get("settlement_status") or "pending").strip().lower()
+            if st in ("hit", "miss", "push"):
+                settled_cnt += 1
+                if st == "hit":
+                    hit_cnt += 1
+            elif st == "pending":
+                ko = pl._parse_iso_kst(r.get("kickoff_at"))
+                if ko and now_k >= ko:
+                    locked_pending_cnt += 1
+                else:
+                    open_pre_cnt += 1
+    except Exception:
+        pass
+    return (
+        '<section id="qpSettlementSummaryBar" class="qp-settle-bar" aria-label="실시간 원장 정산 요약">'
+        '<div class="qp-settle-badges">'
+        f'<span class="qp-settle-pill">전체 등록 픽 <strong>{total_cnt}건</strong></span>'
+        f'<span class="qp-settle-pill is-settled">정산 완료 <strong>{settled_cnt}건</strong> <span class="qp-settle-sub">(적중 {hit_cnt}건)</span></span>'
+        f'<span class="qp-settle-pill is-locked">실시간 잠금 · 채점 대기 <strong>{locked_pending_cnt}건</strong></span>'
+        f'<span class="qp-settle-pill is-open">킥오프 전 참여 가능 <strong>{open_pre_cnt}건</strong></span>'
+        '</div>'
+        '<a class="qp-settle-cta" href="/leaderboard">실측 리더보드 보기 →</a>'
+        '</section>'
+    )
+
+
 @router.api_route("/picks", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def ssr_picks_hub(request: Request):
     lg_param = (request.query_params.get("league") or "").strip().upper()
@@ -909,7 +976,7 @@ def ssr_picks_hub(request: Request):
         'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);var shown=0;document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var vis=(!onlyFollowed||!!map[s]);card.style.display=vis?"":"none";if(vis)shown++;});document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});if(emptyEl)emptyEl.style.display=(onlyFollowed&&shown===0)?"":"none";}'
         'document.addEventListener("click",function(e){var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
     )
-    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
+    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _settlement_summary_bar_html() + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks")])
     col_ld = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "SportIQ 승부예측 3줄 퀵 픽 라운지", "url": f"{SITE}/picks", "inLanguage": "ko-KR", "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "url": f"{SITE}/picks/{p['id']}", "name": p["headline"]} for i, p in enumerate(picks[:15], start=1)]}}
     html_out = _render_ssr_shell(canonical_path="/picks", title="승부예측 3줄 퀵 픽 라운지 · 경기별 한줄 근거 커뮤니티 | SportIQ", description="EPL·K리그1·NBA·MLB 오늘 경기의 핵심 근거, 결장 변수, 최종 승부픽을 3줄로 공유하는 실시간 스포츠 토론 포럼입니다.", robots=NOINDEX if has_query else INDEX_ROBOTS, ld_blocks=[crumbs, col_ld], body_html=body)
