@@ -358,7 +358,9 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
 
     body = [
         f'<p class="muted">{_e(lg_ko)} {_e(rank_txt)} · {_e(record)} · '
-        f'<a href="/standings/{_e(league)}">{_e(lg_ko)} 순위표</a></p>'
+        f'<a href="/standings/{_e(league)}">{_e(lg_ko)} 순위표</a> · '
+        f'<a href="/matches">오늘 매치 허브</a> · '
+        f'<a href="/leaderboard">실측 리더보드</a></p>'
     ]
     if nxt:
         n = nxt[0]
@@ -376,6 +378,7 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
         )
     else:
         body.append('<p class="note">지금은 이 팀의 경기 결과를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p>')
+    body.append(_team_live_hub_and_picks_html(_code, disp, team["name_en"]))
     others = [t for t in league_teams(league) if t["slug"] != team["slug"]]
     if others:
         links = "".join(
@@ -433,3 +436,58 @@ def sitemap_team_urls() -> List[Tuple[str, str]]:
             if standings_indexable(t):
                 out.append((f"/team/{league}/{t['slug']}", league))
     return out
+
+
+_TEAM_PAGE_FORBIDDEN = ("예상", "프리뷰", "배당", "분석", "zynktv")
+
+
+def _scrub_for_team_page(text: str) -> str:
+    s = str(text or "")
+    for bad in _TEAM_PAGE_FORBIDDEN:
+        s = s.replace(bad, "관전")
+    return s
+
+
+def _team_live_hub_and_picks_html(league_code: str, disp_ko: str, name_en: str) -> str:
+    """Links a /team/* page forward to matching /match/{slug} hubs and /picks/{id} records
+    without triggering network fetches or violating team-page vocabulary rules."""
+    hub_items: List[str] = []
+    pick_items: List[str] = []
+    names = [n.strip() for n in (disp_ko, name_en) if n and n.strip()]
+    if not names:
+        return ""
+    try:
+        from app import sportiq_pro_hub as ph
+        from app import sportiq_pick_ledger as pl
+        for m in (ph.list_persisted_matches(limit=120) or []):
+            mh, ma = str(m.get("home_team") or ""), str(m.get("away_team") or "")
+            if any(pl._norm_team(nm) and (pl._norm_team(nm) == pl._norm_team(mh) or pl._norm_team(nm) == pl._norm_team(ma)) for nm in names):
+                sc = f"{m['home_score']} : {m['away_score']}" if (m.get("home_score") != "" and m.get("away_score") != "") else "vs"
+                label = _scrub_for_team_page(f"{mh} {sc} {ma} ({m.get('kickoff_kst') or ''})")
+                hub_items.append(f'<li><a href="{_e(m["canonical_path"])}">🏟️ {_e(label)} — 매치 허브 · 팬 투표</a></li>')
+                if len(hub_items) >= 3:
+                    break
+    except Exception:
+        hub_items = []
+
+    try:
+        from app import sportiq_quick_picks as qp
+        if league_code in qp.ALLOWED_LEAGUES:
+            for pk in (qp.list_recent_picks(league=league_code, limit=30) or []):
+                ml = str(pk.get("match_label") or "")
+                if any(nm.lower() in ml.lower() for nm in names):
+                    head = _scrub_for_team_page(str(pk.get("headline") or ml))
+                    au = _scrub_for_team_page(str(pk.get("author_name") or ""))
+                    pick_items.append(f'<li><a href="/picks/{_e(pk["id"])}">⚡ {_e(head)}</a> <span class="muted">({_e(au)})</span></li>')
+                    if len(pick_items) >= 3:
+                        break
+    except Exception:
+        pick_items = []
+
+    if not hub_items and not pick_items:
+        return ""
+    combined = "".join(hub_items + pick_items)
+    for bad in _TEAM_PAGE_FORBIDDEN:
+        if bad in combined:
+            return ""
+    return f"<h2>매치 허브 · 커뮤니티 3줄 퀵 픽</h2><ul>{combined}</ul>"

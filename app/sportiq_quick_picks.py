@@ -465,15 +465,60 @@ def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robo
     )
 
 
-def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "") -> str:
+def _chip_stamp_lookup() -> Dict[str, Tuple[str, str]]:
+    out: Dict[str, Tuple[str, str]] = {}
+    try:
+        from app import sportiq_pick_ledger as pl
+        for c in pl._collect_candidate_matches(include_yesterday=False):
+            lbl = f"{c.get('home', '').strip()} vs {c.get('away', '').strip()}".strip()
+            if lbl and (c.get("match_key") or c.get("kickoff_at")):
+                prev = out.get(lbl)
+                if not prev or (not prev[1] and c.get("kickoff_at")):
+                    out[lbl] = (str(c.get("match_key") or ""), str(c.get("kickoff_at") or ""))
+    except Exception:
+        pass
+    return out
+
+
+def _persisted_hub_matches_safe() -> List[Dict[str, Any]]:
+    try:
+        from app import sportiq_pro_hub as ph
+        return ph.list_persisted_matches(limit=120) or []
+    except Exception:
+        return []
+
+
+def _match_hub_path_for(match_label: str, pool: Optional[List[Dict[str, Any]]] = None) -> str:
+    try:
+        from app import sportiq_pick_ledger as pl
+        h, a = pl._split_matchup(str(match_label or ""))
+        if not h or not a:
+            return ""
+        items = pool if pool is not None else _persisted_hub_matches_safe()
+        for m in items:
+            if pl._teams_match(h, a, str(m.get("home_team") or ""), str(m.get("away_team") or "")):
+                return str(m.get("canonical_path") or "")
+    except Exception:
+        pass
+    return ""
+
+
+def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "", prefill_mkey: str = "", prefill_kickoff: str = "") -> str:
     lg_opts = "".join(f'<option value="{c}"{" selected" if c == default_league else ""}>{_e(lbl)}</option>' for c, lbl in ALLOWED_LEAGUES.items())
     pick_btns = "".join(f'<button type="button" class="pick-pill{" active" if i == 0 else ""}" data-pick-code="{c}">{_e(lbl)}</button>' for i, (c, lbl) in enumerate(PICK_CHOICES.items()))
-    m_chips = "".join(f'<button type="button" class="match-chip" data-lg="{_e(lg)}" data-match="{_e(m)}">⚡ {_e(m)}</button>' for lg, m in _today_match_chips())
+    stamp_map = _chip_stamp_lookup()
+    chip_parts: List[str] = []
+    for lg, m in _today_match_chips():
+        mk, ko = stamp_map.get(m, ("", ""))
+        extra = (f' data-mkey="{_e(mk)}"' if mk else "") + (f' data-kickoff="{_e(ko)}"' if ko else "")
+        chip_parts.append(f'<button type="button" class="match-chip" data-lg="{_e(lg)}" data-match="{_e(m)}"{extra}>⚡ {_e(m)}</button>')
+    m_chips = "".join(chip_parts)
     return (
         '<section class="card" aria-labelledby="qpComposerTitle"><h2 id="qpComposerTitle">⚡ 3줄 퀵 픽 바로 쓰기</h2>'
         '<p class="sub" style="margin-bottom:10px">핵심 근거·변수·최종 승부픽 3줄만 적으면 영구 고유 URL로 등록되며, 충실한 글(45자 이상)은 구글 토론 포럼 리치 결과 형식으로 자동 색인됩니다.</p>'
         f'<div class="match-chips" id="qpQuickMatches" aria-label="추천 경기 빠른 선택">{m_chips}</div>'
         '<form id="qpWriteForm" novalidate><input type="text" name="website" class="hp-trap" tabindex="-1" autocomplete="off" />'
+        f'<input type="hidden" id="qpMatchKey" value="{_e(prefill_mkey)}" /><input type="hidden" id="qpKickoffAt" value="{_e(prefill_kickoff)}" />'
         f'<div class="grid-2" style="margin-bottom:10px"><div><label class="lbl" for="qpLeague">리그 선택</label><select id="qpLeague" class="inp" required>{lg_opts}</select></div>'
         '<div><label class="lbl" for="qpMatch">대상 매치업 (직접 입력 또는 위 버튼 클릭)</label><input id="qpMatch" class="inp" type="text" maxlength="120" placeholder="예: 아스널 vs 첼시 / FC 서울 vs 울산 HD" required value="' + _e(prefill_match) + '" /></div></div>'
         f'<div class="grid-2" style="margin-bottom:12px"><div><span class="lbl">승부 방향 선택</span><div class="pick-pills" id="qpPickGroup">{pick_btns}</div><input type="hidden" id="qpPickCode" value="HOME" /></div>'
@@ -487,22 +532,30 @@ def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "") 
         '<div><label class="lbl" for="qpPin">삭제용 4자리 숫자 PIN</label><input id="qpPin" class="inp" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="숫자 4자리 (예: 1234)" required /></div></div>'
         '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"><span class="sub" style="font-size:.8rem">가입 없이 즉시 등록 · 영구 고유 URL 생성</span><button type="submit" class="btn-primary" id="qpSubmitBtn">3줄 퀵 픽 등록하기 →</button></div>'
         '<div id="qpFormMsg" class="toast-msg" role="status" aria-live="polite"></div></form></section>'
-        '<script>(function(){var qm=document.getElementById("qpQuickMatches"),lgSel=document.getElementById("qpLeague"),mInp=document.getElementById("qpMatch");'
-        'if(qm){qm.addEventListener("click",function(e){var b=e.target.closest("[data-match]");if(!b)return;if(lgSel&&b.getAttribute("data-lg"))lgSel.value=b.getAttribute("data-lg");if(mInp){mInp.value=b.getAttribute("data-match");mInp.focus();}});}'
+        '<script>(function(){var qm=document.getElementById("qpQuickMatches"),lgSel=document.getElementById("qpLeague"),mInp=document.getElementById("qpMatch"),mkInp=document.getElementById("qpMatchKey"),koInp=document.getElementById("qpKickoffAt");'
+        'if(mInp&&mInp.value)mInp.setAttribute("data-bound-match",mInp.value.trim());'
+        'if(mInp){mInp.addEventListener("input",function(){if(mInp.getAttribute("data-bound-match")&&mInp.value.trim()!==mInp.getAttribute("data-bound-match")){if(mkInp)mkInp.value="";if(koInp)koInp.value="";}});}'
+        'if(qm){qm.addEventListener("click",function(e){var b=e.target.closest("[data-match]");if(!b)return;if(lgSel&&b.getAttribute("data-lg"))lgSel.value=b.getAttribute("data-lg");if(mInp){var mv=b.getAttribute("data-match")||"";mInp.value=mv;mInp.setAttribute("data-bound-match",mv.trim());mInp.focus();}if(mkInp)mkInp.value=b.getAttribute("data-mkey")||"";if(koInp)koInp.value=b.getAttribute("data-kickoff")||"";});}'
         'var group=document.getElementById("qpPickGroup"),codeInp=document.getElementById("qpPickCode");if(group&&codeInp){group.addEventListener("click",function(e){var btn=e.target.closest("[data-pick-code]");if(!btn)return;codeInp.value=btn.getAttribute("data-pick-code");Array.prototype.forEach.call(group.querySelectorAll(".pick-pill"),function(b){b.classList.toggle("active",b===btn);});});}'
         f'var l1=document.getElementById("qpLine1"),l2=document.getElementById("qpLine2"),l3=document.getElementById("qpLine3"),cntEl=document.getElementById("qpCharCount"),badgeEl=document.getElementById("qpSeoBadge");function syncMeter(){{var raw=((l1&&l1.value)||"")+((l2&&l2.value)||"")+((l3&&l3.value)||"");var n=raw.replace(/\\s+/g,"").length;if(cntEl)cntEl.textContent=String(n);if(badgeEl){{if(n>={MIN_INDEXABLE_CHARS}){{badgeEl.className="meter-ok";badgeEl.textContent="✓ Google 색인(index, follow) 및 사이트맵 자동 등재 충족";}}else{{badgeEl.className="meter-warn";badgeEl.textContent=({MIN_INDEXABLE_CHARS}-n)+"자 더 입력하면 검색 색인 대상이 됩니다";}}}}}}'
         '[l1,l2,l3].forEach(function(el){if(el)el.addEventListener("input",syncMeter);});var form=document.getElementById("qpWriteForm"),msg=document.getElementById("qpFormMsg");'
-        'var auInp=document.getElementById("qpAuthor"),remChk=document.getElementById("qpRememberAuthor"),NICK_KEY="sportiq_saved_author_v1";try{var savedNick=localStorage.getItem(NICK_KEY);if(savedNick&&auInp&&!auInp.value)auInp.value=savedNick;if(remChk){remChk.addEventListener("change",function(){try{if(!remChk.checked)localStorage.removeItem(NICK_KEY);else if(auInp&&auInp.value.trim())localStorage.setItem(NICK_KEY,auInp.value.trim());}catch(e){}});}}catch(e){}if(form){form.addEventListener("submit",function(e){e.preventDefault();var btn=document.getElementById("qpSubmitBtn");if(btn)btn.disabled=true;var auVal=auInp?auInp.value.trim():"";try{if(remChk&&remChk.checked&&auVal)localStorage.setItem(NICK_KEY,auVal);else if(remChk&&!remChk.checked)localStorage.removeItem(NICK_KEY);}catch(err){}fetch("/api/picks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({league:lgSel.value,match_label:mInp.value.trim(),pick_code:codeInp.value,confidence:parseInt(document.getElementById("qpConf").value||"4",10),headline:document.getElementById("qpHeadline").value.trim(),line1_reason:l1.value.trim(),line2_factor:l2.value.trim(),line3_pick:l3.value.trim(),author_name:auVal,pin:document.getElementById("qpPin").value.trim(),website:form.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});}).then(function(res){if(btn)btn.disabled=false;if(!res.ok){msg.style.color="#da8b93";msg.textContent=(res.data&&res.data.detail)||"입력 항목을 다시 확인해 주세요.";return;}msg.style.color="#22c55e";msg.textContent="등록 완료! 고유 페이지로 이동합니다...";window.location.href=res.data.url;}).catch(function(){if(btn)btn.disabled=false;msg.style.color="#da8b93";msg.textContent="네트워크 오류가 발생했습니다.";});});}})();</script>'
+        'var auInp=document.getElementById("qpAuthor"),remChk=document.getElementById("qpRememberAuthor"),NICK_KEY="sportiq_saved_author_v1";try{var savedNick=localStorage.getItem(NICK_KEY);if(savedNick&&auInp&&!auInp.value)auInp.value=savedNick;if(remChk){remChk.addEventListener("change",function(){try{if(!remChk.checked)localStorage.removeItem(NICK_KEY);else if(auInp&&auInp.value.trim())localStorage.setItem(NICK_KEY,auInp.value.trim());}catch(e){}});}}catch(e){}if(form){form.addEventListener("submit",function(e){e.preventDefault();var btn=document.getElementById("qpSubmitBtn");if(btn)btn.disabled=true;var auVal=auInp?auInp.value.trim():"";try{if(remChk&&remChk.checked&&auVal)localStorage.setItem(NICK_KEY,auVal);else if(remChk&&!remChk.checked)localStorage.removeItem(NICK_KEY);}catch(err){}fetch("/api/picks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({league:lgSel.value,match_label:mInp.value.trim(),pick_code:codeInp.value,confidence:parseInt(document.getElementById("qpConf").value||"4",10),headline:document.getElementById("qpHeadline").value.trim(),line1_reason:l1.value.trim(),line2_factor:l2.value.trim(),line3_pick:l3.value.trim(),author_name:auVal,pin:document.getElementById("qpPin").value.trim(),website:form.querySelector("input[name=website]").value,match_key:mkInp?mkInp.value.trim():"",kickoff_at:koInp?koInp.value.trim():""})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,data:d};});}).then(function(res){if(btn)btn.disabled=false;if(!res.ok){msg.style.color="#da8b93";msg.textContent=(res.data&&res.data.detail)||"입력 항목을 다시 확인해 주세요.";return;}msg.style.color="#22c55e";msg.textContent="등록 완료! 고유 페이지로 이동합니다...";window.location.href=res.data.url;}).catch(function(){if(btn)btn.disabled=false;msg.style.color="#da8b93";msg.textContent="네트워크 오류가 발생했습니다.";});});}})();</script>'
     )
 
 
-def _pick_card_html(p: Dict[str, Any]) -> str:
+def _pick_card_html(p: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]] = None) -> str:
     lg_name, pick_label = ALLOWED_LEAGUES.get(p["league"], p["league"]), PICK_CHOICES.get(p["pick_code"], p["pick_code"])
     a_slug = str(p.get("author_slug") or "").strip().lower()
     author_href = f"/picks/author/{urllib.parse.quote(a_slug, safe='')}"
+    m_href = _match_hub_path_for(str(p.get("match_label") or ""), match_pool)
+    m_badge = (
+        f'<a class="badge" href="{_e(m_href)}" style="text-decoration:none;border-color:#539bf5;color:#8ec0ff">🏟️ {_e(p["match_label"])}</a>'
+        if m_href
+        else f'<span class="badge">{_e(p["match_label"])}</span>'
+    )
     return (
         f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}">'
-        f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(p["match_label"])}</span><span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span>{m_badge}<span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
         f'<div class="meta-row"><span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px">작성자 <a href="{_e(author_href)}">{_e(p["author_name"])}</a>'
@@ -543,7 +596,9 @@ def _match_cards_html(active_lg: str = "") -> str:
         return ""
     items = []
     for c in cards:
-        write = (f'<button type="button" class="btn-ghost" data-write-lg="{_e(c["pick_league"])}" data-write-match="{_e(c["match_label"])}">✍️ 이 경기 3줄 픽 쓰기</button>'
+        c_mkey = f"sis:{c.get('id')}" if c.get("id") else ""
+        c_ko = str(c.get("kickoff") or "")
+        write = (f'<button type="button" class="btn-ghost" data-write-lg="{_e(c["pick_league"])}" data-write-match="{_e(c["match_label"])}" data-write-mkey="{_e(c_mkey)}" data-write-kickoff="{_e(c_ko)}">✍️ 이 경기 3줄 픽 쓰기</button>'
                  if c.get("pick_league") in ALLOWED_LEAGUES else "")
         items.append(f'<div class="mc"><div class="mc-top"><span>{_e(c.get("league") or "")}</span><span>{_e(_kickoff_label(c["kickoff"]))}</span></div>'
                      f'<div class="mc-teams">{_e(c["home"])} <span style="color:var(--muted);font-weight:600">vs</span> {_e(c["away"])}</div>'
@@ -553,7 +608,9 @@ def _match_cards_html(active_lg: str = "") -> str:
             '<p class="sub" style="margin-bottom:12px">어그로의 경기 분석, ZYNK의 전적·기록, 경기판의 중계·시청 정보까지 한 번에 확인하고 나만의 3줄 픽을 남겨 보세요.</p>'
             f'<div class="mc-grid" id="qpMatchCards">{grid}</div></section>'
             '<script>(function(){var g=document.getElementById("qpMatchCards");if(!g)return;g.addEventListener("click",function(e){var b=e.target.closest("[data-write-match]");if(!b)return;'
-            'var lg=document.getElementById("qpLeague"),m=document.getElementById("qpMatch"),f=document.getElementById("qpWriteForm");if(lg)lg.value=b.getAttribute("data-write-lg");if(m)m.value=b.getAttribute("data-write-match");'
+            'var lg=document.getElementById("qpLeague"),m=document.getElementById("qpMatch"),mk=document.getElementById("qpMatchKey"),ko=document.getElementById("qpKickoffAt"),f=document.getElementById("qpWriteForm");'
+            'if(lg)lg.value=b.getAttribute("data-write-lg");if(m){var mv=b.getAttribute("data-write-match")||"";m.value=mv;m.setAttribute("data-bound-match",mv.trim());}'
+            'if(mk)mk.value=b.getAttribute("data-write-mkey")||"";if(ko)ko.value=b.getAttribute("data-write-kickoff")||"";'
             'if(f)f.scrollIntoView({behavior:"smooth",block:"start"});var l1=document.getElementById("qpLine1");if(l1)setTimeout(function(){l1.focus({preventScroll:true});},350);});})();</script>')
 
 
@@ -626,24 +683,27 @@ def ssr_picks_hub(request: Request):
     # ?match= comes from "이 경기 3줄 픽 쓰기" links (live-score modal, 경기판, ergrow): fill the composer
     # and jump to it. Pages with a query are noindex, so this adds no duplicate pages.
     prefill = re.sub(r"\s+", " ", request.query_params.get("match") or "").strip()[:120]
+    prefill_mkey = re.sub(r"\s+", "", request.query_params.get("mkey") or "")[:96]
+    prefill_kickoff = re.sub(r"\s+", "", request.query_params.get("kickoff") or "")[:48]
     try:
         from app import sportiq_pick_ledger as _pl_hub; _pl_hub.settle_pending_picks(force=False)
     except Exception:
         pass
     picks = list_recent_picks(league=active_lg, limit=25)
+    hub_pool = _persisted_hub_matches_safe() if picks else []
     chips = (
         [f'<a class="filter-chip{" active" if not active_lg else ""}" href="/picks" id="qpAllChip">전체 리그</a>']
         + ['<button type="button" class="filter-chip" id="qpFollowFilterBtn" style="cursor:pointer;color:#ffd166">★ 관심 예측가 (<span id="qpFollowCnt">0</span>)</button>']
         + [f'<a class="filter-chip{" active" if active_lg == c else ""}" href="/picks?league={c}">{_e(n)}</a>' for c, n in ALLOWED_LEAGUES.items()]
     )
-    cards = "".join(_pick_card_html(p) for p in picks) or '<div class="card"><p class="sub">아직 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측 퀵 픽을 남겨 보세요!</p></div>'
+    cards = "".join(_pick_card_html(p, hub_pool) for p in picks) or '<div class="card"><p class="sub">아직 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측 퀵 픽을 남겨 보세요!</p></div>'
     follow_empty = '<div class="card" id="qpFollowEmpty" style="display:none"><p class="sub">아직 관심 등록한 예측가가 없거나 현재 목록에 해당 작성자의 픽이 없습니다. 각 카드의 <strong>☆ 관심</strong> 버튼이나 <a href="/leaderboard">실측 리더보드</a>에서 관심 예측가를 선택해 보세요.</p></div>'
     follow_js = (
         '<script>(function(){try{var KEY="sportiq_followed_authors_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),emptyEl=document.getElementById("qpFollowEmpty");'
         'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);var shown=0;document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var vis=(!onlyFollowed||!!map[s]);card.style.display=vis?"":"none";if(vis)shown++;});document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});if(emptyEl)emptyEl.style.display=(onlyFollowed&&shown===0)?"":"none";}'
         'document.addEventListener("click",function(e){var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
     )
-    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
+    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _match_cards_html(active_lg) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks")])
     col_ld = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "SportIQ 승부예측 3줄 퀵 픽 라운지", "url": f"{SITE}/picks", "inLanguage": "ko-KR", "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "url": f"{SITE}/picks/{p['id']}", "name": p["headline"]} for i, p in enumerate(picks[:15], start=1)]}}
     html_out = _render_ssr_shell(canonical_path="/picks", title="승부예측 3줄 퀵 픽 라운지 · 경기별 한줄 근거 커뮤니티 | SportIQ", description="EPL·K리그1·NBA·MLB 오늘 경기의 핵심 근거, 결장 변수, 최종 승부픽을 3줄로 공유하는 실시간 스포츠 토론 포럼입니다.", robots=NOINDEX if has_query else INDEX_ROBOTS, ld_blocks=[crumbs, col_ld], body_html=body)
@@ -662,7 +722,8 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (display_name, f"{SITE}{canon_path}")])
     from app import sportiq_pick_ledger as _pl_au
     _pl_au.settle_pending_picks(force=False)
-    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p) for p in picks)
+    au_pool = _persisted_hub_matches_safe()
+    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p, au_pool) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
 
@@ -683,17 +744,62 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     desc = f"[{lg_name}] {pick['match_label']} ({pick_label}) — {pick['line1_reason']} / {pick['line3_pick']}"[:155]
     author_href = f"/picks/author/{urllib.parse.quote(str(pick['author_slug']), safe='')}"
     comments_html = "".join(f'<div id="comment-{c["id"]}" style="border-top:1px solid #343a46;padding:12px 0"><div style="font-size:.82rem;color:#9aa1ac;margin-bottom:4px"><strong style="color:#f3f5f7">{_e(c["author_name"])}</strong> · {_e(_fmt_kst_human(c["created_at"]))}</div><div style="font-size:.93rem">{_e(c["body"])}</div></div>' for c in comments) or '<p class="sub" style="padding:8px 0">첫 번째 의견 댓글을 남겨 보세요.</p>'
+    _pl_mod = __import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html", "is_pick_locked", "pick_certification_card_section_html"])
+    is_locked, _lock_reason = _pl_mod.is_pick_locked(pick)
+    det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""))
+    det_m_badge = (
+        f'<a class="badge" href="{_e(det_m_href)}" style="text-decoration:none;border-color:#539bf5;color:#8ec0ff">🏟️ {_e(pick["match_label"])}</a>'
+        if det_m_href
+        else f'<span class="badge">{_e(pick["match_label"])}</span>'
+    )
+    edit_pick_opts = "".join(
+        f'<option value="{c}"{" selected" if c == pick.get("pick_code") else ""}>{_e(lbl)}</option>'
+        for c, lbl in PICK_CHOICES.items()
+    )
+    edit_conf_opts = "".join(
+        f'<option value="{n}"{" selected" if n == int(pick.get("confidence") or 4) else ""}>{"★" * n}</option>'
+        for n in (5, 4, 3, 2, 1)
+    )
+    owner_controls = (
+        '<span class="sub" style="font-size:.82rem;color:#8ec0ff">🔒 킥오프 잠금 완료 (실측 원장 보존을 위해 수정·삭제 불가)</span>'
+        if is_locked
+        else (
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">'
+            '<button type="button" class="btn-ghost" id="qpEditToggleBtn">✏️ 킥오프 전 수정</button>'
+            '<input id="qpDelPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" style="width:105px;padding:7px 9px;font-size:.82rem" />'
+            '<button type="button" class="btn-ghost" id="qpDelBtn">글 삭제</button></div>'
+        )
+    )
+    edit_panel_html = (
+        ""
+        if is_locked
+        else (
+            '<div id="qpEditPanel" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid #343a46">'
+            '<div class="grid-2" style="margin-bottom:8px">'
+            f'<div><label class="lbl" for="qpEdCode">승부픽 변경</label><select id="qpEdCode" class="inp">{edit_pick_opts}</select></div>'
+            f'<div><label class="lbl" for="qpEdConf">확신도 변경</label><select id="qpEdConf" class="inp">{edit_conf_opts}</select></div></div>'
+            f'<div style="margin-bottom:8px"><label class="lbl" for="qpEdHead">제목</label><input id="qpEdHead" class="inp" type="text" maxlength="160" value="{_e(pick["headline"])}" /></div>'
+            f'<div style="margin-bottom:6px"><input id="qpEdL1" class="inp" type="text" maxlength="200" value="{_e(pick["line1_reason"])}" /></div>'
+            f'<div style="margin-bottom:6px"><input id="qpEdL2" class="inp" type="text" maxlength="200" value="{_e(pick["line2_factor"])}" /></div>'
+            f'<div style="margin-bottom:8px"><input id="qpEdL3" class="inp" type="text" maxlength="200" value="{_e(pick["line3_pick"])}" /></div>'
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
+            '<input id="qpEdPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="작성 시 설정한 PIN 4자리" style="width:185px" />'
+            '<button type="button" class="btn-primary" id="qpEdSaveBtn">수정 저장 (원장 해시 갱신)</button></div></div>'
+        )
+    )
     detail_body = (
-        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(pick["match_label"])}</span><span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(pick)}</div>'
+        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(pick["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(pick["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(pick["line3_pick"])}</li></ul>'
         f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>'
-        '<div style="display:flex;align-items:center;gap:6px"><input id="qpDelPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" style="width:105px;padding:7px 9px;font-size:.82rem" /><button type="button" class="btn-ghost" id="qpDelBtn">글 삭제</button></div></div><div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
+        f'{owner_controls}</div>{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
         + __import__("app.sportiq_pick_ledger", fromlist=["pick_certification_card_section_html"]).pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
         f'<section class="card" aria-labelledby="qpCommentsHeading"><h2 id="qpCommentsHeading">💬 매치업 토론 댓글 ({len(comments)})</h2><div id="qpCommentList">{comments_html}</div>'
         '<form id="qpCommentForm" style="margin-top:14px;border-top:1px solid #343a46;padding-top:14px" novalidate><input type="text" name="website" class="hp-trap" tabindex="-1" autocomplete="off" /><div class="grid-2" style="margin-bottom:8px"><input id="qpCmtAuthor" class="inp" type="text" maxlength="20" placeholder="닉네임 (2~20자)" required /><input id="qpCmtPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" required /></div>'
         '<textarea id="qpCmtBody" class="inp" rows="2" maxlength="450" placeholder="경기에 대한 추가 의견이나 반론을 남겨 주세요." required style="margin-bottom:8px"></textarea><button type="submit" class="btn-primary">댓글 등록</button><div id="qpCmtMsg" class="toast-msg" role="status"></div></form></section>'
         f'<script>(function(){{var pid={pick_id},likeBtn=document.getElementById("qpLikeBtn"),actMsg=document.getElementById("qpActionMsg");if(likeBtn){{likeBtn.addEventListener("click",function(){{fetch("/api/picks/"+pid+"/like",{{method:"POST"}}).then(function(r){{return r.json();}}).then(function(d){{if(typeof d.likes_count==="number")document.getElementById("qpLikeCnt").textContent=String(d.likes_count);actMsg.style.color=d.added?"#22c55e":"#ffd166";actMsg.textContent=d.added?"공감이 반영되었습니다!":"이미 공감한 게시글입니다.";}});}});}}'
+        'var edTog=document.getElementById("qpEditToggleBtn"),edPan=document.getElementById("qpEditPanel"),edSave=document.getElementById("qpEdSaveBtn");if(edTog&&edPan){edTog.addEventListener("click",function(){edPan.style.display=(edPan.style.display==="none"?"block":"none");});}'
+        'if(edSave){edSave.addEventListener("click",function(){var pin=(document.getElementById("qpEdPin").value||"").trim();if(!/^\\d{4}$/.test(pin)){actMsg.style.color="#ff6372";actMsg.textContent="4자리 숫자 PIN을 입력해 주세요.";return;}fetch("/api/picks/"+pid,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({pick_code:document.getElementById("qpEdCode").value,confidence:parseInt(document.getElementById("qpEdConf").value||"4",10),headline:document.getElementById("qpEdHead").value.trim(),line1_reason:document.getElementById("qpEdL1").value.trim(),line2_factor:document.getElementById("qpEdL2").value.trim(),line3_pick:document.getElementById("qpEdL3").value.trim(),pin:pin})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){actMsg.style.color="#ff6372";actMsg.textContent=res.d.detail||"수정 실패";return;}window.location.reload();});});}'
         'var delBtn=document.getElementById("qpDelBtn");if(delBtn){delBtn.addEventListener("click",function(){var pin=(document.getElementById("qpDelPin").value||"").trim();if(!/^\\d{4}$/.test(pin)){actMsg.style.color="#ff6372";actMsg.textContent="4자리 숫자 PIN을 입력해 주세요.";return;}fetch("/api/picks/"+pid,{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:pin})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){actMsg.style.color="#ff6372";actMsg.textContent=res.d.detail||"삭제 실패";return;}window.location.href="/picks";});});}'
         'try{var sn=localStorage.getItem("sportiq_saved_author_v1"),ca=document.getElementById("qpCmtAuthor");if(sn&&ca&&!ca.value)ca.value=sn;}catch(e){}var cForm=document.getElementById("qpCommentForm"),cMsg=document.getElementById("qpCmtMsg");if(cForm){cForm.addEventListener("submit",function(e){e.preventDefault();fetch("/api/picks/"+pid+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({author_name:document.getElementById("qpCmtAuthor").value.trim(),pin:document.getElementById("qpCmtPin").value.trim(),body:document.getElementById("qpCmtBody").value.trim(),website:cForm.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){cMsg.style.color="#ff6372";cMsg.textContent=res.d.detail||"댓글 등록 실패";return;}window.location.reload();});});}})();</script>'
     )

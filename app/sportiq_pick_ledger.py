@@ -204,7 +204,16 @@ def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str
                 a = str(m.get("away") or m.get("away_team") or "").strip()
                 if not h or not a:
                     continue
-                ko_dt = _parse_short_kst_time(str(m.get("match_dt_full_kst") or m.get("match_dt_kst") or ""), base_dt)
+                raw_ko = str(
+                    m.get("match_dt_full_kst")
+                    or m.get("match_dt_kst")
+                    or m.get("kickoff_kst")
+                    or m.get("time")
+                    or m.get("kickoff")
+                    or m.get("start_time")
+                    or ""
+                )
+                ko_dt = _parse_short_kst_time(raw_ko, base_dt)
                 candidates.append(
                     {
                         "match_key": str(m.get("id") or f"{base_dt.strftime('%Y-%m-%d')}:{h}:{a}"),
@@ -224,7 +233,15 @@ def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str
     try:
         from app import sportiq_pro_hub as ph
         for pm in ph.list_persisted_matches(limit=120):
-            ko_dt = _parse_short_kst_time(str(pm.get("kickoff_kst") or ""), now_k)
+            pm_base = now_k
+            mdate_str = str(pm.get("match_date") or "").strip()
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", mdate_str):
+                try:
+                    y_i, m_i, d_i = (int(x) for x in mdate_str.split("-"))
+                    pm_base = datetime(y_i, m_i, d_i, tzinfo=KST)
+                except ValueError:
+                    pm_base = now_k
+            ko_dt = _parse_short_kst_time(str(pm.get("kickoff_kst") or ""), pm_base)
             candidates.append(
                 {
                     "match_key": str(pm["match_key"]),
@@ -296,7 +313,14 @@ def bind_pick_to_live_match(
                 status_code=409,
                 detail="이미 시작되었거나 종료된 경기에는 사후 픽을 등록할 수 없습니다. 예정 경기를 선택해 주세요.",
             )
-        ko_str = matched.get("kickoff_at") or (exp_ko.isoformat(timespec="seconds") if exp_ko else "")
+        ko_str = str(matched.get("kickoff_at") or "")
+        if not ko_str and h and a:
+            for c_alt in cands:
+                if c_alt.get("kickoff_at") and _teams_match(h, a, c_alt["home"], c_alt["away"]):
+                    ko_str = str(c_alt["kickoff_at"])
+                    break
+        if not ko_str and exp_ko:
+            ko_str = exp_ko.isoformat(timespec="seconds")
         ko_dt = _parse_iso_kst(ko_str)
         if ko_dt and ko_dt <= now_k:
             raise HTTPException(
@@ -1067,6 +1091,7 @@ def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
             else:
                 break
         rec["win_streak"] = streak
+        rec["recent_form"] = list(rec["recent_outcomes"][:5])
         rec["profile_path"] = f"/picks/author/{urllib.parse.quote(rec['author_slug'], safe='')}"
         rec.pop("recent_outcomes", None)
         if decided >= 3:
@@ -1114,6 +1139,12 @@ def page_verified_leaderboard(request: Request):
             if not is_qual and it["hit_rate_pct"] is not None:
                 rate_str += " (표본 수집 중)"
             streak_str = f"{it['win_streak']}연속" if it["win_streak"] > 0 else "-"
+            form_pills = "".join(
+                f'<span style="display:inline-block;margin-right:2px;padding:1px 5px;border-radius:4px;font-size:.72rem;font-weight:800;'
+                f'background:{"rgba(34,197,94,.2)" if oc == "W" else "rgba(224,82,96,.2)"};color:{"#4ade80" if oc == "W" else "#fda4af"}">{oc}</span>'
+                for oc in (it.get("recent_form") or [])
+            )
+            form_cell = f"{form_pills} <span class='muted' style='font-size:.8rem'>({_e(streak_str)})</span>" if form_pills else _e(streak_str)
             trs.append(
                 f"<tr><td>{idx}</td>"
                 f'<td><a href="{_e(it["profile_path"])}"><strong>{_e(it["author_name"])}</strong></a> '
@@ -1121,7 +1152,7 @@ def page_verified_leaderboard(request: Request):
                 f'style="margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #343a46;background:#161920;color:#d2dae6;font-size:.74rem;cursor:pointer">☆ 관심</button></td>'
                 f'<td class="num">{it["settled_total"]}전 ({it["hits"]}적중 · {it["misses"]}미적중)</td>'
                 f'<td class="num">{_e(rate_str)}</td>'
-                f'<td class="num">{_e(streak_str)}</td>'
+                f'<td class="num">{form_cell}</td>'
                 f'<td class="num">{it["pending"]}건</td></tr>'
             )
         return (
