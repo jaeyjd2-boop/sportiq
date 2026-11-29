@@ -3,7 +3,7 @@
 빈 게시판으로 사람을 부르지 않으려고, 기록 글이 먼저 쌓이게 한다.
 - 매일 09:00(한국시간) 뒤: "어젯밤 해외파 출전 기록" — 지난 24시간 동안 끝난 소속 팀 경기와 선수의 출전 상태
   (선발·교체·벤치·명단 제외, 골·도움). 끝난 경기가 없으면 올리지 않는다.
-- 매주 목요일 09:30 뒤: "이번 주 해외파 경기 시간표" — 지금부터 일요일 밤까지 소속 팀 경기(한국시간).
+- 매주 목요일 09:30 뒤(늦어도 금요일): "이번 주 해외파 경기 시간표" — 지금부터 일요일 밤까지 소속 팀 경기(한국시간).
 데이터: 징크 공개 API(https://api.zynktv.com/api/v1/public/players). ESPN 선수 정보·경기 명단 기준.
 글은 community_member_posts에 league='OVERSEAS', 작성자 '징크 기록봇'으로 직접 넣는다(사람 글과 같은 목록).
 글 id가 날짜·주로 정해져 있어 같은 글을 두 번 넣지 않는다. 관리자가 지운 글(tombstone)은 다시 넣지 않는다.
@@ -28,6 +28,7 @@ BADGE = "자동 기록"
 ZYNK_API = os.environ.get("ZYNK_PLAYERS_API", "https://api.zynktv.com/api/v1/public/players")
 DAILY_AT = (9, 0)
 WEEKLY_AT = (3, 9, 30)  # 목요일(weekday 3) 09:30
+WEEKLY_LAST_DAY = 4  # 금요일(weekday 4)까지만 밀린 주간 글을 올린다
 TICK_SECONDS = 600
 FOOTER = "기록: 징크 zynktv.com/players · ESPN 명단 기준 · 자동으로 올라오는 글입니다."
 WEEKDAY = "월화수목금토일"
@@ -217,8 +218,9 @@ def due(now: datetime) -> List[str]:
         out.append("daily")
     monday = (now - timedelta(days=now.weekday())).date()
     week_id = f"mp_bot_overseas_week_{monday:%Y%m%d}"
-    # 목요일 09:30부터 일요일까지(그 주 글이 아직 없으면) — 목요일에 서버가 꺼져 있었어도 그 주 안에는 올린다
-    if (now.weekday(), now.hour, now.minute) >= WEEKLY_AT and week_id not in _nothing and not exists(week_id):
+    # 목요일 09:30부터 금요일까지(그 주 글이 아직 없으면) — 목요일에 서버가 꺼져 있었어도 금요일에는 올린다.
+    # 토·일에는 밀린 주간 글을 올리지 않는다(2026-11-29 일요일에 1경기짜리 시간표가 올라갔다).
+    if WEEKLY_AT <= (now.weekday(), now.hour, now.minute) and now.weekday() <= WEEKLY_LAST_DAY             and week_id not in _nothing and not exists(week_id):
         out.append("weekly")
     return out
 
