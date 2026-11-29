@@ -924,11 +924,17 @@ def _related_picks_html(home: str, away: str, league: str) -> str:
         raw_tt = str(pk.get("headline") or pk.get("title") or pk.get("match_label") or "3줄 퀵 픽")
         tt = sanitize_sport_tactical_terms(raw_tt, league)
         au = str(pk.get("author_name") or "")
+        au_slug = str(pk.get("author_slug") or "").strip().lower()
+        au_html = (
+            f'<a href="/picks/author/{_e(urllib.parse.quote(au_slug, safe=""))}">{_e(au)}</a>'
+            if au_slug and au
+            else _e(au)
+        )
         st = str(pk.get("settlement_status") or "pending").lower()
         st_lbl = {"hit": " · ✓적중", "miss": " · ✕미적중"}.get(st, "")
         items.append(
             f'<li><a href="/picks/{_e(pid)}">{_e(tt)}</a> '
-            f'<span class="muted">({_e(au)}{_e(st_lbl)})</span></li>'
+            f'<span class="muted">({au_html}{_e(st_lbl)})</span></li>'
         )
     return f"<ul>{''.join(items)}</ul>"
 
@@ -976,7 +982,43 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         if has_draw else ""
     )
     chk_items = "".join(f"<li>{_e(cp)}</li>" for cp in checkpoints)
-    q_match = urllib.parse.quote(f"{home} vs {away}")
+    _lg_norm = (league or "").strip().lower()
+    _pick_lg_map = {
+        "epl": "EPL", "프리미어리그": "EPL", "premier league": "EPL",
+        "kleague": "KLEAGUE", "k리그1": "KLEAGUE", "k리그2": "KLEAGUE", "k리그": "KLEAGUE",
+        "laliga": "LALIGA", "라리가": "LALIGA",
+        "bundesliga": "BUNDESLIGA", "분데스리가": "BUNDESLIGA",
+        "seriea": "SERIEA", "세리에 a": "SERIEA", "세리에a": "SERIEA",
+        "ligue1": "LIGUE1", "리그 1": "LIGUE1", "리그1": "LIGUE1",
+        "ucl": "UCL", "챔피언스리그": "UCL",
+        "nba": "NBA", "mlb": "MLB", "nhl": "NHL", "nfl": "NFL",
+        "v-리그": "VLEAGUE", "v-리그 남자부": "VLEAGUE", "v-리그 여자부": "VLEAGUE",
+        "kbl": "KBL", "wkbl": "KBL",
+    }
+    p_lg = _pick_lg_map.get(_lg_norm, "")
+    ko_iso = ""
+    try:
+        from app import sportiq_pick_ledger as _pl_m
+        _mdate_str = str(m.get("match_date") or "").strip()
+        _base_dt = datetime.now(KST)
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", _mdate_str):
+            _y, _mo, _dy = (int(x) for x in _mdate_str.split("-"))
+            _base_dt = datetime(_y, _mo, _dy, tzinfo=KST)
+        _ko_parsed = _pl_m._parse_short_kst_time(str(m.get("kickoff_kst") or ""), _base_dt)
+        if _ko_parsed and _ko_parsed > datetime.now(KST):
+            ko_iso = _ko_parsed.isoformat(timespec="seconds")
+    except Exception:
+        ko_iso = ""
+    if str(m.get("state") or "pre").lower() == "pre":
+        q_params = {"match": f"{home} vs {away}", "mkey": str(m.get("match_key") or "")}
+        if p_lg:
+            q_params["league"] = p_lg
+        if ko_iso:
+            q_params["kickoff"] = ko_iso
+        pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn" href="/picks?{_e(urllib.parse.urlencode(q_params))}">이 경기 3줄 퀵 픽 쓰기 (킥오프 전 스탬프)</a></p>'
+    else:
+        lg_q = f"?league={_e(p_lg)}" if p_lg else ""
+        pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn sec" href="/picks{lg_q}">3줄 퀵 픽 라운지 보기 (경기 시작 후 사후 등록 마감)</a></p>'
 
     body = (
         _TOOL_CARD_STYLE
@@ -996,7 +1038,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + f'<section class="ph-card" style="margin-top:14px"><h2>종목 맞춤 관전 체크포인트 ({_e(focus_term)})</h2><ul>{chk_items}</ul></section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>연관 3줄 퀵 픽</h2>'
         + _related_picks_html(home, away, league)
-        + f'<p style="margin-top:12px"><a class="ph-btn" href="/picks?match={q_match}">이 경기 3줄 퀵 픽 쓰기</a></p></section>'
+        + pick_cta_html + '</section>'
         + "<script>(function(){var w=document.getElementById('voteWrap');if(!w)return;var mk=w.getAttribute('data-mkey');"
         + "w.querySelectorAll('[data-vote]').forEach(function(b){b.addEventListener('click',function(){"
         + "fetch('/api/pro-hub/match-vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_key:mk,choice:b.getAttribute('data-vote')})})"
