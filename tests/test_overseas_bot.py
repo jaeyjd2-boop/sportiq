@@ -1,0 +1,152 @@
+"""라운지 '해외파' 자동 기록 글: 글 만들기(시간 창·스코어 순서·묶기), 한 번만 넣기, 일정.
+
+Scratch SQLite only: no network, no production database.
+"""
+import os
+import sqlite3
+import tempfile
+import unittest
+from contextlib import contextmanager
+from datetime import datetime
+from unittest.mock import patch
+
+from app import sportiq_overseas_bot as bot
+
+
+def _card(name, team, recent=(), nxt=()):
+    return {"name_ko": name, "team_ko": team, "available": True, "recent": list(recent), "next": list(nxt)}
+
+
+def _fx(utc, home, away, is_home, score=None, outcome=None, app=None, comp="분데스리가"):
+    return {"kickoff_utc": utc, "home": home, "away": away, "home_ko": home, "away_ko": away, "is_home": is_home,
+            "score": score, "outcome": outcome, "competition": comp, "appearance": app}
+
+
+NOW = datetime(2026, 11, 30, 9, 5, tzinfo=bot.KST)
+
+
+class PostTextTest(unittest.TestCase):
+    def test_daily_window_and_home_away_order(self):
+        cards = [
+            _card("권혁규", "카를스루에", recent=[
+                _fx("2026-11-29T12:00Z", "Hertha Berlin", "카를스루에", False, "4-0", "패", {"status": "명단 제외"}),
+                _fx("2026-11-20T12:00Z", "카를스루에", "X", True, "1-0", "승", {"status": "선발"}),  # 창 밖
+            ]),
+            _card("손흥민", "LAFC", recent=[
+                _fx("2026-11-29T03:00Z", "LAFC", "Y", True, "4-1", "승", {"status": "선발", "goals": 2}),
+            ]),
+        ]
+        pid, title, body, tags = bot.daily_post(cards, NOW)
+        self.assertEqual(pid, "mp_bot_overseas_daily_20261130")
+        self.assertIn("1명 출전", title)
+        self.assertIn("손흥민 2골", title)
+        # 원정 경기도 홈 4-0 원정 순서로 쓴다
+        self.assertIn("명단 제외: 권혁규", body)
+        self.assertIn("손흥민 — LAFC 4-1 Y (LAFC 승) · 선발 · 2골", body)
+        self.assertNotIn("1-0 X", body)
+        self.assertIn("#해외파", tags)
+
+    def test_daily_none_without_finished_games(self):
+        self.assertIsNone(bot.daily_post([_card("A", "T")], NOW))
+
+    def test_weekly_groups_players_in_same_game_until_sunday(self):
+        g = _fx("2026-12-03T01:00Z", "St. Louis", "LAFC", False)
+        cards = [_card("손흥민", "LAFC", nxt=[g]), _card("정상빈", "세인트루이스 시티", nxt=[dict(g, is_home=True)]),
+                 _card("B", "T", nxt=[_fx("2026-12-09T01:00Z", "T", "Z", True)])]  # 다음 주
+        pid, title, body, _ = bot.weekly_post(cards, NOW)
+        self.assertEqual(pid, "mp_bot_overseas_week_20261130")
+        self.assertIn("1경기", title)
+        self.assertIn("10:00 손흥민·정상빈", body)
+        self.assertNotIn("12/9", body)
+
+    def test_appearance_text(self):
+        self.assertEqual(bot._appearance_text({"status": "선발", "subbed_out": True, "goals": 1, "yellow": 1}),
+                         "선발(교체 아웃) · 1골 · 경고")
+
+
+class StoreAndScheduleTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "lounge.db")
+        conn = sqlite3.connect(self.path)
+        conn.executescript("""
+            CREATE TABLE community_member_posts (id TEXT PRIMARY KEY, league TEXT, author TEXT, author_badge TEXT,
+              is_pro INTEGER, trust INTEGER, title TEXT, body TEXT, tags_json TEXT, likes INTEGER, pin_hash TEXT,
+              created_at REAL, updated_at REAL);
+            CREATE TABLE community_post_like_totals (post_id TEXT PRIMARY KEY, like_count INTEGER, updated_at REAL);
+            CREATE TABLE admin_deleted_tombstones (tombstone_key TEXT PRIMARY KEY, target_type TEXT, target_id TEXT,
+              deleted_at REAL);
+        """)
+        conn.commit()
+        conn.close()
+
+        @contextmanager
+        def session(write=False):
+            c = sqlite3.connect(self.path)
+            try:
+                yield c
+                c.commit()
+            finally:
+                c.close()
+        self.patch = patch.object(bot, "_session", session)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+        self.dir.cleanup()
+
+    def _rows(self):
+        c = sqlite3.connect(self.path)
+        try:
+            return c.execute("SELECT id, league, author FROM community_member_posts").fetchall()
+        finally:
+            c.close()
+
+    def test_insert_once_and_respect_tombstone(self):
+        with patch("threading.Thread"):
+            self.assertTrue(bot.insert_post("mp_bot_x", "t", "b", ["#해외파"]))
+            self.assertFalse(bot.insert_post("mp_bot_x", "t", "b", ["#해외파"]))
+        self.assertEqual(self._rows(), [("mp_bot_x", "OVERSEAS", "징크 기록봇")])
+        c = sqlite3.connect(self.path)
+        c.execute("INSERT INTO admin_deleted_tombstones VALUES ('k', 'post', 'mp_bot_gone', 0)")
+        c.commit()
+        c.close()
+        self.assertFalse(bot.insert_post("mp_bot_gone", "t", "b", []))
+
+    def test_due_and_tick(self):
+        before = datetime(2026, 12, 3, 8, 59, tzinfo=bot.KST)  # 목요일 09시 전
+        self.assertEqual(bot.due(before), [])
+        thu = datetime(2026, 12, 3, 9, 31, tzinfo=bot.KST)
+        self.assertEqual(bot.due(thu), ["daily", "weekly"])
+        self.assertEqual(bot.due(datetime(2026, 12, 2, 9, 31, tzinfo=bot.KST)), ["daily"])  # 수요일엔 주간 글 없음
+        cards = [_card("손흥민", "LAFC",
+                       recent=[_fx("2026-12-02T03:00Z", "LAFC", "Y", True, "1-0", "승", {"status": "선발"})],
+                       nxt=[_fx("2026-12-05T03:00Z", "LAFC", "Z", True)])]
+        with patch("threading.Thread"):
+            posted = bot.tick(thu, cards_fn=lambda: cards)
+            self.assertEqual(posted, ["mp_bot_overseas_daily_20261203", "mp_bot_overseas_week_20261130"])
+            self.assertEqual(bot.due(thu), [])  # 이미 올렸다
+            self.assertEqual(bot.tick(thu, cards_fn=lambda: cards), [])
+
+    def test_not_started_under_tests(self):
+        self.assertFalse(bot.start_overseas_bot())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class NothingToPostTest(unittest.TestCase):
+    def test_empty_day_is_not_refetched(self):
+        bot._nothing.clear()
+        calls = []
+
+        def cards():
+            calls.append(1)
+            return [_card("A", "T")]  # 끝난 경기도 다음 경기도 없음
+        thu = datetime(2026, 12, 3, 9, 31, tzinfo=bot.KST)
+        with patch.object(bot, "exists", lambda pid: False):
+            self.assertEqual(bot.tick(thu, cards_fn=cards), [])
+            self.assertEqual(bot.tick(thu, cards_fn=cards), [])
+        self.assertEqual(len(calls), 1)
+        bot._nothing.clear()
