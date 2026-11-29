@@ -462,6 +462,8 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
             )
             settled_ids.append(int(row["id"]))
 
+    if settled_ids:
+        notify_indexnow_urls_async([f"{SITE}/picks/{pid}" for pid in settled_ids] + [f"{SITE}/picks", f"{SITE}/leaderboard"])
     return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids}
 
 
@@ -850,3 +852,187 @@ def pick_certification_card_section_html(pick: Dict[str, Any]) -> str:
         "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){m.style.color='#22c55e';m.textContent='인증 링크가 복사되었습니다.';});}"
         "else{m.textContent=u;}});})();</script></section>"
     )
+
+
+# ---------------------------------------------------------------------------
+# 7. Stage 5 — Verified Analyst Leaderboard (/leaderboard) & IndexNow Auto-Ping
+# ---------------------------------------------------------------------------
+def notify_indexnow_urls_async(urls: List[str]) -> None:
+    """Non-blocking IndexNow push when running in production (enabled() == True)."""
+    try:
+        from app import sportiq_indexnow as ix
+        if not ix.enabled():
+            return
+        clean: List[str] = []
+        for u in urls:
+            if not isinstance(u, str):
+                continue
+            u_norm = f"{SITE}{u}" if u.startswith("/") else u
+            if u_norm.startswith(SITE + "/") and u_norm not in clean:
+                clean.append(u_norm)
+        if not clean:
+            return
+        threading.Thread(target=ix.submit, args=(clean,), daemon=True, name="sq-indexnow-push").start()
+    except Exception:
+        pass
+
+
+def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
+    rows: List[Dict[str, Any]] = []
+    try:
+        ensure_ledger_schema()
+        settle_pending_picks(force=False)
+        with qp._db_tx() as ctx:
+            rows = qp._q_all(
+                ctx,
+                """
+                SELECT id, author_name, author_slug, settlement_status, created_at
+                FROM quick_picks
+                WHERE status = 'active'
+                ORDER BY id DESC
+                LIMIT 1000
+                """,
+            )
+    except Exception:
+        rows = []
+
+    by_author: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        slug = str(r.get("author_slug") or "").strip().lower()
+        if not slug:
+            continue
+        rec = by_author.setdefault(
+            slug,
+            {
+                "author_slug": slug,
+                "author_name": str(r.get("author_name") or slug),
+                "hits": 0,
+                "misses": 0,
+                "pushes": 0,
+                "pending": 0,
+                "total_picks": 0,
+                "recent_outcomes": [],
+            },
+        )
+        rec["total_picks"] += 1
+        st = str(r.get("settlement_status") or "pending").lower()
+        if st == "hit":
+            rec["hits"] += 1
+            rec["recent_outcomes"].append("W")
+        elif st == "miss":
+            rec["misses"] += 1
+            rec["recent_outcomes"].append("L")
+        elif st in ("push", "ungraded"):
+            rec["pushes"] += 1
+        else:
+            rec["pending"] += 1
+
+    qualified: List[Dict[str, Any]] = []
+    emerging: List[Dict[str, Any]] = []
+
+    for rec in by_author.values():
+        decided = rec["hits"] + rec["misses"]
+        rec["settled_total"] = decided
+        rec["hit_rate_pct"] = round((rec["hits"] * 100.0) / decided, 1) if decided > 0 else None
+        streak = 0
+        for oc in rec["recent_outcomes"]:
+            if oc == "W":
+                streak += 1
+            else:
+                break
+        rec["win_streak"] = streak
+        rec["profile_path"] = f"/picks/author/{urllib.parse.quote(rec['author_slug'], safe='')}"
+        rec.pop("recent_outcomes", None)
+        if decided >= 3:
+            qualified.append(rec)
+        else:
+            emerging.append(rec)
+
+    qualified.sort(key=lambda x: (x["hit_rate_pct"] or 0.0, x["hits"], x["total_picks"]), reverse=True)
+    emerging.sort(key=lambda x: (x["hits"], x["settled_total"], x["pending"], x["total_picks"]), reverse=True)
+    return {
+        "ok": True,
+        "min_settled": 3,
+        "min_qualified_settled": 3,
+        "qualified": qualified[:limit],
+        "emerging": emerging[:limit],
+    }
+
+
+@router.get("/api/picks/leaderboard")
+def api_verified_leaderboard() -> Dict[str, Any]:
+    return build_verified_leaderboard(limit=30)
+
+
+@router.api_route("/leaderboard", methods=["GET", "HEAD"])
+def page_verified_leaderboard(request: Request):
+    from app import sportiq_seo as seo
+    from fastapi.responses import HTMLResponse
+
+    data = build_verified_leaderboard(limit=40)
+    _e = seo._e
+    qual = data["qualified"]
+    emerg = data["emerging"]
+
+    def _render_table(items: List[Dict[str, Any]], is_qual: bool) -> str:
+        if not items:
+            msg = (
+                "아직 정산 완료 3전 이상을 달성한 공인 예측가가 없습니다. 아래 표본 수집 중 목록에서 실시간 채점 현황을 확인하세요."
+                if is_qual
+                else "아직 등록된 3줄 퀵 픽 기록이 없습니다. 첫 번째 사전 등록 예측가가 되어 보세요."
+            )
+            return f'<p class="note">{_e(msg)}</p>'
+        trs = []
+        for idx, it in enumerate(items, start=1):
+            rate_str = f"{it['hit_rate_pct']}%" if it["hit_rate_pct"] is not None else "정산 대기"
+            if not is_qual and it["hit_rate_pct"] is not None:
+                rate_str += " (표본 수집 중)"
+            streak_str = f"{it['win_streak']}연속" if it["win_streak"] > 0 else "-"
+            trs.append(
+                f"<tr><td>{idx}</td>"
+                f'<td><a href="{_e(it["profile_path"])}"><strong>{_e(it["author_name"])}</strong></a></td>'
+                f'<td class="num">{it["settled_total"]}전 ({it["hits"]}적중 · {it["misses"]}미적중)</td>'
+                f'<td class="num">{_e(rate_str)}</td>'
+                f'<td class="num">{_e(streak_str)}</td>'
+                f'<td class="num">{it["pending"]}건</td></tr>'
+            )
+        return (
+            "<div class='tbl-scroll'><table><thead><tr><th>순서</th><th>닉네임 (인증 프로필)</th>"
+            "<th class='num'>실측 전적</th><th class='num'>실측 적중률</th><th class='num'>현재 연승</th>"
+            "<th class='num'>채점 대기</th></tr></thead>"
+            f"<tbody>{''.join(trs)}</tbody></table></div>"
+        )
+
+    body = (
+        '<p class="muted">가짜 시드 적중률을 완전히 배제하고, 경기 시작 전 등록되어 종료 스코어로 자동 채점된 100% 실측 3줄 퀵 픽 기록만 집계합니다. 최소 3경기 이상 정산이 완료되면 공인 리더보드에 등재됩니다.</p>'
+        '<p style="margin:12px 0"><a href="/picks" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a></p>'
+        "<h2>공인 실측 리더보드 (정산 3전 이상)</h2>"
+        + _render_table(qual, True)
+        + "<h2>실시간 검증 진행 중 (정산 3전 미만 · 대기 포함)</h2>"
+        + _render_table(emerg, False)
+    )
+
+    all_listed = (qual + emerg)[:20]
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": "SportIQ 실측 승부예측 리더보드",
+        "url": f"{SITE}/leaderboard",
+        "inLanguage": "ko-KR",
+        "mainEntity": {
+            "@type": "ItemList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": i, "name": x["author_name"], "url": f"{SITE}{x['profile_path']}"}
+                for i, x in enumerate(all_listed, start=1)
+            ],
+        },
+    }
+    page = seo._page(
+        "/leaderboard",
+        "실측 승부예측 리더보드 · 킥오프 잠금 전적 순위 | SportIQ",
+        "경기 시작 전 잠금 및 종료 스코어 자동 채점으로 검증된 3줄 퀵 픽 예측가들의 실측 전적과 적중률을 확인하세요.",
+        "실측 승부예측 리더보드",
+        body,
+        ld=ld,
+    )
+    return seo._param_guarded_response(page, request)

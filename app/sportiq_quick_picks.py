@@ -458,7 +458,7 @@ def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robo
         f'  <meta name="twitter:title" content="{_e(title)}" />\n  <meta name="twitter:description" content="{_e(description)}" />\n  <meta name="twitter:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n'
         f'  <meta name="theme-color" content="#539bf5" />\n  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n  <style>{_SSR_CSS}</style>\n  {ld_scripts}\n</head>\n<body>\n'
         '  <header class="top-nav"><div class="inner"><a class="brand" href="/"><span class="brand-dot"></span>SportIQ</a><nav class="nav-links" aria-label="주요 메뉴">'
-        '<a href="/">홈</a><a href="/matches">매치 허브</a><a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a class="active" href="/picks">3줄 퀵 픽</a><a href="/tools">예측 도구</a></nav></div></header>\n'
+        '<a href="/">홈</a><a href="/matches">매치 허브</a><a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a class="active" href="/picks">3줄 퀵 픽</a><a href="/leaderboard">실측 리더보드</a><a href="/tools">예측 도구</a></nav></div></header>\n'
         f'  <main class="wrap">{body_html}</main>\n'
         '  <footer class="wrap" style="border-top:1px solid #343a46;color:#aeb8c7;font-size:.82rem;padding-bottom:32px">'
         'SportIQ 3줄 퀵 픽 커뮤니티 · 가입 없이 닉네임으로 쓰며, 4자리 PIN은 단방향 해시(PBKDF2)로만 저장됩니다. <a href="/">홈</a> · <a href="/livescore">라이브스코어</a> · <a href="/standings">리그 순위표</a> · <a href="/privacy">개인정보처리방침</a></footer>\n</body>\n</html>\n'
@@ -703,6 +703,8 @@ def api_create_quick_pick(payload: QuickPickCreateIn, request: Request):
     bound_mkey, bound_ko = pl.bind_pick_to_live_match(lg, match_lbl, payload.match_key, payload.kickoff_at)
     record = {"league": lg, "match_label": match_lbl, "pick_code": pcode, "confidence": conf, "headline": raw_head, "line1_reason": l1, "line2_factor": l2, "line3_pick": l3, "author_name": author, "author_slug": _author_slug(author), "pin_hash": _hash_pin(pin_str), "match_key": bound_mkey, "kickoff_at": bound_ko}
     new_id = create_pick_record(record)
+    if is_indexable_pick({**record, "status": "active"}):
+        pl.notify_indexnow_urls_async([f"{SITE}/picks/{new_id}", f"{SITE}/picks", f"{SITE}/leaderboard"])
     return JSONResponse(status_code=201, content={"ok": True, "id": new_id, "url": f"/picks/{new_id}", "canonical_url": f"{SITE}/picks/{new_id}", "indexable": is_indexable_pick({**record, "status": "active"})})
 
 
