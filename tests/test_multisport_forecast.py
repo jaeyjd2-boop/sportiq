@@ -150,3 +150,43 @@ class ForecastEndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FootballPoissonV02Test(unittest.TestCase):
+    """2026-11-29: football gets a home advantage and a 20-match window (poisson-form-v0.2)."""
+
+    def setUp(self):
+        self.eng = make_engine()
+        app = FastAPI()
+        app.include_router(details.router)
+        self.client = TestClient(app)
+        self.patch = patch.object(details, "engine", self.eng)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+
+    def get(self, mid):
+        r = self.client.get(f"/v1/matches/{mid}/forecast")
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def test_equal_teams_favour_the_home_side(self):
+        when = T0
+        for i in range(6):  # teams 1 and 2 have identical 1-1 records
+            add(self.eng, 100 + i, 1, 1 if i % 2 else 3, 3 if i % 2 else 1, when, hs=1, as_=1)
+            add(self.eng, 200 + i, 1, 2 if i % 2 else 4, 4 if i % 2 else 2, when, hs=1, as_=1)
+            when += timedelta(days=7)
+        add(self.eng, 999, 1, 1, 2, when, status="NS")
+        body = self.get(999)
+        self.assertTrue(body["available"], body)
+        self.assertEqual(body["model_version"], "poisson-form-v0.2")
+        p = body["probabilities"]
+        self.assertGreater(p["home"], p["away"])
+        self.assertGreater(body["expected_goals"]["home"], body["expected_goals"]["away"])
+
+    def test_rates_use_home_factor_and_shrinkage(self):
+        h, a = details.poisson_rates(1.3, 1.3, 1.3, 1.3)
+        self.assertAlmostEqual(h, 1.3 * 1.1, places=6)
+        self.assertAlmostEqual(a, 1.3 / 1.1, places=6)
+        self.assertEqual(details.poisson_rates(9, 0, 0, 9), (4.0, 0.2))
