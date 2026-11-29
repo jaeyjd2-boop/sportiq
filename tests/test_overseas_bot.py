@@ -119,6 +119,9 @@ class StoreAndScheduleTest(unittest.TestCase):
         thu = datetime(2026, 12, 3, 9, 31, tzinfo=bot.KST)
         self.assertEqual(bot.due(thu), ["daily", "weekly"])
         self.assertEqual(bot.due(datetime(2026, 12, 2, 9, 31, tzinfo=bot.KST)), ["daily"])  # 수요일엔 주간 글 없음
+        self.assertEqual(bot.due(datetime(2026, 12, 4, 20, 0, tzinfo=bot.KST)), ["daily", "weekly"])  # 금요일엔 밀린 글
+        self.assertEqual(bot.due(datetime(2026, 12, 5, 10, 0, tzinfo=bot.KST)), ["daily"])  # 토요일엔 건너뜀
+        self.assertEqual(bot.due(datetime(2026, 12, 6, 10, 0, tzinfo=bot.KST)), ["daily"])  # 일요일도
         cards = [_card("손흥민", "LAFC",
                        recent=[_fx("2026-12-02T03:00Z", "LAFC", "Y", True, "1-0", "승", {"status": "선발"})],
                        nxt=[_fx("2026-12-05T03:00Z", "LAFC", "Z", True)])]
