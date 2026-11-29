@@ -781,24 +781,108 @@ _LEAGUE_TO_SLUG_MAP = {
 }
 
 
+def _norm_ko_en_team(name: str) -> str:
+    s = re.sub(r"\b(fc|cf|afc|sc|ac|as|ss|bk|fk|sk)\b", "", (name or "").lower())
+    s = re.sub(r"(프로축구단|축구단|프로농구단)$", "", s)
+    return re.sub(r"[\W_]+", "", s)
+
+
+def _resolve_team_slug_ko_en(tname: str, lg_slug: str) -> Optional[str]:
+    if not tname or not lg_slug:
+        return None
+    try:
+        from app import sportiq_team_pages as tp
+        if lg_slug not in tp.TEAM_LEAGUES:
+            return None
+        _code, _path, sport, _lg_ko = tp.TEAM_LEAGUES[lg_slug]
+        teams = tp.league_teams(lg_slug) or []
+        if not teams:
+            return None
+        want = _norm_ko_en_team(tname)
+        if not want:
+            return None
+        exact_map: Dict[str, str] = {}
+        candidates: List[Tuple[str, str]] = []
+        for t in teams:
+            if not tp.standings_indexable(t):
+                continue
+            slug = str(t.get("slug") or "")
+            if not slug:
+                continue
+            aliases = [
+                str(t.get("name_en") or ""),
+                str(t.get("short") or ""),
+                str(t.get("abbr") or ""),
+                tp.korean_name(str(t.get("name_en") or ""), sport) or "",
+                tp.korean_name(str(t.get("short") or ""), sport) or "",
+            ]
+            for al in aliases:
+                nk = _norm_ko_en_team(al)
+                if nk:
+                    exact_map.setdefault(nk, slug)
+                    if len(nk) >= 2:
+                        candidates.append((nk, slug))
+        if want in exact_map:
+            return exact_map[want]
+        for nk, slug in candidates:
+            if len(want) >= 2 and (want in nk or nk in want):
+                return slug
+    except Exception:
+        return None
+    return None
+
+
 def _team_and_standings_links_html(home: str, away: str, league: str) -> str:
     _e = seo._e
     lg_slug = _LEAGUE_TO_SLUG_MAP.get((league or "").strip().lower(), "")
     chips: List[str] = []
     if lg_slug and lg_slug in seo.STANDINGS_LEAGUES:
         chips.append(f'<a class="ph-btn sec" href="/standings/{_e(lg_slug)}">{_e(seo.STANDINGS_LEAGUES[lg_slug][1])} 순위표</a>')
-        try:
-            from app import sportiq_team_pages as tp
-            if lg_slug in tp.TEAM_LEAGUES:
-                lookup = tp.team_slug_lookup(seo.STANDINGS_LEAGUES[lg_slug][0])
-                for tname in (home, away):
-                    tslug = lookup.get(tname)
-                    if tslug:
-                        chips.append(f'<a class="ph-btn sec" href="/team/{_e(lg_slug)}/{_e(tslug)}">{_e(tname)} 시즌 기록</a>')
-        except Exception:
-            pass
+        seen_slugs = set()
+        for tname in (home, away):
+            tslug = _resolve_team_slug_ko_en(tname, lg_slug)
+            if tslug and tslug not in seen_slugs:
+                seen_slugs.add(tslug)
+                chips.append(f'<a class="ph-btn sec" href="/team/{_e(lg_slug)}/{_e(tslug)}">{_e(tname)} 시즌 기록실</a>')
     chips.append('<a class="ph-btn sec" href="/leaderboard">실측 예측 리더보드</a>')
     return f'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">{"".join(chips)}</div>'
+
+
+def _match_sister_links_html(m: Dict[str, Any]) -> str:
+    _e = seo._e
+    try:
+        from app import sportiq_sister_links as sl
+        mdate = str(m.get("match_date") or "").replace("-", ".")
+        ko_raw = str(m.get("kickoff_kst") or "").strip()
+        kst_str = ko_raw if re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", ko_raw) else f"{mdate} {ko_raw} KST"
+        links = sl.links_for(
+            str(m.get("match_key") or ""),
+            str(m.get("sport") or "soccer"),
+            kst_str,
+            str(m.get("home_team") or ""),
+            str(m.get("away_team") or ""),
+        )
+    except Exception:
+        return ""
+
+    btns: List[str] = []
+    if links.get("ergrow"):
+        btns.append(f'<a class="ph-btn sec" href="{_e(links["ergrow"])}" target="_blank" rel="noopener">분석 읽기 · 어그로</a>')
+    z_url = links.get("zynktv") or links.get("zynktv_day")
+    if z_url:
+        z_lbl = "맞대결·전적 기록 · ZYNK" if links.get("zynktv") else "일자별 일정·기록 · ZYNK"
+        btns.append(f'<a class="ph-btn sec" href="{_e(z_url)}" target="_blank" rel="noopener">{_e(z_lbl)}</a>')
+    if links.get("gyeonggipan"):
+        btns.append(f'<a class="ph-btn sec" href="{_e(links["gyeonggipan"])}" target="_blank" rel="noopener">시청 가이드 · 경기판</a>')
+    if not btns:
+        return ""
+    return (
+        '<section class="ph-card" style="margin-top:14px">'
+        '<h2>🔗 이 경기 더 보기 (프리뷰 · 전적 · 시청 가이드)</h2>'
+        '<p class="muted">자매 플랫폼에서 제공하는 심층 프리뷰, 상대 전적 기록, 중계·시청 정보를 함께 확인하세요.</p>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">{"".join(btns)}</div>'
+        '</section>'
+    )
 
 
 @router.get("/api/pro-hub/match-lookup")
@@ -815,25 +899,37 @@ def api_match_lookup(home: str = "", away: str = "") -> Dict[str, Any]:
 
 def _related_picks_html(home: str, away: str, league: str) -> str:
     _e = seo._e
-    matched: List[Dict[str, Any]] = []
+    exact_matched: List[Dict[str, Any]] = []
+    league_matched: List[Dict[str, Any]] = []
     try:
         from app import sportiq_quick_picks as qp
-        for pk in (qp.list_recent_picks(limit=50) or []):
-            blob = f"{pk.get('title', '')} {pk.get('match_label', '')} {pk.get('league', '')}".lower()
-            if home.lower() in blob or away.lower() in blob or league.lower() in blob:
-                matched.append(pk)
-            if len(matched) >= 5:
-                break
+        h_low, a_low, lg_low = home.lower(), away.lower(), league.lower()
+        for pk in (qp.list_recent_picks(limit=60) or []):
+            head_txt = str(pk.get("headline") or pk.get("title") or "")
+            ml_txt = str(pk.get("match_label") or "")
+            blob = f"{head_txt} {ml_txt} {pk.get('league', '')}".lower()
+            if h_low in blob and a_low in blob:
+                exact_matched.append(pk)
+            elif h_low in blob or a_low in blob or (lg_low and lg_low in blob):
+                league_matched.append(pk)
     except Exception:
         pass
 
+    matched = (exact_matched + league_matched)[:5]
     if not matched:
         return '<p class="muted">아직 이 경기에 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측을 남겨 보세요.</p>'
     items = []
     for pk in matched:
         pid = pk.get("id")
-        tt = sanitize_sport_tactical_terms(str(pk.get("title") or "3줄 퀵 픽"), league)
-        items.append(f'<li><a href="/picks/{_e(pid)}">{_e(tt)}</a> <span class="muted">({_e(pk.get("league") or league)})</span></li>')
+        raw_tt = str(pk.get("headline") or pk.get("title") or pk.get("match_label") or "3줄 퀵 픽")
+        tt = sanitize_sport_tactical_terms(raw_tt, league)
+        au = str(pk.get("author_name") or "")
+        st = str(pk.get("settlement_status") or "pending").lower()
+        st_lbl = {"hit": " · ✓적중", "miss": " · ✕미적중"}.get(st, "")
+        items.append(
+            f'<li><a href="/picks/{_e(pid)}">{_e(tt)}</a> '
+            f'<span class="muted">({_e(au)}{_e(st_lbl)})</span></li>'
+        )
     return f"<ul>{''.join(items)}</ul>"
 
 
@@ -896,6 +992,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + draw_btn
         + f'<button type="button" class="ph-btn sec" data-vote="away">{_e(away)} 승 (<span id="vAway">{vs["away"]}</span>표)</button>'
         + '</div></section>'
+        + _match_sister_links_html(m)
         + f'<section class="ph-card" style="margin-top:14px"><h2>종목 맞춤 관전 체크포인트 ({_e(focus_term)})</h2><ul>{chk_items}</ul></section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>연관 3줄 퀵 픽</h2>'
         + _related_picks_html(home, away, league)

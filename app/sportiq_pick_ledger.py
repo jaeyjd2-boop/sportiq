@@ -764,29 +764,132 @@ def serve_pick_og_png(pick_id: int) -> Response:
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
 
 
-@router.get("/og/author/{author_slug}.png")
-def serve_author_og_png(author_slug: str) -> Response:
-    ensure_ledger_schema()
-    settle_pending_picks(force=False)
+def render_author_og_svg(display_name: str, slug: str, stats: Dict[str, Any], total_count: int) -> str:
+    qualified = int(stats.get("settled_total") or 0) >= 3
+    accent = "#22c55e" if qualified else "#539bf5"
+    tier_lbl = "공인 리더보드 등재 (3전+)" if qualified else "실시간 실측 검증 중"
+    rate_txt = (
+        f"실측 적중률 {stats['hit_rate_pct']}% ({stats['settled_total']}전 {stats['hits']}적중 {stats['misses']}미적중)"
+        if stats.get("hit_rate_pct") is not None
+        else f"실측 정산 0전 · 자동 채점 대기 {stats.get('pending', 0)}건"
+    )
+    sig = hashlib.sha256(f"author:{slug}:{stats.get('settled_total',0)}:{stats.get('hits',0)}".encode("utf-8")).hexdigest()[:12]
+    _esc = lambda x: html.escape(str(x or ""), quote=True)  # noqa: E731
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#1a1d23"/>
+  <rect x="44" y="40" width="1112" height="550" rx="24" fill="#22262e" stroke="#343a46" stroke-width="2"/>
+  <rect x="44" y="40" width="1112" height="12" fill="{accent}"/>
+  <text x="90" y="114" fill="#539bf5" font-family="Pretendard, sans-serif" font-size="26" font-weight="800">SportIQ 실측 예측가 전적 인증서</text>
+  <rect x="810" y="78" width="300" height="48" rx="24" fill="{accent}"/>
+  <text x="960" y="110" fill="#14161b" font-family="Pretendard, sans-serif" font-size="21" font-weight="800" text-anchor="middle">{_esc(tier_lbl)}</text>
+  <text x="90" y="210" fill="#f6f8fb" font-family="Pretendard, sans-serif" font-size="48" font-weight="800">{_esc(display_name[:22])}</text>
+  <text x="90" y="285" fill="#ffd166" font-family="Pretendard, sans-serif" font-size="32" font-weight="700">{_esc(rate_txt)}</text>
+  <text x="90" y="365" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="25">누적 등록 3줄 퀵 픽: {int(total_count)}건 · 자동 채점 대기: {int(stats.get('pending', 0))}건</text>
+  <text x="90" y="418" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">100% 킥오프 전 사전 잠금 및 경기 종료(FT) 스코어 자동 정산 데이터만 반영</text>
+  <line x1="90" y1="482" x2="1110" y2="482" stroke="#343a46" stroke-width="2"/>
+  <text x="90" y="534" fill="#aeb8c7" font-family="Pretendard, sans-serif" font-size="22">가짜 시드 적중률 0% · 실측 원장 검증</text>
+  <text x="1110" y="534" fill="#8ec0ff" font-family="monospace" font-size="21" text-anchor="end">LEDGER #{_esc(sig)} · billnojay.com/leaderboard</text>
+</svg>"""
+
+
+@router.get("/og/author/{author_slug}.svg")
+def serve_author_og_svg(author_slug: str) -> Response:
     slug = urllib.parse.unquote(author_slug or "").strip().lower()
-    picks = qp.list_recent_picks(author_slug=slug, limit=5)
+    picks: List[Dict[str, Any]] = []
+    stats: Dict[str, Any] = {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
+    try:
+        ensure_ledger_schema()
+        settle_pending_picks(force=False)
+        picks = qp.list_recent_picks(author_slug=slug, limit=30)
+        if picks:
+            stats = get_author_verified_stats(slug)
+    except Exception:
+        picks = []
     if not picks:
         raise HTTPException(status_code=404, detail="Not found")
-    stats = get_author_verified_stats(slug)
+    svg = render_author_og_svg(str(picks[0].get("author_name") or slug), slug, stats, len(picks))
+    return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})
+
+
+@router.get("/og/author/{author_slug}.png")
+def serve_author_og_png(author_slug: str) -> Response:
+    slug = urllib.parse.unquote(author_slug or "").strip().lower()
+    picks: List[Dict[str, Any]] = []
+    stats: Dict[str, Any] = {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
+    try:
+        ensure_ledger_schema()
+        settle_pending_picks(force=False)
+        picks = qp.list_recent_picks(author_slug=slug, limit=30)
+        if picks:
+            stats = get_author_verified_stats(slug)
+    except Exception:
+        picks = []
+    if not picks:
+        raise HTTPException(status_code=404, detail="Not found")
+    qualified = int(stats.get("settled_total") or 0) >= 3
+    accent = (34, 197, 94) if qualified else (83, 155, 245)
+    tier_en = "QUALIFIED LEADERBOARD (3+)" if qualified else "LIVE VERIFYING ANALYST"
     rec_line = (
         f"HIT RATE {stats['hit_rate_pct']}% ({stats['hits']}W-{stats['misses']}L)"
         if stats.get("hit_rate_pct") is not None
-        else f"0 SETTLED | {stats['pending']} PENDING"
+        else f"0 SETTLED | {stats.get('pending', 0)} PENDING"
     )
+    sig = hashlib.sha256(f"author:{slug}:{stats.get('settled_total',0)}".encode("utf-8")).hexdigest()[:10]
     png = _build_og_png_bytes(
         [
             ("SPORTIQ VERIFIED AUTHOR LEDGER", (83, 155, 245), 6),
-            (rec_line, (34, 197, 94), 6),
-            (f"TOTAL ACTIVE PICKS: {len(picks)}+", (246, 248, 251), 5),
+            (rec_line, accent, 6),
+            (f"{tier_en} | PICKS: {len(picks)}", (246, 248, 251), 5),
             ("PRE-KICKOFF LOCKED | AUTO SETTLED", (255, 209, 102), 4),
-            ("BILLNOJAY.COM/PICKS", (174, 184, 199), 4),
+            (f"ID #{sig} | BILLNOJAY.COM/LEADERBOARD", (174, 184, 199), 4),
         ],
-        accent_rgb=(83, 155, 245),
+        accent_rgb=accent,
+    )
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
+
+
+@router.get("/og/leaderboard.svg")
+def serve_leaderboard_og_svg() -> Response:
+    data = build_verified_leaderboard(limit=10)
+    qual = data.get("qualified") or []
+    emerg = data.get("emerging") or []
+    top_line = (
+        f"현재 1위: {qual[0]['author_name']} (실측 적중률 {qual[0]['hit_rate_pct']}% · {qual[0]['settled_total']}전 {qual[0]['hits']}적중)"
+        if qual
+        else f"공인 등재 기준: 정산 3전 이상 · 현재 실시간 검증 중 예측가 {len(emerg)}명"
+    )
+    _esc = lambda x: html.escape(str(x or ""), quote=True)  # noqa: E731
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#1a1d23"/>
+  <rect x="44" y="40" width="1112" height="550" rx="24" fill="#22262e" stroke="#343a46" stroke-width="2"/>
+  <rect x="44" y="40" width="1112" height="12" fill="#ffd166"/>
+  <text x="90" y="118" fill="#ffd166" font-family="Pretendard, sans-serif" font-size="28" font-weight="800">SportIQ 공인 실측 승부예측 리더보드</text>
+  <text x="90" y="210" fill="#f6f8fb" font-family="Pretendard, sans-serif" font-size="44" font-weight="800">킥오프 잠금 · 자동 채점 100% 실측 순위</text>
+  <text x="90" y="290" fill="#539bf5" font-family="Pretendard, sans-serif" font-size="30" font-weight="700">{_esc(top_line)}</text>
+  <text x="90" y="370" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="25">공인 리더보드(3전+): {len(qual)}명 · 실시간 표본 검증 중: {len(emerg)}명</text>
+  <text x="90" y="422" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">사후 등록 차단(409) · 경기 시작 후 수정 잠금(423) · 가짜 시드 적중률 0%</text>
+  <line x1="90" y1="482" x2="1110" y2="482" stroke="#343a46" stroke-width="2"/>
+  <text x="90" y="534" fill="#aeb8c7" font-family="Pretendard, sans-serif" font-size="22">실시간 3줄 퀵 픽 &amp; 실측 전적 랭킹</text>
+  <text x="1110" y="534" fill="#8ec0ff" font-family="monospace" font-size="22" text-anchor="end">billnojay.com/leaderboard</text>
+</svg>"""
+    return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})
+
+
+@router.get("/og/leaderboard.png")
+def serve_leaderboard_og_png() -> Response:
+    data = build_verified_leaderboard(limit=10)
+    qual = data.get("qualified") or []
+    emerg = data.get("emerging") or []
+    top_rate = f"TOP HIT RATE: {qual[0]['hit_rate_pct']}% ({qual[0]['hits']}W-{qual[0]['misses']}L)" if qual else f"QUALIFIED (3+): {len(qual)} | VERIFYING: {len(emerg)}"
+    png = _build_og_png_bytes(
+        [
+            ("SPORTIQ VERIFIED LEADERBOARD", (255, 209, 102), 6),
+            (top_rate, (34, 197, 94), 6),
+            (f"ACTIVE ANALYSTS TRACKED: {len(qual) + len(emerg)}", (246, 248, 251), 5),
+            ("100% PRE-KICKOFF LOCKED | ZERO FAKE SEED", (83, 155, 245), 4),
+            ("BILLNOJAY.COM/LEADERBOARD", (174, 184, 199), 4),
+        ],
+        accent_rgb=(255, 209, 102),
     )
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
 
@@ -831,6 +934,29 @@ def author_summary_banner_html(author_slug: str) -> str:
     return (
         '<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#161920;border:1px solid #343a46;font-size:.86rem;color:#d2dae6">'
         f"🛡️ <strong>킥오프 잠금 · 자동 채점 실측 원장</strong>: {txt}</div>"
+    )
+
+
+def author_certification_card_html(author_slug: str, display_name: str) -> str:
+    slug = (author_slug or "").strip().lower()
+    if not slug:
+        return ""
+    _e = qp._e
+    q_slug = urllib.parse.quote(slug, safe="")
+    share_url = f"{SITE}/picks/author/{q_slug}"
+    return (
+        '<section class="card" aria-labelledby="qpAuthorCertHeading">'
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">'
+        '<h2 id="qpAuthorCertHeading" style="margin:0">🛡️ 예측가 실측 전적 인증 카드</h2>'
+        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(slug)}" data-follow-name="{_e(display_name)}">☆ 관심 예측가 등록</button>'
+        '</div>'
+        '<p class="sub" style="margin-bottom:10px">카카오톡·커뮤니티 공유 시 1200×630 전적 인증 썸네일(PNG)이 자동 표시됩니다.</p>'
+        f'<div style="border-radius:12px;overflow:hidden;border:1px solid #343a46;margin-bottom:10px"><img src="/og/author/{q_slug}.svg" alt="{_e(display_name)} 실측 전적 인증 카드" style="display:block;width:100%;height:auto" loading="lazy" /></div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="btn-ghost" id="qpCopyAuthorBtn" data-share-url="{_e(share_url)}">🔗 내 실측 프로필 주소 복사</button>'
+        '<a class="btn-ghost" href="/leaderboard" style="text-decoration:none">🏆 전체 실측 리더보드 보기</a>'
+        '<span id="qpCopyAuthorMsg" class="sub" style="font-size:.82rem"></span></div>'
+        "<script>(function(){var b=document.getElementById('qpCopyAuthorBtn'),m=document.getElementById('qpCopyAuthorMsg');if(b){b.addEventListener('click',function(){var u=b.getAttribute('data-share-url');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){m.style.color='#22c55e';m.textContent='프로필 인증 링크가 복사되었습니다.';});}else{m.textContent=u;}});}try{var KEY='sportiq_followed_authors_v1',raw=JSON.parse(localStorage.getItem(KEY)||'{}')||{};document.querySelectorAll('.qp-follow-btn').forEach(function(fb){var s=fb.getAttribute('data-follow-slug'),nm=fb.getAttribute('data-follow-name')||s;function paint(){var on=!!raw[s];fb.textContent=on?'★ 관심 예측가 등록됨':'☆ 관심 예측가 등록';fb.style.borderColor=on?'#ffd166':'';fb.style.color=on?'#ffd166':'';}paint();fb.addEventListener('click',function(){if(raw[s])delete raw[s];else raw[s]=nm;localStorage.setItem(KEY,JSON.stringify(raw));paint();});});}catch(e){}})();</script>"
+        '</section>'
     )
 
 
@@ -990,7 +1116,9 @@ def page_verified_leaderboard(request: Request):
             streak_str = f"{it['win_streak']}연속" if it["win_streak"] > 0 else "-"
             trs.append(
                 f"<tr><td>{idx}</td>"
-                f'<td><a href="{_e(it["profile_path"])}"><strong>{_e(it["author_name"])}</strong></a></td>'
+                f'<td><a href="{_e(it["profile_path"])}"><strong>{_e(it["author_name"])}</strong></a> '
+                f'<button type="button" class="qp-lb-follow" data-follow-slug="{_e(it["author_slug"])}" data-follow-name="{_e(it["author_name"])}" '
+                f'style="margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #343a46;background:#161920;color:#d2dae6;font-size:.74rem;cursor:pointer">☆ 관심</button></td>'
                 f'<td class="num">{it["settled_total"]}전 ({it["hits"]}적중 · {it["misses"]}미적중)</td>'
                 f'<td class="num">{_e(rate_str)}</td>'
                 f'<td class="num">{_e(streak_str)}</td>'
@@ -1005,11 +1133,15 @@ def page_verified_leaderboard(request: Request):
 
     body = (
         '<p class="muted">가짜 시드 적중률을 완전히 배제하고, 경기 시작 전 등록되어 종료 스코어로 자동 채점된 100% 실측 3줄 퀵 픽 기록만 집계합니다. 최소 3경기 이상 정산이 완료되면 공인 리더보드에 등재됩니다.</p>'
-        '<p style="margin:12px 0"><a href="/picks" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a></p>'
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
+        '<a href="/picks" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a>'
+        '<a href="/picks#followed" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#ffd166;font-weight:700;text-decoration:none">★ 내 관심 예측가 픽 모아보기</a>'
+        '</div>'
         "<h2>공인 실측 리더보드 (정산 3전 이상)</h2>"
         + _render_table(qual, True)
         + "<h2>실시간 검증 진행 중 (정산 3전 미만 · 대기 포함)</h2>"
         + _render_table(emerg, False)
+        + "<script>(function(){try{var KEY='sportiq_followed_authors_v1',map=JSON.parse(localStorage.getItem(KEY)||'{}')||{};document.querySelectorAll('.qp-lb-follow').forEach(function(b){var s=b.getAttribute('data-follow-slug'),n=b.getAttribute('data-follow-name')||s;function sync(){var on=!!map[s];b.textContent=on?'★ 관심중':'☆ 관심';b.style.borderColor=on?'#ffd166':'#343a46';b.style.color=on?'#ffd166':'#d2dae6';}sync();b.addEventListener('click',function(){if(map[s])delete map[s];else map[s]=n;localStorage.setItem(KEY,JSON.stringify(map));sync();});});}catch(e){}})();</script>"
     )
 
     all_listed = (qual + emerg)[:20]
@@ -1034,5 +1166,6 @@ def page_verified_leaderboard(request: Request):
         "실측 승부예측 리더보드",
         body,
         ld=ld,
+        og_image=f"{SITE}/og/leaderboard.png",
     )
     return seo._param_guarded_response(page, request)
