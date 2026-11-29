@@ -3491,7 +3491,7 @@ _FRONTEND_V22_JS = r'''
       var minRight = isMobile ? 10 : 14;
       minBtn.setAttribute("aria-expanded", "false");
       minBtn.setAttribute("aria-label", "플로팅 메뉴 펼치기");
-      minBtn.title = "IQ중계티비 · AI 아이큐 검색 펼치기";
+      minBtn.title = "중계 안내 · AI 아이큐 검색 펼치기";
       if (minBtn.getAttribute("data-sq-mode") !== "min") {
         minBtn.setAttribute("data-sq-mode", "min");
         minBtn.textContent = "⚡ IQ ▴";

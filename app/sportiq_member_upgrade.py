@@ -628,7 +628,7 @@ def member_upgrade_status():
         "ai_iq_online_search": True,
         "header_tagline": "라이브스코어·순위표·승부예측 커뮤니티",
         "odds_alert_off_toggle": True,
-        "iq_live_tv_tab": "https://jjangdoltv.com/",
+        "iq_live_tv_tab": "https://gyeonggipan.com/watch/",
         "floating_tabs_aligned_v12": True,
         "hero_brand_crest_v13": True,
         "mobile_bottom_clearance_v14": True,
@@ -6909,7 +6909,7 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
   if (window.__SPORTIQ_V15_DOCK_MOBILE__) return;
   window.__SPORTIQ_V15_DOCK_MOBILE__ = true;
 
-  var JJANGDOL_URL = "https://jjangdoltv.com/";
+  var WATCH_URL = "https://gyeonggipan.com/watch/";
   var LS_DOCK_MIN = "sq_mobile_dock_minimized";
 
   function isDockMinimized() {
@@ -7155,7 +7155,7 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;",
     "  }",
     "}",
-    ".sq-jjangdol-cta {",
+    ".sq-watch-cta {",
     "  display: flex;",
     "  align-items: center;",
     "  justify-content: center;",
@@ -7256,19 +7256,22 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
       "<div class='sq-modal-panel' style='max-width:440px;padding:22px;border-color:rgba(6,182,212,.6);'>",
       "  <div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;'>",
       "    <div style='display:flex;align-items:center;gap:8px;'>",
-      "      <span style='background:linear-gradient(135deg,#06b6d4,#10b981);color:#020617;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:900;'>📺 IQ중계티비</span>",
-      "      <h3 style='margin:0;font-size:16.5px;font-weight:900;color:#f8fafc;'>실시간 스포츠 중계 안내</h3>",
+      "      <span style='background:linear-gradient(135deg,#06b6d4,#10b981);color:#020617;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:900;'>📺 중계 안내</span>",
+      "      <h3 style='margin:0;font-size:16.5px;font-weight:900;color:#f8fafc;'>어디서 보나 · 공식 중계처</h3>",
       "    </div>",
       "    <button type='button' id='sqCloseIqTvModalBtn' style='background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:800;'>✕ 닫기 (Esc)</button>",
       "  </div>",
-      "  <div style='background:linear-gradient(145deg,rgba(6,182,212,.14),rgba(15,23,42,.98));border:1px solid rgba(56,189,248,.4);border-radius:15px;padding:18px;text-align:center;'>",
-      "    <div style='font-size:15px;font-weight:900;color:#f8fafc;margin-bottom:6px;'>⚡ 전 종목 고화질 실시간 라이브 중계</div>",
-      "    <div style='font-size:12.5px;color:#94a3b8;line-height:1.6;margin-bottom:16px;'>해외축구 · 야구 · 농구 · 배구 · 하키 · E스포츠 실시간 생중계를<br/><strong style='color:#67e8f9;'>짱돌티비</strong>에서 끊김 없이 바로 시청하실 수 있습니다.</div>",
-      "    <a id='sqGoJjangdolTvLink' href='" + JJANGDOL_URL + "' target='_blank' rel='nofollow sponsored noopener' class='sq-jjangdol-cta'>",
-      "      <span>🎬 짱돌티비 바로가기</span>",
+      "  <div style='background:linear-gradient(145deg,rgba(6,182,212,.14),rgba(15,23,42,.98));border:1px solid rgba(56,189,248,.4);border-radius:15px;padding:18px;text-align:left;'>",
+      "    <ul style='margin:0 0 14px;padding-left:18px;font-size:13px;color:#cbd5e1;line-height:1.8;'>",
+      "      <li><strong style='color:#f8fafc;'>K리그 · 프리미어리그 · NBA</strong> — 쿠팡플레이</li>",
+      "      <li><strong style='color:#f8fafc;'>KBO</strong> — 티빙 (TV: 지상파 3사·스포츠 케이블)</li>",
+      "      <li><strong style='color:#f8fafc;'>V리그</strong> — 네이버 스포츠·SOOP (TV: KBS N SPORTS·SBS Sports)</li>",
+      "    </ul>",
+      "    <a id='sqGoWatchGuideLink' href='" + WATCH_URL + "' target='_blank' rel='noopener' class='sq-watch-cta'>",
+      "      <span>리그별 중계 안내 보기 (경기판)</span>",
       "      <span style='font-size:14px;'>↗</span>",
       "    </a>",
-      "    <div style='margin-top:10px;font-size:11px;color:#64748b;'>짱돌TV(jjangdoltv.com)로 이동합니다</div>",
+      "    <div style='margin-top:10px;font-size:11px;color:#64748b;'>중계처는 시즌마다 바뀝니다. 경기판(gyeonggipan.com)에서 확인한 날짜와 경기별 편성을 볼 수 있습니다.</div>",
       "  </div>",
       "</div>"
     ].join("");
@@ -7276,41 +7279,29 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
 
     document.getElementById("sqCloseIqTvModalBtn").onclick = function () { m.style.display = "none"; };
     m.addEventListener("click", function (ev) { if (ev.target === m) m.style.display = "none"; });
-    document.getElementById("sqGoJjangdolTvLink").addEventListener("click", function () {
+    document.getElementById("sqGoWatchGuideLink").addEventListener("click", function () {
       setTimeout(function () { m.style.display = "none"; }, 180);
     });
     return m;
   }
 
-  // League deep links come from /api/jjangdol/links (sportiq_jjangdol_links.py):
-  // only leagues whose jjangdoltv page exists are listed, others use the home page.
-  var jjangdolLinks = null;
-  function loadJjangdolLinks() {
-    if (jjangdolLinks) return Promise.resolve(jjangdolLinks);
-    return fetch("/api/jjangdol/links", { credentials: "omit" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { jjangdolLinks = d || { leagues: {} }; return jjangdolLinks; })
-      .catch(function () { return { leagues: {} }; });
-  }
+  // Official broadcasters only (no unofficial streams): the league's 경기판 watch guide when it
+  // has one (sportiq_seo.GYEONGGIPAN_WATCH), else its index of league guides.
+  var WATCH_PAGES = { kleague: "kleague", epl: "premier-league", nba: "nba" };
   function currentLeagueSlug(explicit) {
     if (explicit) return String(explicit).toLowerCase();
-    if (window.__sportiqJjangdolLeague) return String(window.__sportiqJjangdolLeague).toLowerCase();
     var mm = location.pathname.match(/^\/(?:standings|team)\/([a-z0-9]+)/);
     return mm ? mm[1] : "";
   }
-  function applyJjangdolHref(slug) {
-    var a = document.getElementById("sqGoJjangdolTvLink");
+  function applyWatchHref(slug) {
+    var a = document.getElementById("sqGoWatchGuideLink");
     if (!a) return;
-    a.href = JJANGDOL_URL;
-    loadJjangdolLinks().then(function (d) {
-      var hit = slug && d && d.leagues && d.leagues[slug];
-      if (hit && /^https:\/\/jjangdoltv\.com\//.test(hit)) a.href = hit;
-    });
+    a.href = WATCH_PAGES[slug] ? WATCH_URL + WATCH_PAGES[slug] + "/" : WATCH_URL;
   }
 
   function openIqTvModal(leagueSlug) {
     var m = buildIqTvModalIfNeeded();
-    applyJjangdolHref(currentLeagueSlug(leagueSlug));
+    applyWatchHref(currentLeagueSlug(leagueSlug));
     m.style.display = "flex";
   }
   window.__openSportiqIqTv = openIqTvModal;
@@ -7328,16 +7319,15 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
       dock.innerHTML = [
         "<button type='button' id='sqDockMinToggleBtn' title='플로팅 탭 작게 접기'>▾ 탭 접기</button>",
         "<div class='sq-dock-items-wrap'>",
-        "  <button type='button' id='sqDockIqTvBtn' class='sq-dock-pill sq-dock-pill--tv' title='IQ중계티비 — 짱돌티비 실시간 중계 바로가기'>",
-        "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>📺</span><span>IQ중계티비</span></span>",
-        "    <span class='sq-dock-badge-live'><span class='sq-dock-badge-live-dot'></span>LIVE</span>",
+        "  <button type='button' id='sqDockIqTvBtn' class='sq-dock-pill sq-dock-pill--tv' title='중계 안내 — 공식 중계처 (경기판)'>",
+        "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>📺</span><span>중계 안내</span></span>",
         "  </button>",
         "  <button type='button' id='sqDockAiIqBtn' class='sq-dock-pill sq-dock-pill--ai' data-sq-ai-iq-trigger='1' title='AI 아이큐 — 실시간 온라인 AI 검색 (Ctrl+K)'>",
         "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>🤖</span><span>AI 아이큐</span></span>",
         "    <span class='sq-dock-badge-ai'>검색</span>",
         "  </button>",
         "</div>",
-        "<button type='button' id='sqDockRestoreFab' title='IQ중계티비 · AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
+        "<button type='button' id='sqDockRestoreFab' title='중계 안내 · AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
       ].join("");
       document.body.appendChild(dock);
 
