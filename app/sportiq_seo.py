@@ -353,16 +353,18 @@ def _table_html(rows: List[Dict[str, Any]], sport: str, links: Optional[Dict[str
     return f"<div class='tbl-scroll'><table><thead><tr>{head}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
 
 
+# 경기판 league watch guides (official broadcasters, checked each season); other leagues use its index.
+GYEONGGIPAN_WATCH = {"kleague": "kleague", "epl": "premier-league", "nba": "nba"}
+
+
 def _stream_note(slug: str, name: str) -> str:
-    """One nofollow line to jjangdoltv: the league page once it exists, else its home page."""
-    try:
-        from app import sportiq_jjangdol_links as jl
-        href, rel = jl.url_for(slug), jl.REL
-    except Exception:
-        return ""
+    """Where to watch: the official broadcasters on 경기판's league watch guide (no unofficial streams)."""
+    page = GYEONGGIPAN_WATCH.get(slug)
+    href = f"{GYEONGGIPAN}/watch/{page}/" if page else f"{GYEONGGIPAN}/watch/"
+    label = f"{name} 중계 안내" if page else "리그별 중계 안내"
     return (
-        f'<p class="muted">{_e(name)} 경기 실시간 중계는 '
-        f'<a href="{_e(href)}" target="_blank" rel="{_e(rel)}">짱돌TV</a>에서 볼 수 있습니다.</p>'
+        f'<p class="muted">{_e(name)} 경기를 어디서 보는지(공식 중계처)는 '
+        f'<a href="{_e(href)}" target="_blank" rel="noopener">경기판 {_e(label)}</a>에서 볼 수 있습니다.</p>'
     )
 
 
