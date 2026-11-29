@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import text
 from app.config import settings
 from app.db import engine
-from app.details import router as details_router
+from app.details import POISSON_MODEL, router as details_router
 from app.match_status import SOURCE_SQL, live_cutoff, with_stale_flag
 from app.diagnostics import router as diagnostics_router
 from app.security.wp_bridge_router import router as wp_bridge_router
@@ -332,14 +332,14 @@ def forecast_performance(league_provider_id: str = "fd:2013"):
             FROM predictions p JOIN matches m ON m.id=p.match_id
             JOIN leagues l ON l.id=m.league_id
             LEFT JOIN prediction_results r ON r.prediction_id=p.id
-            WHERE l.provider_league_id=:league AND p.model_version='poisson-form-v0.1'
+            WHERE l.provider_league_id=:league AND p.model_version=:model
               AND p.created_at<m.start_time
-        """),{"league":league_provider_id}).mappings().one()
+        """),{"league":league_provider_id,"model":POISSON_MODEL}).mappings().one()
         pending=c.execute(text("""SELECT COUNT(*) FROM predictions p JOIN matches m ON m.id=p.match_id
           JOIN leagues l ON l.id=m.league_id WHERE l.provider_league_id=:league
-          AND p.model_version='poisson-form-v0.1' AND p.created_at<m.start_time
-          AND NOT EXISTS(SELECT 1 FROM prediction_results r WHERE r.prediction_id=p.id)"""),{"league":league_provider_id}).scalar_one()
-    return {"league_provider_id":league_provider_id,"model_version":"poisson-form-v0.1",
+          AND p.model_version=:model AND p.created_at<m.start_time
+          AND NOT EXISTS(SELECT 1 FROM prediction_results r WHERE r.prediction_id=p.id)"""),{"league":league_provider_id,"model":POISSON_MODEL}).scalar_one()
+    return {"league_provider_id":league_provider_id,"model_version":POISSON_MODEL,
             "evaluated":row["evaluated"],"pending":pending,"correct":row["correct"],
             "accuracy":round(row["correct"]/row["evaluated"],4) if row["evaluated"] else None,
             "mean_brier":float(row["mean_brier"]) if row["mean_brier"] is not None else None,
@@ -362,12 +362,12 @@ def forecast_performance_leagues():
             JOIN matches m ON m.id=p.match_id
             JOIN leagues l ON l.id=m.league_id
             LEFT JOIN prediction_results r ON r.prediction_id=p.id
-            WHERE p.model_version='poisson-form-v0.1'
+            WHERE p.model_version=:model
               AND p.created_at < m.start_time
             GROUP BY l.provider_league_id, l.name
             ORDER BY evaluated DESC, l.name
-        """)).mappings().all()
-    return {"model_version":"poisson-form-v0.1","leagues":[{
+        """), {"model": POISSON_MODEL}).mappings().all()
+    return {"model_version":POISSON_MODEL,"leagues":[{
         "league_provider_id":r["provider_league_id"],"league_name":r["league_name"],
         "evaluated":r["evaluated"],"pending":r["pending"],"correct":r["correct"],
         "accuracy":round(r["correct"]/r["evaluated"],4) if r["evaluated"] else None,
@@ -392,11 +392,11 @@ def forecast_performance_trend(league_provider_id: str = "fd:2013"):
             JOIN matches m ON m.id=p.match_id
             JOIN leagues l ON l.id=m.league_id
             WHERE l.provider_league_id=:league
-              AND p.model_version='poisson-form-v0.1'
+              AND p.model_version=:model
               AND p.created_at < m.start_time
             GROUP BY r.evaluated_at::date
             ORDER BY evaluation_date
-        """),{"league":league_provider_id}).mappings().all()
+        """),{"league":league_provider_id,"model":POISSON_MODEL}).mappings().all()
     total=correct=0
     brier=loss=0.0
     points=[]
@@ -411,5 +411,5 @@ def forecast_performance_trend(league_provider_id: str = "fd:2013"):
                        "mean_log_loss":round(loss/total,4),
                        "sample_sufficient":total>=30})
     return {"league_provider_id":league_provider_id,
-            "model_version":"poisson-form-v0.1","points":points,
+            "model_version":POISSON_MODEL,"points":points,
             "note":"Cumulative metrics by evaluation date; 30 samples is a display threshold, not statistical proof."}

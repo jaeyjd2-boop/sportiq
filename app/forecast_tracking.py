@@ -3,9 +3,9 @@ import json
 from app.forecast_metrics import score_probabilities
 from sqlalchemy import text
 from app.db import engine
-from app.details import forecast
+from app.details import POISSON_MODEL, forecast
 
-MODEL = "poisson-form-v0.1"
+MODEL = POISSON_MODEL
 
 def snapshot_forecasts(limit=30):
     with engine.connect() as c:
