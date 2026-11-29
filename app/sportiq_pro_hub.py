@@ -577,29 +577,54 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
     body = (
         _TOOL_CARD_STYLE
         + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
-        + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)와 Log5 공식으로 기대승률을 산출합니다.</p>'
+        + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)·Log5 우세 확률과 함께 축구 포아송 모델(poisson-form-v0.2) 기대득점 및 승·무·패 확률을 즉시 산출합니다.</p>'
         + '<div class="ph-cards">'
         + '<section class="ph-card"><h2>홈팀 득실 입력</h2>'
         + '<div class="ph-field"><label for="weSport">종목 선택</label>'
-        + '<select id="weSport"><option value="1.35">축구 (지수 1.35)</option><option value="1.83">야구 (지수 1.83)</option><option value="13.91">농구 (지수 13.91)</option></select></div>'
-        + '<div class="ph-field"><label for="hFor">홈팀 평균 득점</label><input id="hFor" type="number" step="0.1" value="1.8" /></div>'
-        + '<div class="ph-field"><label for="hAg">홈팀 평균 실점</label><input id="hAg" type="number" step="0.1" value="1.1" /></div>'
+        + '<select id="weSport"><option value="1.35">축구 (지수 1.35 · 포아송 v0.2)</option><option value="1.83">야구 (지수 1.83)</option><option value="13.91">농구 (지수 13.91)</option></select></div>'
+        + '<div class="ph-field"><label for="hFor">홈팀 평균 득점 (최근 20경기 기준)</label><input id="hFor" type="number" step="0.05" value="1.8" /></div>'
+        + '<div class="ph-field"><label for="hAg">홈팀 평균 실점 (최근 20경기 기준)</label><input id="hAg" type="number" step="0.05" value="1.1" /></div>'
         + '</section>'
         + '<section class="ph-card"><h2>원정팀 득실 입력</h2>'
-        + '<div class="ph-field"><label for="aFor">원정팀 평균 득점</label><input id="aFor" type="number" step="0.1" value="1.4" /></div>'
-        + '<div class="ph-field"><label for="aAg">원정팀 평균 실점</label><input id="aAg" type="number" step="0.1" value="1.3" /></div>'
+        + '<div class="ph-field"><label for="aFor">원정팀 평균 득점 (최근 20경기 기준)</label><input id="aFor" type="number" step="0.05" value="1.4" /></div>'
+        + '<div class="ph-field"><label for="aAg">원정팀 평균 실점 (최근 20경기 기준)</label><input id="aAg" type="number" step="0.05" value="1.3" /></div>'
         + '<div id="weOut" class="ph-out">계산 중...</div>'
-        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">3줄 퀵 픽 쓰러 가기</a></p>'
         + '</section></div>'
+        + '<section id="pv02Card" class="ph-card" style="margin-top:14px">'
+        + '<h2>⚽ 축구 포아송 모델 (poisson-form-v0.2) 기대득점 · 승무패 시뮬레이션</h2>'
+        + '<p class="muted">실서버 모델과 동일한 수축 가중치(팀 득실 0.85 + 중립 1.3골 0.15)와 홈·원정 보정 계수(홈 ×1.1 · 원정 ÷1.1)로 0~15골 포아송 격자를 계산합니다.</p>'
+        + '<label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;color:#d2dae6;cursor:pointer;margin-bottom:8px">'
+        + '<input id="weHomeAdv" type="checkbox" checked style="width:auto" /> 홈구장 이점 보정 적용 (홈 기대득점 ×1.1 · 원정 기대득점 ÷1.1)</label>'
+        + '<div id="pv02Out" class="ph-out">계산 중...</div>'
+        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">3줄 퀵 픽 쓰러 가기</a> <a class="ph-btn sec" href="/matches">오늘 매치 허브 보기</a></p>'
+        + '</section>'
         + "<script>(function(){"
+        + "var sp=new URLSearchParams(window.location.search||'');"
+        + "var qMap=[['hf','hFor'],['ha','hAg'],['af','aFor'],['aa','aAg']];"
+        + "qMap.forEach(function(p){var v=parseFloat(sp.get(p[0]));if(!isNaN(v)&&v>=0&&v<=200){var el=document.getElementById(p[1]);if(el)el.value=String(v);}});"
+        + "var overrideLam={h:parseFloat(sp.get('hlam')),a:parseFloat(sp.get('alam'))};"
+        + "var useDirectLam=!isNaN(overrideLam.h)&&!isNaN(overrideLam.a)&&overrideLam.h>0&&overrideLam.a>0;"
+        + "if(useDirectLam){document.getElementById('hFor').value=overrideLam.h.toFixed(2);document.getElementById('aFor').value=overrideLam.a.toFixed(2);}"
         + "function pyth(rf,ra,exp){if(rf<=0&&ra<=0)return 0.5;var a=Math.pow(Math.max(rf,0.01),exp),b=Math.pow(Math.max(ra,0.01),exp);return a/(a+b);}"
-        + "function calc(){var exp=parseFloat(document.getElementById('weSport').value)||1.83;"
+        + "var facts=[1];for(var f=1;f<=15;f++){facts[f]=facts[f-1]*f;}"
+        + "function pois(k,lam){return Math.exp(-lam)*Math.pow(lam,k)/facts[k];}"
+        + "function calc(ev){if(ev)useDirectLam=false;"
+        + "var exp=parseFloat(document.getElementById('weSport').value)||1.83;"
         + "var hf=parseFloat(document.getElementById('hFor').value)||0,ha=parseFloat(document.getElementById('hAg').value)||0;"
         + "var af=parseFloat(document.getElementById('aFor').value)||0,aa=parseFloat(document.getElementById('aAg').value)||0;"
         + "var hp=pyth(hf,ha,exp),ap=pyth(af,aa,exp);"
         + "var denom=hp+ap-2*hp*ap;var log5=denom>0?(hp-hp*ap)/denom:0.5;"
-        + "document.getElementById('weOut').textContent='홈 기대승률 '+(hp*100).toFixed(1)+'% · 원정 기대승률 '+(ap*100).toFixed(1)+'% | 맞대결(Log5) 홈 우세 '+(log5*100).toFixed(1)+'% 대 원정 '+((1-log5)*100).toFixed(1)+'%';}"
-        + "['weSport','hFor','hAg','aFor','aAg'].forEach(function(id){document.getElementById(id).addEventListener('input',calc);document.getElementById(id).addEventListener('change',calc);});"
+        + "document.getElementById('weOut').textContent='홈 기대승률 '+(hp*100).toFixed(1)+'% · 원정 기대승률 '+(ap*100).toFixed(1)+'% | 맞대결(Log5) 홈 우세 '+(log5*100).toFixed(1)+'% 대 원정 '+((1-log5)*100).toFixed(1)+'%';"
+        + "var pvCard=document.getElementById('pv02Card');"
+        + "if(pvCard){pvCard.style.display=(Math.abs(exp-1.35)<0.05)?'':'none';}"
+        + "var kAdv=document.getElementById('weHomeAdv').checked?1.1:1.0;"
+        + "var hLam=useDirectLam?Math.min(4.0,Math.max(0.2,overrideLam.h)):Math.min(4.0,Math.max(0.2,(0.85*(hf+aa)/2+0.15*1.3)*kAdv));"
+        + "var aLam=useDirectLam?Math.min(4.0,Math.max(0.2,overrideLam.a)):Math.min(4.0,Math.max(0.2,(0.85*(af+ha)/2+0.15*1.3)/kAdv));"
+        + "var ph=0,pd=0,pa=0,tot=0,bestP=-1,bsH=0,bsA=0;"
+        + "for(var i=0;i<=15;i++){var pi=pois(i,hLam);for(var j=0;j<=15;j++){var p=pi*pois(j,aLam);tot+=p;if(i>j)ph+=p;else if(i===j)pd+=p;else pa+=p;if(p>bestP){bestP=p;bsH=i;bsA=j;}}}"
+        + "if(tot>0){ph/=tot;pd/=tot;pa/=tot;}"
+        + "document.getElementById('pv02Out').textContent='기대득점 홈 '+hLam.toFixed(2)+' : 원정 '+aLam.toFixed(2)+' · 최빈 스코어 '+bsH+' : '+bsA+' | 홈승 '+(ph*100).toFixed(1)+'% · 무승부 '+(pd*100).toFixed(1)+'% · 원정승 '+(pa*100).toFixed(1)+'%';}"
+        + "['weSport','hFor','hAg','aFor','aAg','weHomeAdv'].forEach(function(id){document.getElementById(id).addEventListener('input',calc);document.getElementById(id).addEventListener('change',calc);});"
         + "calc();})();</script>"
     )
     page = seo._page(
@@ -632,19 +657,22 @@ def page_tools_simulator(request: Request) -> HTMLResponse:
         _TOOL_CARD_STYLE
         + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
         + '<section class="ph-card"><p class="muted">홈팀 기준 우위(+)와 열세(-)를 -10에서 +10 사이로 조정해 승·무·패 예상 비율을 시뮬레이션합니다.</p>'
-        + '<div class="ph-field"><label for="s1">1. 최근 5경기 흐름 (-10 ~ +10)</label><input id="s1" type="range" min="-10" max="10" value="2" /></div>'
-        + '<div class="ph-field"><label for="s2">2. 홈구장 이점 (-10 ~ +10)</label><input id="s2" type="range" min="-10" max="10" value="3" /></div>'
+        + '<div class="ph-field"><label for="s1">1. 최근 20경기 득실 흐름 (-10 ~ +10)</label><input id="s1" type="range" min="-10" max="10" value="2" /></div>'
+        + '<div class="ph-field"><label for="s2">2. 홈구장 이점 (축구 v0.2 ×1.1 기준, -10 ~ +10)</label><input id="s2" type="range" min="-10" max="10" value="3" /></div>'
         + '<div class="ph-field"><label for="s3">3. 주전 라인업 가동률 (-10 ~ +10)</label><input id="s3" type="range" min="-10" max="10" value="0" /></div>'
         + '<div class="ph-field"><label for="s4">4. 휴식일·일정 여유 (-10 ~ +10)</label><input id="s4" type="range" min="-10" max="10" value="1" /></div>'
         + '<div class="ph-field"><label for="s5">5. 최근 상대전적 흐름 (-10 ~ +10)</label><input id="s5" type="range" min="-10" max="10" value="0" /></div>'
         + '<div id="simOut" class="ph-out">계산 중...</div>'
-        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">이 결과로 3줄 퀵 픽 작성하기</a></p></section>'
+        + '<p style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"><a class="ph-btn" href="/picks">이 결과로 3줄 퀵 픽 작성하기</a>'
+        + '<button type="button" id="simPresetV02" class="ph-btn sec">축구 v0.2 홈 이점 기본값 리셋</button></p></section>'
         + "<script>(function(){"
         + "var ids=['s1','s2','s3','s4','s5'],w=[0.30,0.20,0.25,0.12,0.13];"
         + "function run(){var sc=0;ids.forEach(function(id,i){sc+=(parseFloat(document.getElementById(id).value)||0)*w[i];});"
         + "var d=Math.max(0.14,0.26-Math.abs(sc)*0.008),rem=1-d,hs=1/(1+Math.exp(-sc*0.22)),h=rem*hs,a=rem-h;"
         + "document.getElementById('simOut').textContent='홈 승 예상 '+(h*100).toFixed(1)+'% · 무승부 '+(d*100).toFixed(1)+'% · 원정 승 '+(a*100).toFixed(1)+'%';}"
-        + "ids.forEach(function(id){document.getElementById(id).addEventListener('input',run);});run();})();</script>"
+        + "ids.forEach(function(id){document.getElementById(id).addEventListener('input',run);});"
+        + "var rst=document.getElementById('simPresetV02');if(rst){rst.addEventListener('click',function(){var defs=[0,3,0,0,0];ids.forEach(function(id,i){document.getElementById(id).value=String(defs[i]);});run();});}"
+        + "run();})();</script>"
     )
     page = seo._page(
         "/tools/simulator",
@@ -848,13 +876,147 @@ def _team_and_standings_links_html(home: str, away: str, league: str) -> str:
     return f'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">{"".join(chips)}</div>'
 
 
+def _parse_match_kickoff_kst(m: Dict[str, Any]) -> Optional[datetime]:
+    """Resolves pro_hub_matches kickoff strings ('11.29 (일) 21:00', '21:00', ISO, or full KST) into aware KST datetime."""
+    ko_raw = str(m.get("kickoff_kst") or "").strip()
+    mdate = str(m.get("match_date") or "").strip()
+    base_year = datetime.now(KST).year
+    base_dt = datetime.now(KST)
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", mdate):
+        y, mo, dy = (int(x) for x in mdate.split("-"))
+        base_year = y
+        base_dt = datetime(y, mo, dy, tzinfo=KST)
+    m4 = re.search(r"(\d{4})[.-](\d{1,2})[.-](\d{1,2})\D+(\d{1,2}):(\d{2})", ko_raw)
+    if m4:
+        try:
+            return datetime(int(m4.group(1)), int(m4.group(2)), int(m4.group(3)), int(m4.group(4)), int(m4.group(5)), tzinfo=KST)
+        except ValueError:
+            pass
+    try:
+        from app import sportiq_pick_ledger as pl
+        dt = pl._parse_short_kst_time(ko_raw, base_dt)
+        if dt:
+            # Handle Dec -> Jan rollover if match_date is late Dec and ko_raw is 01.01
+            if base_dt.month == 12 and dt.month == 1 and dt.year == base_year:
+                dt = dt.replace(year=base_year + 1)
+            return dt
+    except Exception:
+        pass
+    return None
+
+
+def _canonical_match_kst_str(m: Dict[str, Any]) -> str:
+    dt = _parse_match_kickoff_kst(m)
+    if dt:
+        return dt.strftime("%Y.%m.%d %H:%M KST")
+    mdate = str(m.get("match_date") or "").replace("-", ".")
+    ko_raw = str(m.get("kickoff_kst") or "").strip()
+    return ko_raw if re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", ko_raw) else f"{mdate} {ko_raw} KST"
+
+
+def _lookup_match_forecast(m: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Resolves SportIQ DB match_id via sportiq_sister_links.find_match and fetches stored-history forecast."""
+    try:
+        from app import sportiq_sister_links as sl
+        from app import details as dt_mod
+        kickoff = _parse_match_kickoff_kst(m)
+        hit = sl.find_match(
+            str(m.get("match_key") or ""),
+            str(m.get("sport") or "soccer"),
+            kickoff,
+            str(m.get("home_team") or ""),
+            str(m.get("away_team") or ""),
+        )
+        if not hit or not hit.get("id"):
+            return None
+        fc = dt_mod.forecast(int(hit["id"]))
+        if isinstance(fc, dict) and fc.get("available") is True:
+            return fc
+    except Exception:
+        return None
+    return None
+
+
+def _match_model_forecast_html(m: Dict[str, Any]) -> str:
+    fc = _lookup_match_forecast(m)
+    if not fc:
+        return ""
+    _e = seo._e
+    home = str(m.get("home_team") or "홈")
+    away = str(m.get("away_team") or "원정")
+    probs = fc.get("probabilities") or {}
+    ph = round(float(probs.get("home") or 0.0) * 100, 1)
+    pd = round(float(probs.get("draw") or 0.0) * 100, 1)
+    pa = round(float(probs.get("away") or 0.0) * 100, 1)
+    samples = fc.get("samples") or {}
+    sh = int(samples.get("home") or 0)
+    sa = int(samples.get("away") or 0)
+    model_ver = str(fc.get("model_version") or "statistical-model")
+    xg = fc.get("expected_goals")
+    mls = fc.get("most_likely_score")
+    ratings = fc.get("ratings")
+
+    meta_line = ""
+    calc_cta = ""
+    if isinstance(xg, dict) and xg.get("home") is not None and xg.get("away") is not None:
+        h_xg = float(xg["home"])
+        a_xg = float(xg["away"])
+        mls_txt = (
+            f" · 최빈 스코어 {int(mls['home'])} : {int(mls['away'])}"
+            if isinstance(mls, dict) and mls.get("home") is not None and mls.get("away") is not None
+            else ""
+        )
+        meta_line = (
+            f"<p style='margin:.4em 0;font-weight:700;color:#d2dae6'>"
+            f"기대득점 {_e(home)} <span style='color:#6cb2ff'>{h_xg:.2f}</span> : "
+            f"<span style='color:#f97316'>{a_xg:.2f}</span> {_e(away)}{_e(mls_txt)}</p>"
+        )
+        q_we = urllib.parse.urlencode({"hlam": f"{h_xg:.2f}", "alam": f"{a_xg:.2f}"})
+        calc_cta = (
+            f"<p style='margin-top:10px'><a class='ph-btn sec' href='/tools/win-expectancy?{_e(q_we)}'>"
+            f"이 기대득점으로 포아송 계산기 열기 →</a></p>"
+        )
+    elif isinstance(ratings, dict) and ratings.get("home") is not None and ratings.get("away") is not None:
+        rh = float(ratings["home"])
+        ra = float(ratings["away"])
+        h_adv = ratings.get("home_advantage")
+        adv_txt = f" (홈 보정 +{h_adv})" if h_adv is not None else ""
+        meta_line = (
+            f"<p style='margin:.4em 0;font-weight:700;color:#d2dae6'>"
+            f"Elo 레이팅 {_e(home)} <span style='color:#6cb2ff'>{rh:.1f}</span> 대 "
+            f"<span style='color:#f97316'>{ra:.1f}</span> {_e(away)}{_e(adv_txt)}</p>"
+        )
+
+    bar_draw = (
+        f"<div style='width:{pd}%;background:#94a3b8' title='무승부 {pd}%'></div>"
+        if pd > 0 else ""
+    )
+    lbl_draw = f" · 무승부 <strong>{pd:.1f}%</strong>" if pd > 0 else ""
+
+    return (
+        "<section class='ph-card' style='margin-top:14px'>"
+        f"<h2>📊 데이터 모델 참고 지표 ({_e(model_ver)})</h2>"
+        f"<p class='muted'>반영 표본: 홈 최근 {sh}경기 · 원정 최근 {sa}경기 완료 기록</p>"
+        f"{meta_line}"
+        "<div style='display:flex;height:10px;border-radius:999px;overflow:hidden;background:#14171c;margin:8px 0'>"
+        f"<div style='width:{ph}%;background:#539bf5' title='홈승 {ph}%'></div>"
+        f"{bar_draw}"
+        f"<div style='width:{pa}%;background:#f97316' title='원정승 {pa}%'></div>"
+        "</div>"
+        f"<p style='font-size:.92rem;margin:.3em 0'>{_e(home)} 승 <strong>{ph:.1f}%</strong>"
+        f"{lbl_draw} · {_e(away)} 승 <strong>{pa:.1f}%</strong></p>"
+        "<p class='muted' style='font-size:.82rem;margin-top:6px'>"
+        "과거 완료 경기 득실 기록만 반영한 실험적 통계 추정치이며 승패를 보장하지 않습니다.</p>"
+        f"{calc_cta}"
+        "</section>"
+    )
+
+
 def _match_sister_links_html(m: Dict[str, Any]) -> str:
     _e = seo._e
     try:
         from app import sportiq_sister_links as sl
-        mdate = str(m.get("match_date") or "").replace("-", ".")
-        ko_raw = str(m.get("kickoff_kst") or "").strip()
-        kst_str = ko_raw if re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", ko_raw) else f"{mdate} {ko_raw} KST"
+        kst_str = _canonical_match_kst_str(m)
         links = sl.links_for(
             str(m.get("match_key") or ""),
             str(m.get("sport") or "soccer"),
@@ -997,18 +1159,11 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     }
     p_lg = _pick_lg_map.get(_lg_norm, "")
     ko_iso = ""
-    try:
-        from app import sportiq_pick_ledger as _pl_m
-        _mdate_str = str(m.get("match_date") or "").strip()
-        _base_dt = datetime.now(KST)
-        if re.match(r"^\d{4}-\d{2}-\d{2}$", _mdate_str):
-            _y, _mo, _dy = (int(x) for x in _mdate_str.split("-"))
-            _base_dt = datetime(_y, _mo, _dy, tzinfo=KST)
-        _ko_parsed = _pl_m._parse_short_kst_time(str(m.get("kickoff_kst") or ""), _base_dt)
-        if _ko_parsed and _ko_parsed > datetime.now(KST):
+    _ko_parsed = _parse_match_kickoff_kst(m)
+    if _ko_parsed:
+        ld["startDate"] = _ko_parsed.isoformat(timespec="seconds")
+        if _ko_parsed > datetime.now(KST):
             ko_iso = _ko_parsed.isoformat(timespec="seconds")
-    except Exception:
-        ko_iso = ""
     if str(m.get("state") or "pre").lower() == "pre":
         q_params = {"match": f"{home} vs {away}", "mkey": str(m.get("match_key") or "")}
         if p_lg:
@@ -1034,6 +1189,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + draw_btn
         + f'<button type="button" class="ph-btn sec" data-vote="away">{_e(away)} 승 (<span id="vAway">{vs["away"]}</span>표)</button>'
         + '</div></section>'
+        + _match_model_forecast_html(m)
         + _match_sister_links_html(m)
         + f'<section class="ph-card" style="margin-top:14px"><h2>종목 맞춤 관전 체크포인트 ({_e(focus_term)})</h2><ul>{chk_items}</ul></section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>연관 3줄 퀵 픽</h2>'
