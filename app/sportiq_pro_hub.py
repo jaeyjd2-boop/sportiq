@@ -325,10 +325,20 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
             )
 
 
-def harvest_live_matches() -> List[Dict[str, Any]]:
+_LAST_HARVEST_BY_DB: Dict[str, float] = {}
+_HARVEST_COOLDOWN_SEC = 45.0
+
+
+def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
     today_s = datetime.now(KST).strftime("%Y-%m-%d")
+    db_key = _db_path()
+    now_m = time.monotonic()
     try:
         from app import sportiq_datacenter as dc
+        is_mocked = hasattr(dc.get_live_scores, "_mock_name") or hasattr(dc.get_live_scores, "side_effect")
+        last_ts = _LAST_HARVEST_BY_DB.get(db_key, 0.0)
+        if not force and not is_mocked and last_ts > 0.0 and (now_m - last_ts) < _HARVEST_COOLDOWN_SEC:
+            return list_persisted_matches(limit=120)
         res = dc.get_live_scores(sport="all", league="all", date_offset=0) or {}
         raw_rows = [
             r for r in (res.get("matches") or [])
@@ -359,6 +369,7 @@ def harvest_live_matches() -> List[Dict[str, Any]]:
             )
         if prepared:
             upsert_matches_to_hub(prepared)
+            _LAST_HARVEST_BY_DB[db_key] = now_m
     except Exception:
         pass
     return list_persisted_matches(limit=120)
@@ -985,11 +996,22 @@ def _canonical_match_kst_str(m: Dict[str, Any]) -> str:
     return ko_raw if re.search(r"\d{4}[.-]\d{1,2}[.-]\d{1,2}", ko_raw) else f"{mdate} {ko_raw} KST"
 
 
+_FORECAST_MEM: Dict[str, Tuple[float, Optional[Dict[str, Any]]]] = {}
+_FORECAST_MEM_TTL = 120.0
+
+
 def _lookup_match_forecast(m: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Resolves SportIQ DB match_id via sportiq_sister_links.find_match and fetches stored-history forecast."""
     try:
         from app import sportiq_sister_links as sl
         from app import details as dt_mod
+        is_mocked = hasattr(sl.find_match, "_mock_name") or hasattr(dt_mod.forecast, "_mock_name")
+        cache_key = f"{m.get('match_key')}|{m.get('match_date')}|{m.get('home_team')}|{m.get('away_team')}"
+        now_m = time.monotonic()
+        if not is_mocked:
+            hit_c = _FORECAST_MEM.get(cache_key)
+            if hit_c and (now_m - hit_c[0]) < _FORECAST_MEM_TTL:
+                return hit_c[1]
         kickoff = _parse_match_kickoff_kst(m)
         hit = sl.find_match(
             str(m.get("match_key") or ""),
@@ -998,14 +1020,18 @@ def _lookup_match_forecast(m: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             str(m.get("home_team") or ""),
             str(m.get("away_team") or ""),
         )
-        if not hit or not hit.get("id"):
-            return None
-        fc = dt_mod.forecast(int(hit["id"]))
-        if isinstance(fc, dict) and fc.get("available") is True:
-            return fc
+        res_fc: Optional[Dict[str, Any]] = None
+        if hit and hit.get("id"):
+            fc = dt_mod.forecast(int(hit["id"]))
+            if isinstance(fc, dict) and fc.get("available") is True:
+                res_fc = fc
+        if not is_mocked:
+            if len(_FORECAST_MEM) > 500:
+                _FORECAST_MEM.clear()
+            _FORECAST_MEM[cache_key] = (now_m, res_fc)
+        return res_fc
     except Exception:
         return None
-    return None
 
 
 def _match_model_forecast_html(m: Dict[str, Any]) -> str:

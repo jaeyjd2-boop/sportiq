@@ -483,6 +483,19 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
     _LAST_AUTO_SETTLE_TS = now_m
 
     ensure_ledger_schema()
+    now_k_settle = datetime.now(KST)
+    with qp._db_tx() as ctx_pre:
+        pre_pending = qp._q_all(
+            ctx_pre,
+            "SELECT id, kickoff_at FROM quick_picks WHERE status = 'active' AND (settlement_status IS NULL OR settlement_status = 'pending') ORDER BY id DESC LIMIT 200",
+        )
+    eligible_pre = [
+        r for r in pre_pending
+        if not (_parse_iso_kst(r.get("kickoff_at")) and _parse_iso_kst(r.get("kickoff_at")) > now_k_settle)
+    ]
+    if not eligible_pre:
+        return {"ok": True, "settled_count": 0, "eligible_pending": 0}
+
     finished = [
         c for c in _collect_candidate_matches(include_yesterday=True)
         if str(c.get("state") or "").lower() == "post"
@@ -500,7 +513,6 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
             ctx,
             "SELECT * FROM quick_picks WHERE status = 'active' AND (settlement_status IS NULL OR settlement_status = 'pending') ORDER BY id DESC LIMIT 200",
         )
-        now_k_settle = datetime.now(KST)
         for row in pending_rows:
             row_ko_dt = _parse_iso_kst(row.get("kickoff_at"))
             if row_ko_dt and row_ko_dt > now_k_settle:
@@ -1316,3 +1328,35 @@ def page_verified_leaderboard(request: Request):
         og_image=f"{SITE}/og/leaderboard.png",
     )
     return seo._param_guarded_response(page, request)
+
+
+_DAEMON_STARTED = [False]
+
+
+def _ledger_daemon_enabled() -> bool:
+    flag = (os.environ.get("SPORTIQ_LEDGER_DAEMON") or "").strip().lower()
+    if flag in ("0", "false", "no"):
+        return False
+    return flag in ("1", "true", "yes") or bool(os.environ.get("RENDER"))
+
+
+def _ledger_settlement_loop() -> None:
+    time.sleep(45)
+    while True:
+        try:
+            res = settle_pending_picks(force=True)
+            s_ids = res.get("settled_ids") or []
+            if s_ids:
+                urls = [f"{SITE}/picks/{pid}" for pid in s_ids] + [f"{SITE}/picks", f"{SITE}/leaderboard"]
+                notify_indexnow_urls_async(urls)
+        except Exception:
+            pass
+        time.sleep(180)
+
+
+@router.on_event("startup")
+def _start_ledger_settlement_daemon() -> None:
+    if not _ledger_daemon_enabled() or _DAEMON_STARTED[0]:
+        return
+    _DAEMON_STARTED[0] = True
+    threading.Thread(target=_ledger_settlement_loop, name="pick-ledger-settle", daemon=True).start()
