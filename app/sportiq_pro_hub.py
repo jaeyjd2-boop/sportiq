@@ -1,6 +1,6 @@
 """SportIQ Top 1% Upgrade — Stages 1 to 3 (`app/sportiq_pro_hub.py`).
 
-Implements on billnojay.com (zero odds/winnings calculators, full /privacy &
+Implements on billnojay.com (pure statistical win-expectancy tools, full /privacy &
 Pretendard Variable SSR parity via sportiq_seo._page):
   Stage 1 (Trust & SEO Cleanup):
     - /api/pro-hub/real-metrics: honest 0-base DB counters (no fake 74.2% or 28,750 seeds)
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import math
 import os
 import re
 import sqlite3
@@ -543,6 +544,11 @@ _TOOL_CARD_STYLE = (
     ".ph-field label{display:block;font-size:.88rem;color:#d2dae6;margin-bottom:4px;font-weight:600}"
     ".ph-field input,.ph-field select,.ph-field textarea{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px}"
     ".ph-out{margin-top:12px;padding:12px;border-radius:8px;background:#14171c;border:1px solid #2c3038;font-weight:600}"
+    ".we-presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}"
+    ".we-presets .ph-btn{min-height:38px;padding:7px 12px;font-size:.86rem}"
+    ".we-mtx th,.we-mtx td{text-align:center;padding:7px 6px;border:1px solid #2c3038;font-variant-numeric:tabular-nums}"
+    ".we-mtx th{background:#181c24;color:#d2dae6;font-size:.82rem}"
+    ".we-mtx td.we-top-cell{background:rgba(83,155,245,.26);border-color:#539bf5;color:#fff;font-weight:800}"
     "</style>"
 )
 
@@ -581,62 +587,236 @@ def page_tools_index(request: Request) -> HTMLResponse:
     return seo._param_guarded_response(page, request)
 
 
+def _clamp_lambda(val: float) -> float:
+    return min(4.0, max(0.2, val))
+
+
+def _compute_poisson_ssr_summary(h_lam: float, a_lam: float, home_name: str, away_name: str) -> Tuple[str, str, str]:
+    _e = html.escape
+    facts = [1]
+    for k in range(1, 16):
+        facts.append(facts[-1] * k)
+
+    def _pois(k: int, lam: float) -> float:
+        return math.exp(-lam) * (lam ** k) / facts[k]
+
+    grid = [[_pois(i, h_lam) * _pois(j, a_lam) for j in range(16)] for i in range(16)]
+    tot = sum(sum(r) for r in grid) or 1.0
+    ph = sum(grid[i][j] for i in range(16) for j in range(16) if i > j) / tot
+    pd = sum(grid[i][j] for i in range(16) for j in range(16) if i == j) / tot
+    pa = sum(grid[i][j] for i in range(16) for j in range(16) if i < j) / tot
+    over25 = sum(grid[i][j] for i in range(16) for j in range(16) if (i + j) >= 3) / tot
+    under25 = 1.0 - over25
+    btts_yes = sum(grid[i][j] for i in range(1, 16) for j in range(1, 16)) / tot
+    btts_no = 1.0 - btts_yes
+
+    best_i, best_j, best_p = 0, 0, -1.0
+    for i in range(16):
+        for j in range(16):
+            if grid[i][j] > best_p:
+                best_p = grid[i][j]
+                best_i, best_j = i, j
+
+    top6_i, top6_j, top6_p = 0, 0, -1.0
+    for i in range(6):
+        for j in range(6):
+            if grid[i][j] > top6_p:
+                top6_p = grid[i][j]
+                top6_i, top6_j = i, j
+
+    pv_txt = (
+        f"기대득점 {home_name} {h_lam:.2f} : {away_name} {a_lam:.2f} · 최빈 스코어 {best_i} : {best_j} | "
+        f"{home_name} 승 {ph * 100:.1f}% · 무승부 {pd * 100:.1f}% · {away_name} 승 {pa * 100:.1f}%"
+    )
+    mkt_txt = (
+        f"2.5골 오버 {over25 * 100:.1f}% / 언더 {under25 * 100:.1f}% · "
+        f"양 팀 득점(BTTS) 예 {btts_yes * 100:.1f}% / 아니오 {btts_no * 100:.1f}%"
+    )
+
+    col_heads = "".join(f"<th scope='col'>{_e(away_name, quote=True)} {j}골</th>" for j in range(6))
+    trs = []
+    for i in range(6):
+        tds = [f"<th scope='row'>{_e(home_name, quote=True)} {i}골</th>"]
+        for j in range(6):
+            pct = (grid[i][j] / tot) * 100.0
+            cls = " class='we-top-cell'" if (i == top6_i and j == top6_j) else ""
+            star = " ★" if (i == top6_i and j == top6_j) else ""
+            tds.append(f"<td{cls}>{i}:{j} ({pct:.1f}%){star}</td>")
+        trs.append("<tr>" + "".join(tds) + "</tr>")
+    mtx_html = (
+        f"<thead><tr><th>홈 / 원정</th>{col_heads}</tr></thead>"
+        f"<tbody>{''.join(trs)}</tbody>"
+    )
+    return pv_txt, mkt_txt, mtx_html
+
+
 @router.api_route("/tools/win-expectancy", methods=["GET", "HEAD"], response_class=HTMLResponse)
 @router.api_route("/tools/calculator", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_tools_win_expectancy(request: Request) -> HTMLResponse:
     canon = "/tools/win-expectancy"
+    qp_map = request.query_params
+    raw_home = re.sub(r"\s+", " ", (qp_map.get("home") or "")).strip()[:40]
+    raw_away = re.sub(r"\s+", " ", (qp_map.get("away") or "")).strip()[:40]
+    home_lbl = raw_home or "홈팀"
+    away_lbl = raw_away or "원정팀"
+    esc_home = html.escape(home_lbl, quote=True)
+    esc_away = html.escape(away_lbl, quote=True)
+
+    raw_pick_id = (qp_map.get("pick_id") or "").strip()
+    pick_id_num: Optional[int] = None
+    if re.match(r"^\d+$", raw_pick_id):
+        pid_val = int(raw_pick_id)
+        if pid_val > 0:
+            pick_id_num = pid_val
+
+    def _q_float(key: str, default: float, lo: float = 0.0, hi: float = 200.0) -> float:
+        raw_v = qp_map.get(key)
+        if raw_v is None:
+            return default
+        try:
+            fv = float(raw_v)
+            if math.isfinite(fv) and lo <= fv <= hi:
+                return fv
+        except (ValueError, TypeError):
+            pass
+        return default
+
+    hf_init = _q_float("hf", 1.8)
+    ha_init = _q_float("ha", 1.1)
+    af_init = _q_float("af", 1.4)
+    aa_init = _q_float("aa", 1.3)
+    hlam_q = _q_float("hlam", -1.0, 0.05, 10.0)
+    alam_q = _q_float("alam", -1.0, 0.05, 10.0)
+    if hlam_q > 0 and alam_q > 0:
+        init_base_h = _clamp_lambda(hlam_q)
+        init_base_a = _clamp_lambda(alam_q)
+        hf_val_str = f"{init_base_h:.2f}"
+        af_val_str = f"{init_base_a:.2f}"
+    else:
+        init_base_h = _clamp_lambda((0.85 * (hf_init + aa_init) / 2.0 + 0.15 * 1.3) * 1.1)
+        init_base_a = _clamp_lambda((0.85 * (af_init + ha_init) / 2.0 + 0.15 * 1.3) / 1.1)
+        hf_val_str = f"{hf_init:g}"
+        af_val_str = f"{af_init:g}"
+
+    pv_ssr_txt, mkt_ssr_txt, mtx_ssr_inner = _compute_poisson_ssr_summary(init_base_h, init_base_a, home_lbl, away_lbl)
+
+    back_links = ['<a href="/tools">← 승부예측 도구 모음</a>']
+    if pick_id_num is not None:
+        back_links.append(
+            f'<a class="ph-btn sec" id="weBackToPick" href="/picks/{pick_id_num}" style="padding:6px 12px;min-height:34px;font-size:.86rem">'
+            f'← 3줄 퀵 픽 #{pick_id_num} 상세로 돌아가기</a>'
+        )
+    matchup_banner = (
+        f'<div id="weMatchBanner" class="ph-out" style="margin:0 0 12px;border-color:#35507a;color:#8ec0ff">'
+        f'🎯 선택 매치업 기준 시뮬레이션: <strong id="weBannerTeams">{esc_home} vs {esc_away}</strong> '
+        f'(기준 기대득점 λ {init_base_h:.2f} : {init_base_a:.2f})</div>'
+        if (raw_home or raw_away or (hlam_q > 0 and alam_q > 0))
+        else '<div id="weMatchBanner" class="ph-out" style="display:none;margin:0 0 12px;border-color:#35507a;color:#8ec0ff"><strong id="weBannerTeams"></strong></div>'
+    )
+
     body = (
         _TOOL_CARD_STYLE
-        + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
-        + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)·Log5 우세 확률과 함께 축구 포아송 모델(poisson-form-v0.2) 기대득점 및 승·무·패 확률을 즉시 산출합니다.</p>'
+        + f'<div id="weTopNavRow" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px">{" ".join(back_links)}</div>'
+        + matchup_banner
+        + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)·Log5 우세 확률과 함께 축구 포아송 모델(poisson-form-v0.2) 기대득점, 2.5골 오버/언더, 양 팀 득점(BTTS), 6×6 스코어 확률 매트릭스를 즉시 산출합니다.</p>'
         + '<div class="ph-cards">'
-        + '<section class="ph-card"><h2>홈팀 득실 입력</h2>'
+        + f'<section class="ph-card"><h2 id="weHomeHeading">{esc_home} 득실 입력</h2>'
         + '<div class="ph-field"><label for="weSport">종목 선택</label>'
         + '<select id="weSport"><option value="1.35">축구 (지수 1.35 · 포아송 v0.2)</option><option value="1.83">야구 (지수 1.83)</option><option value="13.91">농구 (지수 13.91)</option></select></div>'
-        + '<div class="ph-field"><label for="hFor">홈팀 평균 득점 (최근 20경기 기준)</label><input id="hFor" type="number" step="0.05" value="1.8" /></div>'
-        + '<div class="ph-field"><label for="hAg">홈팀 평균 실점 (최근 20경기 기준)</label><input id="hAg" type="number" step="0.05" value="1.1" /></div>'
+        + f'<div class="ph-field"><label for="hFor" id="lblHFor">{esc_home} 평균 득점 (최근 20경기 기준)</label><input id="hFor" type="number" step="0.05" value="{html.escape(hf_val_str, quote=True)}" /></div>'
+        + f'<div class="ph-field"><label for="hAg" id="lblHAg">{esc_home} 평균 실점 (최근 20경기 기준)</label><input id="hAg" type="number" step="0.05" value="{html.escape(f"{ha_init:g}", quote=True)}" /></div>'
         + '</section>'
-        + '<section class="ph-card"><h2>원정팀 득실 입력</h2>'
-        + '<div class="ph-field"><label for="aFor">원정팀 평균 득점 (최근 20경기 기준)</label><input id="aFor" type="number" step="0.05" value="1.4" /></div>'
-        + '<div class="ph-field"><label for="aAg">원정팀 평균 실점 (최근 20경기 기준)</label><input id="aAg" type="number" step="0.05" value="1.3" /></div>'
+        + f'<section class="ph-card"><h2 id="weAwayHeading">{esc_away} 득실 입력</h2>'
+        + f'<div class="ph-field"><label for="aFor" id="lblAFor">{esc_away} 평균 득점 (최근 20경기 기준)</label><input id="aFor" type="number" step="0.05" value="{html.escape(af_val_str, quote=True)}" /></div>'
+        + f'<div class="ph-field"><label for="aAg" id="lblAAg">{esc_away} 평균 실점 (최근 20경기 기준)</label><input id="aAg" type="number" step="0.05" value="{html.escape(f"{aa_init:g}", quote=True)}" /></div>'
         + '<div id="weOut" class="ph-out">계산 중...</div>'
         + '</section></div>'
         + '<section id="pv02Card" class="ph-card" style="margin-top:14px">'
-        + '<h2>⚽ 축구 포아송 모델 (poisson-form-v0.2) 기대득점 · 승무패 시뮬레이션</h2>'
-        + '<p class="muted">실서버 모델과 동일한 수축 가중치(팀 득실 0.85 + 중립 1.3골 0.15)와 홈·원정 보정 계수(홈 ×1.1 · 원정 ÷1.1)로 0~15골 포아송 격자를 계산합니다.</p>'
-        + '<label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;color:#d2dae6;cursor:pointer;margin-bottom:8px">'
+        + '<h2>⚽ 축구 포아송 모델 (poisson-form-v0.2) 기대득점 · 시나리오 · 6×6 스코어 매트릭스</h2>'
+        + '<p class="muted">실서버 모델과 동일한 수축 가중치(팀 득실 0.85 + 중립 1.3골 0.15)와 홈·원정 보정 계수(홈 ×1.1 · 원정 ÷1.1)로 0~15골 포아송 격자를 계산합니다. 선발 라인업 발표 직후 아래 시나리오 프리셋으로 기대득점 변화를 즉시 비교해 보세요.</p>'
+        + '<label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;color:#d2dae6;cursor:pointer;margin-bottom:6px">'
         + '<input id="weHomeAdv" type="checkbox" checked style="width:auto" /> 홈구장 이점 보정 적용 (홈 기대득점 ×1.1 · 원정 기대득점 ÷1.1)</label>'
-        + '<div id="pv02Out" class="ph-out">계산 중...</div>'
-        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">3줄 퀵 픽 쓰러 가기</a> <a class="ph-btn sec" href="/matches">오늘 매치 허브 보기</a></p>'
+        + '<div class="we-presets" role="group" aria-label="선발 라인업 시나리오 프리셋">'
+        + '<button type="button" id="wePresetBase" class="ph-btn" data-mult-h="1.00" data-mult-a="1.00">기준선 (기본 기대득점)</button>'
+        + '<button type="button" id="wePresetHomeUp" class="ph-btn sec" data-mult-h="1.18" data-mult-a="0.94">홈 공격 강화 (+18%)</button>'
+        + '<button type="button" id="wePresetAwayUp" class="ph-btn sec" data-mult-h="0.94" data-mult-a="1.18">원정 공격 강화 (+18%)</button>'
+        + '<button type="button" id="wePresetLow" class="ph-btn sec" data-mult-h="0.80" data-mult-a="0.80">수비 잠금전 (-20%)</button>'
+        + '</div>'
+        + f'<div id="pv02Out" class="ph-out">{html.escape(pv_ssr_txt)}</div>'
+        + f'<div id="weGoalsBttsOut" class="ph-out" style="margin-top:8px;color:#ffd166">{html.escape(mkt_ssr_txt)}</div>'
+        + '<h3 style="font-size:1rem;margin:16px 0 8px;color:#ffd166">6×6 정밀 스코어 확률 매트릭스 (0~5골, 최빈 1위 스코어 강조)</h3>'
+        + f'<div class="tbl-scroll"><table id="weScoreMatrix" class="we-mtx">{mtx_ssr_inner}</table></div>'
+        + '<p style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"><a class="ph-btn" id="weWritePickCta" href="/picks">3줄 퀵 픽 쓰러 가기</a> <a class="ph-btn sec" href="/matches">오늘 매치 허브 보기</a></p>'
         + '</section>'
         + "<script>(function(){"
         + "var sp=new URLSearchParams(window.location.search||'');"
+        + "var homeName=(sp.get('home')||'').replace(/\\s+/g,' ').trim().slice(0,40)||'홈팀';"
+        + "var awayName=(sp.get('away')||'').replace(/\\s+/g,' ').trim().slice(0,40)||'원정팀';"
+        + "var hh=document.getElementById('weHomeHeading');if(hh)hh.textContent=homeName+' 득실 입력';"
+        + "var ah=document.getElementById('weAwayHeading');if(ah)ah.textContent=awayName+' 득실 입력';"
+        + "var lhf=document.getElementById('lblHFor');if(lhf)lhf.textContent=homeName+' 평균 득점 (최근 20경기 기준)';"
+        + "var lha=document.getElementById('lblHAg');if(lha)lha.textContent=homeName+' 평균 실점 (최근 20경기 기준)';"
+        + "var laf=document.getElementById('lblAFor');if(laf)laf.textContent=awayName+' 평균 득점 (최근 20경기 기준)';"
+        + "var laa=document.getElementById('lblAAg');if(laa)laa.textContent=awayName+' 평균 실점 (최근 20경기 기준)';"
+        + "var rawPid=(sp.get('pick_id')||'').trim();"
+        + "if(/^\\d+$/.test(rawPid)&&parseInt(rawPid,10)>0&&!document.getElementById('weBackToPick')){"
+        + "var bk=document.createElement('a');bk.id='weBackToPick';bk.className='ph-btn sec';bk.href='/picks/'+parseInt(rawPid,10);"
+        + "bk.textContent='← 3줄 퀵 픽 #'+parseInt(rawPid,10)+' 상세로 돌아가기';"
+        + "var navRow=document.getElementById('weTopNavRow');if(navRow)navRow.appendChild(bk);}"
+        + "if(sp.get('home')&&sp.get('away')){var wCta=document.getElementById('weWritePickCta');if(wCta)wCta.href='/picks?match='+encodeURIComponent(homeName+' vs '+awayName);}"
         + "var qMap=[['hf','hFor'],['ha','hAg'],['af','aFor'],['aa','aAg']];"
         + "qMap.forEach(function(p){var v=parseFloat(sp.get(p[0]));if(!isNaN(v)&&v>=0&&v<=200){var el=document.getElementById(p[1]);if(el)el.value=String(v);}});"
+        + "function clampLam(v){return Math.min(4.0,Math.max(0.2,v));}"
         + "var overrideLam={h:parseFloat(sp.get('hlam')),a:parseFloat(sp.get('alam'))};"
         + "var useDirectLam=!isNaN(overrideLam.h)&&!isNaN(overrideLam.a)&&overrideLam.h>0&&overrideLam.a>0;"
-        + "if(useDirectLam){document.getElementById('hFor').value=overrideLam.h.toFixed(2);document.getElementById('aFor').value=overrideLam.a.toFixed(2);}"
+        + "var baseH=useDirectLam?clampLam(overrideLam.h):1.63,baseA=useDirectLam?clampLam(overrideLam.a):1.15;"
+        + "var multH=1.0,multA=1.0;"
+        + "if(useDirectLam){document.getElementById('hFor').value=baseH.toFixed(2);document.getElementById('aFor').value=baseA.toFixed(2);}"
         + "function pyth(rf,ra,exp){if(rf<=0&&ra<=0)return 0.5;var a=Math.pow(Math.max(rf,0.01),exp),b=Math.pow(Math.max(ra,0.01),exp);return a/(a+b);}"
         + "var facts=[1];for(var f=1;f<=15;f++){facts[f]=facts[f-1]*f;}"
         + "function pois(k,lam){return Math.exp(-lam)*Math.pow(lam,k)/facts[k];}"
+        + "function renderMatrix(grid,tot){"
+        + "var tbl=document.getElementById('weScoreMatrix');if(!tbl)return;"
+        + "var topI=0,topJ=0,topP=-1;"
+        + "for(var i=0;i<=5;i++){for(var j=0;j<=5;j++){if(grid[i][j]>topP){topP=grid[i][j];topI=i;topJ=j;}}}"
+        + "while(tbl.firstChild)tbl.removeChild(tbl.firstChild);"
+        + "var thead=document.createElement('thead'),hr=document.createElement('tr'),th0=document.createElement('th');"
+        + "th0.textContent='홈 / 원정';hr.appendChild(th0);"
+        + "for(var c=0;c<=5;c++){var th=document.createElement('th');th.scope='col';th.textContent=awayName+' '+c+'골';hr.appendChild(th);}"
+        + "thead.appendChild(hr);tbl.appendChild(thead);"
+        + "var tbody=document.createElement('tbody');"
+        + "for(var r=0;r<=5;r++){var tr=document.createElement('tr'),rh=document.createElement('th');rh.scope='row';rh.textContent=homeName+' '+r+'골';tr.appendChild(rh);"
+        + "for(var cc=0;cc<=5;cc++){var td=document.createElement('td');var pct=(grid[r][cc]/tot)*100;"
+        + "var isTop=(r===topI&&cc===topJ);if(isTop)td.className='we-top-cell';"
+        + "td.textContent=r+':'+cc+' ('+pct.toFixed(1)+'%)'+(isTop?' ★':'');tr.appendChild(td);}tbody.appendChild(tr);}"
+        + "tbl.appendChild(tbody);}"
         + "function calc(ev){if(ev)useDirectLam=false;"
         + "var exp=parseFloat(document.getElementById('weSport').value)||1.83;"
         + "var hf=parseFloat(document.getElementById('hFor').value)||0,ha=parseFloat(document.getElementById('hAg').value)||0;"
         + "var af=parseFloat(document.getElementById('aFor').value)||0,aa=parseFloat(document.getElementById('aAg').value)||0;"
         + "var hp=pyth(hf,ha,exp),ap=pyth(af,aa,exp);"
         + "var denom=hp+ap-2*hp*ap;var log5=denom>0?(hp-hp*ap)/denom:0.5;"
-        + "document.getElementById('weOut').textContent='홈 기대승률 '+(hp*100).toFixed(1)+'% · 원정 기대승률 '+(ap*100).toFixed(1)+'% | 맞대결(Log5) 홈 우세 '+(log5*100).toFixed(1)+'% 대 원정 '+((1-log5)*100).toFixed(1)+'%';"
+        + "document.getElementById('weOut').textContent=homeName+' 기대승률 '+(hp*100).toFixed(1)+'% · '+awayName+' 기대승률 '+(ap*100).toFixed(1)+'% | 맞대결(Log5) '+homeName+' 우세 '+(log5*100).toFixed(1)+'% 대 '+awayName+' '+((1-log5)*100).toFixed(1)+'%';"
         + "var pvCard=document.getElementById('pv02Card');"
         + "if(pvCard){pvCard.style.display=(Math.abs(exp-1.35)<0.05)?'':'none';}"
         + "var kAdv=document.getElementById('weHomeAdv').checked?1.1:1.0;"
-        + "var hLam=useDirectLam?Math.min(4.0,Math.max(0.2,overrideLam.h)):Math.min(4.0,Math.max(0.2,(0.85*(hf+aa)/2+0.15*1.3)*kAdv));"
-        + "var aLam=useDirectLam?Math.min(4.0,Math.max(0.2,overrideLam.a)):Math.min(4.0,Math.max(0.2,(0.85*(af+ha)/2+0.15*1.3)/kAdv));"
-        + "var ph=0,pd=0,pa=0,tot=0,bestP=-1,bsH=0,bsA=0;"
-        + "for(var i=0;i<=15;i++){var pi=pois(i,hLam);for(var j=0;j<=15;j++){var p=pi*pois(j,aLam);tot+=p;if(i>j)ph+=p;else if(i===j)pd+=p;else pa+=p;if(p>bestP){bestP=p;bsH=i;bsA=j;}}}"
-        + "if(tot>0){ph/=tot;pd/=tot;pa/=tot;}"
-        + "document.getElementById('pv02Out').textContent='기대득점 홈 '+hLam.toFixed(2)+' : 원정 '+aLam.toFixed(2)+' · 최빈 스코어 '+bsH+' : '+bsA+' | 홈승 '+(ph*100).toFixed(1)+'% · 무승부 '+(pd*100).toFixed(1)+'% · 원정승 '+(pa*100).toFixed(1)+'%';}"
+        + "if(!useDirectLam){baseH=clampLam((0.85*(hf+aa)/2+0.15*1.3)*kAdv);baseA=clampLam((0.85*(af+ha)/2+0.15*1.3)/kAdv);}"
+        + "var hLam=clampLam(baseH*multH),aLam=clampLam(baseA*multA);"
+        + "var grid=[],ph=0,pd=0,pa=0,ov25=0,btts=0,tot=0,bestP=-1,bsH=0,bsA=0;"
+        + "for(var i=0;i<=15;i++){grid[i]=[];var pi=pois(i,hLam);for(var j=0;j<=15;j++){var p=pi*pois(j,aLam);grid[i][j]=p;tot+=p;if(i>j)ph+=p;else if(i===j)pd+=p;else pa+=p;if(i+j>=3)ov25+=p;if(i>=1&&j>=1)btts+=p;if(p>bestP){bestP=p;bsH=i;bsA=j;}}}"
+        + "if(tot>0){ph/=tot;pd/=tot;pa/=tot;ov25/=tot;btts/=tot;}"
+        + "var un25=Math.max(0,1-ov25),bttsNo=Math.max(0,1-btts);"
+        + "document.getElementById('pv02Out').textContent='기대득점 '+homeName+' '+hLam.toFixed(2)+' : '+awayName+' '+aLam.toFixed(2)+' (기준 '+baseH.toFixed(2)+' : '+baseA.toFixed(2)+') · 최빈 스코어 '+bsH+' : '+bsA+' | '+homeName+' 승 '+(ph*100).toFixed(1)+'% · 무승부 '+(pd*100).toFixed(1)+'% · '+awayName+' 승 '+(pa*100).toFixed(1)+'%';"
+        + "var mktEl=document.getElementById('weGoalsBttsOut');"
+        + "if(mktEl)mktEl.textContent='2.5골 오버 '+(ov25*100).toFixed(1)+'% / 언더 '+(un25*100).toFixed(1)+'% · 양 팀 득점(BTTS) 예 '+(btts*100).toFixed(1)+'% / 아니오 '+(bttsNo*100).toFixed(1)+'%';"
+        + "renderMatrix(grid,tot||1);}"
+        + "var presetIds=['wePresetBase','wePresetHomeUp','wePresetAwayUp','wePresetLow'];"
+        + "presetIds.forEach(function(pid){var btn=document.getElementById(pid);if(!btn)return;btn.addEventListener('click',function(){"
+        + "multH=parseFloat(btn.getAttribute('data-mult-h'))||1.0;multA=parseFloat(btn.getAttribute('data-mult-a'))||1.0;"
+        + "presetIds.forEach(function(id2){var b2=document.getElementById(id2);if(b2)b2.className=(id2===pid)?'ph-btn':'ph-btn sec';});"
+        + "calc(null);});});"
         + "['weSport','hFor','hAg','aFor','aAg','weHomeAdv'].forEach(function(id){document.getElementById(id).addEventListener('input',calc);document.getElementById(id).addEventListener('change',calc);});"
-        + "calc();})();</script>"
+        + "calc(null);})();</script>"
     )
     page = seo._page(
         canon,
@@ -1068,7 +1248,7 @@ def _match_model_forecast_html(m: Dict[str, Any]) -> str:
             f"기대득점 {_e(home)} <span style='color:#6cb2ff'>{h_xg:.2f}</span> : "
             f"<span style='color:#f97316'>{a_xg:.2f}</span> {_e(away)}{_e(mls_txt)}</p>"
         )
-        q_we = urllib.parse.urlencode({"hlam": f"{h_xg:.2f}", "alam": f"{a_xg:.2f}"})
+        q_we = urllib.parse.urlencode({"hlam": f"{h_xg:.2f}", "alam": f"{a_xg:.2f}", "home": home, "away": away})
         calc_cta = (
             f"<p style='margin-top:10px'><a class='ph-btn sec' href='/tools/win-expectancy?{_e(q_we)}'>"
             f"이 기대득점으로 포아송 계산기 열기 →</a></p>"
@@ -1354,13 +1534,27 @@ _ENHANCER_JS = r"""
     });
   }
 
+  function ensureRootResponsiveCss() {
+    if (document.getElementById('sqStage12ResponsiveCss')) return;
+    var st = document.createElement('style');
+    st.id = 'sqStage12ResponsiveCss';
+    st.textContent = 'html,body{max-width:100%;overflow-x:hidden}@supports(overflow-x:clip){html,body{overflow-x:clip}}'
+      + '#sqProHubTopFunnel{grid-column:1 / -1 !important;width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important;}'
+      + 'main.grid>*,#sqV4618SportTabs,#sqV31DateCalendarBar,.sq-v39-sf-group,#dcLauncherGrid{min-width:0;max-width:100%;box-sizing:border-box}'
+      + '#sqV4618SportTabs,#sqV31DateCalendarBar,.sq-v39-sf-group{overflow-x:auto;-webkit-overflow-scrolling:touch}'
+      + '@media(max-width:768px){select#dcLeagueSel{font-size:16px !important;min-height:36px !important;line-height:1.25 !important}#dcLauncherGrid{max-width:100% !important;overflow-x:auto}}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
   function mountTopBowlingPinFunnel() {
+    ensureRootResponsiveCss();
     if (document.getElementById('sqProHubTopFunnel')) return;
     var host = document.querySelector('main') || document.body;
     if (!host) return;
     var wrap = document.createElement('section');
     wrap.id = 'sqProHubTopFunnel';
-    wrap.style.cssText = 'max-width:1180px;margin:12px auto;padding:14px 16px;border-radius:14px;background:#121a2b;border:1px solid #263552;color:#f6f8fb;box-sizing:border-box;';
+    wrap.className = 'col-span-full lg:col-span-12';
+    wrap.style.cssText = 'grid-column:1 / -1 !important;width:100% !important;max-width:100% !important;min-width:0;margin:0;padding:14px 16px;border-radius:14px;background:#121a2b;border:1px solid #263552;color:#f6f8fb;box-sizing:border-box;';
     wrap.innerHTML = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">'
       + '<div><strong style="font-size:15.5px;color:#fff;">오늘의 핵심 빅매치 3선 매치룸</strong>'
       + '<span id="sqRealDbMetrics" style="font-size:12.5px;color:#aeb8c7;margin-left:8px;">실측 집계 확인 중...</span></div>'

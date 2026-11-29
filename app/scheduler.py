@@ -107,6 +107,11 @@ async def web_backfill_lifespan(app):
     else:
         log.info("Web backfill scheduler disabled (default)")
     try:
+        from app import sportiq_pick_ledger as _pl_boot
+        _pl_boot._start_ledger_settlement_daemon()
+    except Exception:
+        log.exception("Could not start pick ledger settlement daemon")
+    try:
         yield
     finally:
         if scheduler.running:

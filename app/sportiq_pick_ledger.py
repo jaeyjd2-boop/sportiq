@@ -18,6 +18,7 @@ import hashlib
 import html
 import re
 import struct
+import sys
 import threading
 import time
 import urllib.parse
@@ -629,8 +630,202 @@ def _run_bg_settle_once() -> None:
             _ASYNC_SETTLE_INFLIGHT[0] = False
 
 
+def _parse_int_score(val: Any) -> Optional[int]:
+    if val is None or isinstance(val, bool):
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        return int(float(s))
+    except (ValueError, TypeError):
+        return None
+
+
+def _extract_candidate_kickoff_kst(raw: Dict[str, Any], default_base: datetime) -> Optional[datetime]:
+    base_dt = default_base
+    mdate_str = str(raw.get("match_date") or "").strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", mdate_str):
+        try:
+            y_i, m_i, d_i = (int(x) for x in mdate_str.split("-"))
+            base_dt = datetime(y_i, m_i, d_i, tzinfo=KST)
+        except ValueError:
+            base_dt = default_base
+    for k in ("kickoff_at", "match_dt_full_kst", "match_dt_kst", "kickoff_kst", "time", "kickoff", "start_time"):
+        v = raw.get(k)
+        if v:
+            dt = _parse_short_kst_time(str(v), base_dt)
+            if dt:
+                return dt
+    return None
+
+
+def peek_cached_live_match_for_pick(
+    pick: Dict[str, Any],
+    hub_pool: Optional[List[Dict[str, Any]]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Pure in-memory / local-DB lookup of live ('in') or finished ('post') match score with zero network I/O."""
+    if not isinstance(pick, dict):
+        return None
+    p_mkey = str(pick.get("match_key") or "").strip()
+    p_h, p_a = _split_matchup(str(pick.get("match_label") or ""))
+    if not p_mkey and not (p_h and p_a):
+        return None
+
+    now_k = datetime.now(KST)
+    p_ko_dt = _parse_iso_kst(pick.get("kickoff_at"))
+    p_created_dt = _parse_iso_kst(qp._to_kst_iso(pick.get("created_at"))) if pick.get("created_at") else None
+
+    batches: List[Tuple[datetime, List[Dict[str, Any]]]] = []
+
+    # Priority 1-A: sportiq_lounge_router._RT_V4616_CACHE
+    try:
+        lr_mod = sys.modules.get("app.sportiq_lounge_router")
+        if lr_mod is not None:
+            rt_cache = getattr(lr_mod, "_RT_V4616_CACHE", None)
+            rt_lock = getattr(lr_mod, "_RT_V4616_LOCK", None)
+            if isinstance(rt_cache, dict):
+                if rt_lock is not None:
+                    with rt_lock:
+                        rt_items = list(rt_cache.items())
+                else:
+                    rt_items = list(rt_cache.items())
+                rt_items.sort(key=lambda kv: (0 if str(kv[0]).startswith("0:") else (1 if str(kv[0]).startswith("-1:") else 2), str(kv[0])))
+                for ck, val in rt_items:
+                    rows = val[1] if (isinstance(val, tuple) and len(val) >= 2 and isinstance(val[1], list)) else (val if isinstance(val, list) else [])
+                    if not rows:
+                        continue
+                    base_dt = now_k
+                    m_ck = re.match(r"^(-?\d+):(\d{4})(\d{2})(\d{2})$", str(ck))
+                    if m_ck:
+                        try:
+                            base_dt = datetime(int(m_ck.group(2)), int(m_ck.group(3)), int(m_ck.group(4)), tzinfo=KST)
+                        except ValueError:
+                            base_dt = now_k
+                    batches.append((base_dt, [r for r in rows if isinstance(r, dict)]))
+    except Exception:
+        pass
+
+    # Priority 1-B: sportiq_datacenter._CACHE.get("live_scores_0")
+    try:
+        dc_mod = sys.modules.get("app.sportiq_datacenter")
+        if dc_mod is None:
+            from app import sportiq_datacenter as dc_mod  # type: ignore
+        dc_cache = getattr(dc_mod, "_CACHE", None)
+        dc_lock = getattr(dc_mod, "_CACHE_LOCK", None)
+        if isinstance(dc_cache, dict):
+            if dc_lock is not None:
+                with dc_lock:
+                    dc_entry = dc_cache.get("live_scores_0")
+            else:
+                dc_entry = dc_cache.get("live_scores_0")
+            dc_rows: List[Dict[str, Any]] = []
+            if isinstance(dc_entry, dict):
+                inner = dc_entry.get("data")
+                if isinstance(inner, list):
+                    dc_rows = [r for r in inner if isinstance(r, dict)]
+                elif isinstance(inner, dict) and isinstance(inner.get("matches"), list):
+                    dc_rows = [r for r in inner["matches"] if isinstance(r, dict)]
+                elif isinstance(dc_entry.get("matches"), list):
+                    dc_rows = [r for r in dc_entry["matches"] if isinstance(r, dict)]
+            elif isinstance(dc_entry, (list, tuple)):
+                dc_rows = [r for r in dc_entry if isinstance(r, dict)]
+            if dc_rows:
+                batches.append((now_k, dc_rows))
+    except Exception:
+        pass
+
+    # Priority 1-C: _CAND_CACHE snapshot
+    try:
+        db_key = os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
+        with _CAND_LOCK:
+            cand_snap = dict(_CAND_CACHE)
+        ordered_keys = [(db_key, False), (db_key, True)] + [
+            k for k in cand_snap.keys() if k not in ((db_key, False), (db_key, True))
+        ]
+        for ck in ordered_keys:
+            ent = cand_snap.get(ck)
+            if isinstance(ent, tuple) and len(ent) >= 2 and isinstance(ent[1], list) and ent[1]:
+                batches.append((now_k, [r for r in ent[1] if isinstance(r, dict)]))
+    except Exception:
+        pass
+
+    # Priority 2: hub_pool fallback (or local SQLite pro_hub_matches when hub_pool is None)
+    try:
+        pool_rows: List[Dict[str, Any]]
+        if hub_pool is not None:
+            pool_rows = [r for r in hub_pool if isinstance(r, dict)]
+        else:
+            from app import sportiq_pro_hub as ph
+            pool_rows = [r for r in (ph.list_persisted_matches(limit=120) or []) if isinstance(r, dict)]
+        if pool_rows:
+            batches.append((now_k, pool_rows))
+    except Exception:
+        pass
+
+    for base_dt, rows in batches:
+        for m in rows:
+            if m.get("is_sample"):
+                continue
+            st = str(m.get("state") or "").strip().lower()
+            if st not in ("in", "post"):
+                continue
+            hs = _parse_int_score(m.get("home_score"))
+            as_ = _parse_int_score(m.get("away_score"))
+            if hs is None or as_ is None:
+                continue
+            c_h = str(m.get("home_team") or m.get("home") or "").strip()
+            c_a = str(m.get("away_team") or m.get("away") or "").strip()
+            c_mkey = str(m.get("match_key") or m.get("id") or "").strip()
+            exact_key = bool(p_mkey and c_mkey and p_mkey == c_mkey)
+            team_ok = bool(p_h and p_a and c_h and c_a and _teams_match(p_h, p_a, c_h, c_a))
+            if not exact_key and not team_ok:
+                continue
+
+            if not exact_key:
+                if p_ko_dt and p_ko_dt > (now_k + timedelta(minutes=10)):
+                    continue
+                c_ko_dt = _extract_candidate_kickoff_kst(m, base_dt)
+                if p_ko_dt and c_ko_dt and abs((p_ko_dt - c_ko_dt).total_seconds()) > 18 * 3600:
+                    continue
+                if p_ko_dt and not c_ko_dt:
+                    mdate_s = str(m.get("match_date") or "").strip()
+                    if re.match(r"^\d{4}-\d{2}-\d{2}$", mdate_s):
+                        try:
+                            md_y, md_m, md_d = (int(x) for x in mdate_s.split("-"))
+                            if abs((p_ko_dt.date() - datetime(md_y, md_m, md_d, tzinfo=KST).date()).days) > 1:
+                                continue
+                        except ValueError:
+                            pass
+                    elif abs((p_ko_dt.date() - base_dt.date()).days) > 1:
+                        continue
+                if not p_ko_dt and p_created_dt and c_ko_dt:
+                    if abs((p_created_dt - c_ko_dt).total_seconds()) > 18 * 3600:
+                        continue
+
+            raw_status = str(m.get("status_text") or m.get("status_badge") or "").strip()
+            if st == "in":
+                status_txt = raw_status if (raw_status and raw_status not in ("예정", "pre", "종료", "post")) else "LIVE"
+            else:
+                status_txt = raw_status if (raw_status and raw_status not in ("예정", "pre")) else "종료"
+            return {
+                "state": st,
+                "status_text": status_txt,
+                "home_score": hs,
+                "away_score": as_,
+                "home_team": c_h or p_h,
+                "away_team": c_a or p_a,
+            }
+    return None
+
+
 def maybe_settle_pending_picks() -> Dict[str, Any]:
     """Non-blocking settlement trigger on production read paths; synchronous in unit tests."""
+    if _ledger_daemon_enabled() and not _DAEMON_STARTED[0]:
+        try:
+            _start_ledger_settlement_daemon()
+        except Exception:
+            pass
     if not _ledger_daemon_enabled() or _is_mocked_obj(_collect_candidate_matches) or not _can_use_cand_cache():
         return settle_pending_picks(force=False)
     now_m = time.monotonic()
@@ -1074,10 +1269,11 @@ def serve_leaderboard_og_png() -> Response:
 # ---------------------------------------------------------------------------
 # 6. HTML Badge & Certification Card Helpers for `sportiq_quick_picks.py`
 # ---------------------------------------------------------------------------
-def ledger_badges_html(pick: Dict[str, Any]) -> str:
+def ledger_badges_html(pick: Dict[str, Any], live_match: Optional[Dict[str, Any]] = None) -> str:
     st = str(pick.get("settlement_status") or "pending").lower()
     locked, _ = is_pick_locked(pick)
     _e = qp._e
+    live_badge = ""
     if st == "hit":
         sc = f" ({_e(pick.get('final_score'))})" if pick.get("final_score") else ""
         st_badge = f'<span class="badge" style="background:rgba(34,197,94,.18);border-color:#22c55e;color:#4ade80">✓ 적중{sc}</span>'
@@ -1093,9 +1289,20 @@ def ledger_badges_html(pick: Dict[str, Any]) -> str:
             if locked
             else '<span class="badge">⏳ 킥오프 전 (수정 가능)</span>'
         )
+        if locked and isinstance(live_match, dict):
+            lm_state = str(live_match.get("state") or "").strip().lower()
+            hs = _parse_int_score(live_match.get("home_score"))
+            as_ = _parse_int_score(live_match.get("away_score"))
+            if hs is not None and as_ is not None:
+                if lm_state == "in":
+                    raw_st = str(live_match.get("status_text") or "").strip()
+                    esc_st = _e(raw_st if raw_st else "LIVE")
+                    live_badge = f'<span class="qp-lbadge qp-lbadge-live">🔴 {esc_st} · {hs} : {as_}</span>'
+                elif lm_state == "post":
+                    live_badge = f'<span class="qp-lbadge qp-lbadge-ftwait">🏁 종료 스코어 {hs} : {as_} · 채점 반영중</span>'
     lh = str(pick.get("ledger_hash") or "")[:8]
     hash_badge = f'<span class="badge" style="color:#aeb8c7">원장 #{_e(lh)}</span>' if lh else ""
-    return st_badge + hash_badge
+    return st_badge + live_badge + hash_badge
 
 
 def author_summary_banner_html(author_slug: str) -> str:
@@ -1125,7 +1332,7 @@ def author_certification_card_html(author_slug: str, display_name: str) -> str:
         '<section class="card" aria-labelledby="qpAuthorCertHeading">'
         '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">'
         '<h2 id="qpAuthorCertHeading" style="margin:0">🛡️ 예측가 실측 전적 인증 카드</h2>'
-        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(slug)}" data-follow-name="{_e(display_name)}">☆ 관심 예측가 등록</button>'
+        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(slug)}" data-follow-name="{_e(display_name)}" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 12px">☆ 관심 예측가 등록</button>'
         '</div>'
         '<p class="sub" style="margin-bottom:10px">카카오톡·커뮤니티 공유 시 1200×630 전적 인증 썸네일(PNG)이 자동 표시됩니다.</p>'
         f'<div style="border-radius:12px;overflow:hidden;border:1px solid #343a46;margin-bottom:10px"><img src="/og/author/{q_slug}.svg" alt="{_e(display_name)} 실측 전적 인증 카드" style="display:block;width:100%;height:auto" loading="lazy" /></div>'
@@ -1306,6 +1513,7 @@ def api_settlement_status() -> Dict[str, Any]:
         "pre_kickoff_open_total": open_pre,
         "last_settled_at": last_settled,
         "daemon_enabled": _ledger_daemon_enabled(),
+        "daemon_running": bool(_DAEMON_STARTED[0]),
         "settlement_mode": "async-background" if _ledger_daemon_enabled() else "sync",
         "server_kst": now_k.isoformat(timespec="seconds"),
     }
@@ -1345,7 +1553,7 @@ def page_verified_leaderboard(request: Request):
                 f"<tr><td>{idx}</td>"
                 f'<td><a href="{_e(it["profile_path"])}"><strong>{_e(it["author_name"])}</strong></a> '
                 f'<button type="button" class="qp-lb-follow" data-follow-slug="{_e(it["author_slug"])}" data-follow-name="{_e(it["author_name"])}" '
-                f'style="margin-left:6px;padding:2px 7px;border-radius:999px;border:1px solid #343a46;background:#161920;color:#d2dae6;font-size:.74rem;cursor:pointer">☆ 관심</button></td>'
+                f'style="margin-left:6px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;vertical-align:middle;border-radius:999px;border:1px solid #343a46;background:#161920;color:#d2dae6;font-size:.78rem;line-height:1.2;cursor:pointer;box-sizing:border-box">☆ 관심</button></td>'
                 f'<td class="num">{it["settled_total"]}전 ({it["hits"]}적중 · {it["misses"]}미적중)</td>'
                 f'<td class="num">{_e(rate_str)}</td>'
                 f'<td class="num">{form_cell}</td>'
@@ -1359,6 +1567,7 @@ def page_verified_leaderboard(request: Request):
         )
 
     body = (
+        '<style>.qp-lb-follow{min-height:32px!important;display:inline-flex!important;align-items:center;justify-content:center;padding:6px 12px!important;box-sizing:border-box}</style>'
         '<p class="muted">가짜 시드 적중률을 완전히 배제하고, 경기 시작 전 등록되어 종료 스코어로 자동 채점된 100% 실측 3줄 퀵 픽 기록만 집계합니다. 최소 3경기 이상 정산이 완료되면 공인 리더보드에 등재됩니다.</p>'
         '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
         '<a href="/picks" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a>'
@@ -1399,6 +1608,7 @@ def page_verified_leaderboard(request: Request):
 
 
 _DAEMON_STARTED = [False]
+_DAEMON_START_LOCK = threading.Lock()
 
 
 def _ledger_daemon_enabled() -> bool:
@@ -1422,5 +1632,8 @@ def _ledger_settlement_loop() -> None:
 def _start_ledger_settlement_daemon() -> None:
     if not _ledger_daemon_enabled() or _DAEMON_STARTED[0]:
         return
-    _DAEMON_STARTED[0] = True
-    threading.Thread(target=_ledger_settlement_loop, name="pick-ledger-settle", daemon=True).start()
+    with _DAEMON_START_LOCK:
+        if not _ledger_daemon_enabled() or _DAEMON_STARTED[0]:
+            return
+        _DAEMON_STARTED[0] = True
+        threading.Thread(target=_ledger_settlement_loop, name="pick-ledger-settle", daemon=True).start()

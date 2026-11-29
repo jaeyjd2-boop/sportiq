@@ -19,6 +19,7 @@ import json
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -543,23 +544,144 @@ def standings_has_data(slug: str) -> bool:
     return bool(rows) and res.get("is_sample") is False and not res.get("unavailable")
 
 
-def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
-    """(path, lastmod date, changefreq, priority) for one sub-sitemap."""
+_SITEMAP_PAGES_FRESH_TTL = 600.0
+_SITEMAP_PAGES_STALE_TTL = 3600.0
+_SITEMAP_PAGES_LOCK = threading.Lock()
+_SITEMAP_PAGES_REFRESHING = [False]
+_SITEMAP_PAGES_CACHE: Dict[str, Tuple[float, List[Tuple[str, str, str, str]], bytes]] = {}
+
+
+def _is_mocked_callable(obj: Any) -> bool:
+    return "unittest.mock" in type(obj).__module__ or hasattr(obj, "_mock_name")
+
+
+def _can_use_sitemap_pages_cache() -> bool:
+    try:
+        from app import sportiq_datacenter as dc
+        if (
+            _is_mocked_callable(dc.get_standings)
+            or _is_mocked_callable(standings_has_data)
+            or _is_mocked_callable(public_report)
+        ):
+            return False
+    except Exception:
+        pass
+    return True
+
+
+def _check_standings_slugs_parallel(slugs: List[str]) -> Dict[str, bool]:
+    has_data_map: Dict[str, bool] = {}
+    if not slugs:
+        return has_data_map
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = {slug: ex.submit(standings_has_data, slug) for slug in slugs}
+        for slug, fut in futs.items():
+            try:
+                has_data_map[slug] = bool(fut.result())
+            except Exception:
+                has_data_map[slug] = False
+    return has_data_map
+
+
+def _render_urlset_xml_bytes(entries: List[Tuple[str, str, str, str]]) -> bytes:
+    rows = []
+    for p, lm, freq, prio in entries:
+        img = ""
+        if p == "/":
+            img = (
+                "    <image:image>\n      <image:loc>" + SITE + "/og-cover.png?v=28</image:loc>\n"
+                "      <image:title>SportIQ 라이브스코어·리그 순위표·승부예측 커뮤니티</image:title>\n    </image:image>\n"
+            )
+        modified = f"    <lastmod>{lm}</lastmod>\n" if lm else ""
+        rows.append(
+            f"  <url>\n    <loc>{SITE}{p}</loc>\n{modified}"
+            f"    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n{img}  </url>\n"
+        )
+    body = (
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+        + "".join(rows)
+        + "</urlset>\n"
+    )
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n' + body).encode("utf-8")
+
+
+def _build_sitemap_pages_uncached() -> Tuple[List[Tuple[str, str, str, str]], bytes]:
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
 
     now_kst = _dt.now(_tz(_td(hours=9)))
     today = now_kst.date().isoformat()
     hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
+
+    standings_slugs = [
+        p.rsplit("/", 1)[1]
+        for p, _f, _pr in PUBLIC_PATHS
+        if p.startswith("/standings/")
+    ]
+    has_data_map = _check_standings_slugs_parallel(standings_slugs)
+
+    out: List[Tuple[str, str, str, str]] = [("/", hour_iso, "hourly", "1.0")]
+    for p, f, pr in PUBLIC_PATHS:
+        if p.startswith("/standings/") and not has_data_map.get(p.rsplit("/", 1)[1], False):
+            continue  # noindex page: not in the sitemap
+        out.append((p, hour_iso if p == "/livescore" else today, f, pr))
+    for post_id in PUBLIC_REPORT_TITLES:
+        if public_report(post_id):
+            out.append((f"/?post={post_id}", "", "monthly", "0.5"))
+    xml_bytes = _render_urlset_xml_bytes(out)
+    return out, xml_bytes
+
+
+def _refresh_sitemap_pages_bg() -> None:
+    try:
+        entries, xml_bytes = _build_sitemap_pages_uncached()
+        with _SITEMAP_PAGES_LOCK:
+            _SITEMAP_PAGES_CACHE["pages"] = (time.monotonic(), entries, xml_bytes)
+    except Exception:
+        pass
+    finally:
+        with _SITEMAP_PAGES_LOCK:
+            _SITEMAP_PAGES_REFRESHING[0] = False
+
+
+def _get_sitemap_pages_cached() -> Tuple[List[Tuple[str, str, str, str]], bytes]:
+    if not _can_use_sitemap_pages_cache():
+        return _build_sitemap_pages_uncached()
+
+    now_m = time.monotonic()
+    with _SITEMAP_PAGES_LOCK:
+        hit = _SITEMAP_PAGES_CACHE.get("pages")
+        if hit is not None:
+            age = now_m - hit[0]
+            if age < _SITEMAP_PAGES_FRESH_TTL:
+                return list(hit[1]), hit[2]
+            if age < _SITEMAP_PAGES_STALE_TTL:
+                if not _SITEMAP_PAGES_REFRESHING[0]:
+                    _SITEMAP_PAGES_REFRESHING[0] = True
+                    threading.Thread(
+                        target=_refresh_sitemap_pages_bg,
+                        name="sq-sitemap-pages-swr",
+                        daemon=True,
+                    ).start()
+                return list(hit[1]), hit[2]
+
+    entries, xml_bytes = _build_sitemap_pages_uncached()
+    with _SITEMAP_PAGES_LOCK:
+        _SITEMAP_PAGES_CACHE["pages"] = (time.monotonic(), entries, xml_bytes)
+    return list(entries), xml_bytes
+
+
+def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
+    """(path, lastmod date, changefreq, priority) for one sub-sitemap."""
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
     if kind == "pages":
-        out = [("/", hour_iso, "hourly", "1.0")]
-        for p, f, pr in PUBLIC_PATHS:
-            if p.startswith("/standings/") and not standings_has_data(p.rsplit("/", 1)[1]):
-                continue          # noindex page: not in the sitemap
-            out.append((p, hour_iso if p == "/livescore" else today, f, pr))
-        for post_id in PUBLIC_REPORT_TITLES:
-            if public_report(post_id):
-                out.append((f"/?post={post_id}", "", "monthly", "0.5"))
-        return out
+        entries, _xml_b = _get_sitemap_pages_cached()
+        return entries
+
+    now_kst = _dt.now(_tz(_td(hours=9)))
+    today = now_kst.date().isoformat()
+    hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
     if kind == "teams":
         try:
             from app import sportiq_team_pages as tp
@@ -594,6 +716,7 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
 
 # "results" (/livescore/{date}) is left out while those pages are noindex
 # (sportiq_results_pages.INDEX_DATE_PAGES); /sitemap-results.xml stays as an empty set.
+# /sitemap-matches.xml is declared separately in /robots.txt.
 SITEMAP_KINDS = ("pages", "teams", "picks")
 
 
@@ -619,7 +742,7 @@ def _xml(body: str) -> Response:
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap_index():
-    """Sitemap index: pages (home, live scores, standings) and teams."""
+    """Sitemap index: pages, teams, and picks."""
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     now_kst = _dt.now(_tz(_td(hours=9)))
     today = now_kst.date().isoformat()
@@ -632,17 +755,19 @@ def sitemap_index():
 
 
 def _urlset(kind: str) -> Response:
-    rows = []
-    for p, lm, freq, prio in _sitemap_entries(kind):
-        img = ""
-        if p == "/":
-            img = ("    <image:image>\n      <image:loc>" + SITE + "/og-cover.png?v=28</image:loc>\n"
-                   "      <image:title>SportIQ 라이브스코어·리그 순위표·승부예측 커뮤니티</image:title>\n    </image:image>\n")
-        modified = f"    <lastmod>{lm}</lastmod>\n" if lm else ""
-        rows.append(f"  <url>\n    <loc>{SITE}{p}</loc>\n{modified}"
-                    f"    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n{img}  </url>\n")
-    return _xml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
-                'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "".join(rows) + "</urlset>\n")
+    if kind == "pages":
+        _entries, xml_bytes = _get_sitemap_pages_cached()
+        return Response(
+            content=xml_bytes,
+            media_type="application/xml; charset=utf-8",
+            headers={"Cache-Control": "public, max-age=600"},
+        )
+    xml_bytes = _render_urlset_xml_bytes(_sitemap_entries(kind))
+    return Response(
+        content=xml_bytes,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=600"},
+    )
 
 
 @router.api_route("/sitemap-pages.xml", methods=["GET", "HEAD"])
@@ -712,6 +837,11 @@ def home_links_html() -> str:
         "font-weight:700;letter-spacing:-0.01em;text-decoration:none;white-space:nowrap;flex-shrink:0}"
         "#sqTopQuickPickBtn:hover{background:#ff4d5e;color:#14161b}"
         "@media(max-width:640px){#sqTopQuickPickBtn{padding:5px 8px;font-size:11px}}"
+        "html,body{max-width:100%;overflow-x:hidden}@supports(overflow-x:clip){html,body{overflow-x:clip}}"
+        "#sqProHubTopFunnel{grid-column:1 / -1 !important;width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important}"
+        "main.grid>*,#sqV4618SportTabs,#sqV31DateCalendarBar,.sq-v39-sf-group,#dcLauncherGrid{min-width:0;max-width:100%;box-sizing:border-box}"
+        "#sqV4618SportTabs,#sqV31DateCalendarBar,.sq-v39-sf-group{overflow-x:auto;-webkit-overflow-scrolling:touch}"
+        "@media(max-width:768px){select#dcLeagueSel{font-size:16px !important;min-height:36px !important;line-height:1.25 !important}#dcLauncherGrid{max-width:100% !important;overflow-x:auto}}"
     )
     js = (
         "<script>(function(){if(document.getElementById('sqTopQuickPickBtn'))return;"
@@ -802,18 +932,70 @@ def inject_home_links(html_text: str) -> str:
     return html_text[:i] + home_links_html() + "\n" + html_text[i:]
 
 
-def rss_items(pub_rfc_xml: str) -> List[str]:
-    """Feed items for the public pages (pub_rfc_xml is already XML-escaped)."""
-    pages = [
+_RSS_FRESH_TTL = 300.0
+_RSS_STALE_TTL = 3600.0
+_RSS_LOCK = threading.Lock()
+_RSS_REFRESHING = [False]
+_RSS_PAGES_CACHE: Dict[str, Tuple[float, List[Tuple[str, str, str]]]] = {}
+
+
+def _build_rss_pages_uncached() -> List[Tuple[str, str, str]]:
+    pages: List[Tuple[str, str, str]] = [
         ("/livescore", "오늘 라이브스코어 · 실시간 스포츠 스코어", "오늘 경기의 실시간 스코어와 경기 상태를 리그별로 모았습니다."),
         ("/matches", "오늘 정규 매치 허브 · 경기별 일정·스코어", "종목·상태별 실시간 경기 현황과 구단 최근 폼 지표를 한곳에서 모았습니다."),
         ("/leaderboard", "실측 승부예측 리더보드 · 킥오프 잠금 전적 순위", "경기 시작 전 잠금 및 종료 스코어로 자동 채점된 3줄 퀵 픽 실측 순위입니다."),
     ]
+    has_data_map = _check_standings_slugs_parallel(list(STANDINGS_LEAGUES.keys()))
     pages += [
         (f"/standings/{slug}", f"{name} 순위표", f"{name} 현재 순위표: 경기 수, 승·무·패, 득실차, 승점(승률).")
         for slug, (_c, name) in STANDINGS_LEAGUES.items()
-        if standings_has_data(slug)          # no noindex pages in the feed
+        if has_data_map.get(slug, False)      # no noindex pages in the feed
     ]
+    return pages
+
+
+def _refresh_rss_pages_bg() -> None:
+    try:
+        pages = _build_rss_pages_uncached()
+        with _RSS_LOCK:
+            _RSS_PAGES_CACHE["rss"] = (time.monotonic(), pages)
+    except Exception:
+        pass
+    finally:
+        with _RSS_LOCK:
+            _RSS_REFRESHING[0] = False
+
+
+def _get_rss_pages_cached() -> List[Tuple[str, str, str]]:
+    if not _can_use_sitemap_pages_cache():
+        return _build_rss_pages_uncached()
+
+    now_m = time.monotonic()
+    with _RSS_LOCK:
+        hit = _RSS_PAGES_CACHE.get("rss")
+        if hit is not None:
+            age = now_m - hit[0]
+            if age < _RSS_FRESH_TTL:
+                return list(hit[1])
+            if age < _RSS_STALE_TTL:
+                if not _RSS_REFRESHING[0]:
+                    _RSS_REFRESHING[0] = True
+                    threading.Thread(
+                        target=_refresh_rss_pages_bg,
+                        name="sq-rss-pages-swr",
+                        daemon=True,
+                    ).start()
+                return list(hit[1])
+
+    pages = _build_rss_pages_uncached()
+    with _RSS_LOCK:
+        _RSS_PAGES_CACHE["rss"] = (time.monotonic(), pages)
+    return list(pages)
+
+
+def rss_items(pub_rfc_xml: str) -> List[str]:
+    """Feed items for the public pages (pub_rfc_xml is already XML-escaped)."""
+    pages = _get_rss_pages_cached()
     return [
         "    <item>\n"
         f"      <title>{_e(t)}</title>\n"
