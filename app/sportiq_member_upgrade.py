@@ -76,8 +76,8 @@ ALL_KNOWN_SQLITE_TABLES: Tuple[str, ...] = (
 SHOP_CATALOG: List[Dict[str, Any]] = [
     {
         "item_key": "badge_odds_hunter",
-        "name": "드롭오즈 헌터 칭호",
-        "badge_label": "⚡ 드롭오즈 헌터",
+        "name": "데이터 헌터 칭호",
+        "badge_label": "⚡ 데이터 헌터",
         "badge_color": "#38bdf8",
         "cost": 80,
         "desc": "게시글·응원톡 닉네임 옆에 스카이블루 헌터 배지가 표시됩니다.",
@@ -1283,7 +1283,7 @@ def _manifest_payload() -> Dict[str, Any]:
         "id": "/",
         "name": "SportIQ — 실시간 스포츠 데이터 & 분석 라운지",
         "short_name": "SportIQ",
-        "description": "9종목 실시간 스코어, 배당 급변 드롭오즈, AI 승부예측과 4자리 PIN 오픈 분석 커뮤니티",
+        "description": "9종목 실시간 스코어, 리그 순위, 승부예측 투표와 4자리 PIN 오픈 분석 커뮤니티",
         "start_url": "/?source=pwa",
         "scope": "/",
         "display": "standalone",
@@ -1303,7 +1303,7 @@ def _manifest_payload() -> Dict[str, Any]:
             {
                 "name": "실시간 데이터센터",
                 "short_name": "데이터센터",
-                "description": "실시간 배당 급변·리그 순위·명예의 전당 열기",
+                "description": "실시간 스코어·리그 순위·명예의 전당 열기",
                 "url": "/?tab=datacenter&source=pwa",
                 "icons": [{"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png"}],
             },
@@ -3118,7 +3118,7 @@ UPGRADE_JS = r"""
         "<img src='/pwa-icon-192.png' alt='SportIQ' style='width:38px;height:38px;border-radius:10px;flex-shrink:0;' />",
         "<div style='flex:1;min-width:0;'>",
         "  <div style='font-size:12.5px;font-weight:800;color:#f8fafc;'>SportIQ 홈 화면 앱으로 열기</div>",
-        "  <div style='font-size:11px;color:#94a3b8;margin-top:1px;'>전체화면 스코어 · 실시간 드롭오즈 빠른 실행</div>",
+        "  <div style='font-size:11px;color:#94a3b8;margin-top:1px;'>전체화면 스코어 빠른 실행</div>",
         "</div>",
         "<button type='button' id='sqBannerInstallNow' class='sq-up-btn' style='padding:6px 10px;font-size:11.5px;white-space:nowrap;'>설치</button>",
         "<button type='button' id='sqBannerDismissPwa' aria-label='닫기' style='background:transparent;border:0;color:#94a3b8;cursor:pointer;font-weight:900;font-size:13px;padding:2px 4px;'>✕</button>"
@@ -5275,7 +5275,7 @@ _AI_IQ_STARTER_TRENDS: Tuple[str, ...] = (
     "EPL 주요 구단 부상자 명단",
     "NBA 오늘 경기 프리뷰",
     "오타니 쇼헤이 최신 소식",
-    "챔피언스리그 우승 배당 흐름",
+    "챔피언스리그 우승 경쟁 흐름",
     "기대득점 xG 전술 뜻",
 )
 
@@ -5845,7 +5845,7 @@ def run_ai_iq_online_search(payload: AiIqSearchIn):
         related_queries = [
             f"{q} 최신 뉴스",
             f"{q} 부상·라인업",
-            f"{q} 경기 일정·배당",
+            f"{q} 경기 일정·결과",
         ]
 
         cached_payload = {
@@ -6111,9 +6111,9 @@ AI_IQ_ONLINE_SEARCH_JS = r"""
       "    </div>",
       "    <button type='button' id='sqCloseAiIqModalBtn' style='background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:800;'>✕ 닫기 (Esc)</button>",
       "  </div>",
-      "  <div style='font-size:12px;color:#94a3b8;margin-bottom:10px;'>구글·웹 실시간 뉴스, 위키백과 지식, SportIQ 실시간 경기·배당·분석글을 동시에 온라인 탐색해 요약합니다. (PIN 연동 회원 일일 리서치 <strong style='color:#34d399;'>+3P</strong> 적립)</div>",
+      "  <div style='font-size:12px;color:#94a3b8;margin-bottom:10px;'>구글·웹 실시간 뉴스, 위키백과 지식, SportIQ 실시간 경기·분석글을 동시에 온라인 탐색해 요약합니다. (PIN 연동 회원 일일 리서치 <strong style='color:#34d399;'>+3P</strong> 적립)</div>",
       "  <form id='sqAiIqSearchForm' style='display:flex;gap:8px;margin-bottom:10px;'>",
-      "    <input id='sqAiIqInput' type='search' autocomplete='off' placeholder='선수·구단·부상속보·배당·전술 등 무엇이든 온라인 검색 (예: 손흥민 최신 뉴스)' style='flex:1;background:#020617;border:1px solid #38bdf8;border-radius:11px;padding:10px 13px;color:#f8fafc;font-size:13.5px;outline:none;' />",
+      "    <input id='sqAiIqInput' type='search' autocomplete='off' placeholder='선수·구단·부상속보·전술 등 무엇이든 온라인 검색 (예: 손흥민 최신 뉴스)' style='flex:1;background:#020617;border:1px solid #38bdf8;border-radius:11px;padding:10px 13px;color:#f8fafc;font-size:13.5px;outline:none;' />",
       "    <button type='submit' id='sqAiIqSubmitBtn' style='background:linear-gradient(135deg,#06b6d4,#10b981);color:#020617;border:0;border-radius:11px;padding:0 18px;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap;'>🔍 AI 검색</button>",
       "  </form>",
       "  <div id='sqAiIqModeBar' style='display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;'>",
@@ -6295,7 +6295,7 @@ AI_IQ_ONLINE_SEARCH_JS = r"""
     // SportIQ Live Match & Odds Cards
     var games = d.sportiq_matches || [];
     if (games.length) {
-      out.push("<div style='font-weight:800;color:#4ade80;font-size:12.5px;margin:10px 0 6px;'>📊 SportIQ 실시간 매치 · 배당 연동</div>");
+      out.push("<div style='font-weight:800;color:#4ade80;font-size:12.5px;margin:10px 0 6px;'>📊 SportIQ 실시간 매치 연동</div>");
       games.forEach(function (g) {
         out.push(
           "<div class='sq-ai-iq-card' style='display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;'>" +

@@ -812,27 +812,20 @@ def _build_dropping_odds(matches, sport="all", min_drop=5.0):
 
 @router.get("/dropping-odds")
 def get_dropping_odds(sport: str = Query("all"), min_drop: float = Query(5.0)):
-    try:
-        matches = _collect_all_matches(0)
-        res = _build_dropping_odds(matches, sport=sport, min_drop=min_drop)
-        return {
-            "ok": True,
-            "server_now_kst": _fmt_kst(_now_kst()),
-            "sport": (sport or "all").strip().lower(),
-            "min_drop": min_drop,
-            "kpis": res["kpis"],
-            "items": res["items"],
-            "is_sample": True,
-            "sample_note": "배당 변동 데이터는 실제 시장 데이터가 아닌 예시값입니다.",
-        }
-    except Exception as e:
-        return {
-            "ok": False,
-            "error": str(e),
-            "server_now_kst": _fmt_kst(_now_kst()),
-            "kpis": {"total_detected": 0, "max_drop_match": "-", "super_steam_count": 0, "avg_prob_shift": "+0.0%p"},
-            "items": [],
-        }
+    # The odds moves (open/current odds, drop %, "reasons") were made up from a hash of the
+    # match id: no market data. Odds and betting tools are off the site (2026-11-28/29), so
+    # the endpoint stays only for old cached pages and always answers with nothing.
+    return {
+        "ok": True,
+        "server_now_kst": _fmt_kst(_now_kst()),
+        "sport": (sport or "all").strip().lower(),
+        "min_drop": min_drop,
+        "kpis": {"total_detected": 0},
+        "items": [],
+        "data_available": False,
+        "notice": "SportIQ는 배당 정보를 제공하지 않습니다.",
+    }
+
 _FALLBACK_STANDINGS = {
     "EPL": [
         ("리버풀", 28, 21, 5, 2, 66, 26, ["W", "W", "D", "W", "W"]),
