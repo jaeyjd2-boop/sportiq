@@ -342,6 +342,13 @@ ODDS_BADGE_OLD = "⚡ 드롭오즈 헌터"
 ODDS_BADGE_NEW = "⚡ 데이터 헌터"
 
 
+def display_badge(label) -> str:
+    """Badge text for the screen. Rows restored from the Postgres backup after startup still
+    carry the old odds-themed name, so it is renamed here as well as in the DB."""
+    text = str(label or "")
+    return ODDS_BADGE_NEW if text == ODDS_BADGE_OLD else text
+
+
 def deduplicate_global_match_rankings() -> int:
     """Canonicalize English/Korean team pairs across all rows regardless of match_key."""
     def _op() -> int:
@@ -708,7 +715,7 @@ def sync_member_account(payload: MemberSyncIn):
                 "role_tier": tier,
                 "streak_days": merged_streak,
                 "last_checkin_date": merged_date,
-                "active_badge": row["active_badge"] or "",
+                "active_badge": display_badge(row["active_badge"]),
                 "owned_items": owned,
                 "my_teams": final_teams,
             }
@@ -740,7 +747,7 @@ def get_point_shop(nickname: Optional[str] = None):
                         "nickname": r["nickname"],
                         "points": r["points"],
                         "role_tier": r["role_tier"],
-                        "active_badge": r["active_badge"],
+                        "active_badge": display_badge(r["active_badge"]),
                         "owned_items": json.loads(r["owned_items_json"] or "[]"),
                     }
                     mt = conn.execute(
@@ -886,7 +893,7 @@ def list_community_posts():
                     "league": r["league"],
                     "isPro": bool(r["is_pro"]),
                     "author": r["author"],
-                    "authorBadge": r["author_badge"] or "",
+                    "authorBadge": display_badge(r["author_badge"]),
                     "trust": int(r["trust"] or 89),
                     "likes": int(r["likes"] or 1),
                     "bookmarked": False,
@@ -1547,7 +1554,7 @@ def get_public_raffle_winners(limit: int = 8):
                         "id": int(r["id"]),
                         "round_key": r["round_key"],
                         "winner_nickname": r["winner_nickname"],
-                        "active_badge": r["active_badge"] or "",
+                        "active_badge": display_badge(r["active_badge"]),
                         "role_tier": r["role_tier"] or "MEMBER",
                         "winner_tickets": wt,
                         "total_tickets": tot,
@@ -1659,7 +1666,7 @@ def admin_list_raffle_rounds(
                     {
                         "nickname": r["nickname"],
                         "role_tier": r["role_tier"],
-                        "active_badge": r["active_badge"],
+                        "active_badge": display_badge(r["active_badge"]),
                         "points": int(r["points"] or 0),
                         "tickets": t_cnt,
                         "win_probability_pct": round((t_cnt * 100.0 / total_tickets), 2) if total_tickets > 0 else 0.0,
@@ -1929,7 +1936,7 @@ def _serialize_wp_member_profile(conn: sqlite3.Connection, row: sqlite3.Row) -> 
         "streak_days": int(row["streak_days"] or 0),
         "last_checkin_date": row["last_checkin_date"] or "",
         "checked_in_today": (row["last_checkin_date"] == today_kst),
-        "active_badge": row["active_badge"] or "",
+        "active_badge": display_badge(row["active_badge"]),
         "owned_items": owned_keys,
         "owned_badges": owned_badges,
         "my_teams": json.loads(row["my_teams_json"] or "[]"),
@@ -1988,7 +1995,7 @@ def wp_get_public_member_profile(nickname: str):
                 "nickname": row["nickname"],
                 "points": pts,
                 "role_tier": _tier_for_points(pts),
-                "active_badge": row["active_badge"] or "",
+                "active_badge": display_badge(row["active_badge"]),
                 "streak_days": int(row["streak_days"] or 0),
             }
 

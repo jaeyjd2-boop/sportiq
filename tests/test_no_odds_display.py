@@ -60,6 +60,23 @@ class NoOddsTests(unittest.TestCase):
             badge = conn.execute("SELECT author_badge FROM community_member_posts WHERE id = 'odds-badge-test'").fetchone()[0]
         self.assertEqual(badge, "⚡ 데이터 헌터")
 
+    def test_restored_odds_badge_is_renamed_when_posts_are_served(self):
+        # Rows restored from the Postgres backup after startup still carry the old name.
+        from app import sportiq_member_upgrade as mu
+        self.assertEqual(mu.display_badge(mu.ODDS_BADGE_OLD), "⚡ 데이터 헌터")
+        self.assertEqual(mu.display_badge("PRO 분석"), "PRO 분석")
+        self.assertEqual(mu.display_badge(None), "")
+        mu._init_upgrade_tables()
+        with mu._db_session(write=True) as conn:
+            conn.execute("DELETE FROM community_member_posts WHERE id = 'odds-badge-api'")
+            conn.execute(
+                "INSERT INTO community_member_posts(id, league, author, author_badge, title, body, created_at, updated_at) "
+                "VALUES ('odds-badge-api', 'KBO', 't', ?, 't', 'b', 0, 0)", (mu.ODDS_BADGE_OLD,))
+        body = CLIENT.get("/api/posts").text
+        self.assertIn("odds-badge-api", body)
+        self.assertIn("⚡ 데이터 헌터", body)
+        self.assertNotIn("드롭오즈 헌터", body)
+
 
 if __name__ == "__main__":
     unittest.main()
