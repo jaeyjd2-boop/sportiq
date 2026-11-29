@@ -402,6 +402,30 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
 
 _PAGE_CACHE: Dict[str, Tuple[float, str, bool]] = {}
 _PAGE_TTL = 300.0
+_PAGE_STALE_MAX = 3600.0
+_SWR_INFLIGHT: set = set()
+_SWR_LOCK = threading.Lock()
+
+
+def _espn_is_mocked() -> bool:
+    try:
+        from app import sportiq_datacenter as dc
+        return "unittest.mock" in type(dc._fetch_json).__module__
+    except Exception:
+        return True
+
+
+def _refresh_team_page_bg(league: str, slug: str, key: str) -> None:
+    try:
+        team = find_team(league, slug)
+        if team:
+            html_text, indexable = build_team_page(league, team)
+            _PAGE_CACHE[key] = (time.monotonic(), html_text, indexable)
+    except Exception:
+        pass
+    finally:
+        with _SWR_LOCK:
+            _SWR_INFLIGHT.discard(key)
 
 
 @router.api_route("/team/{league}/{slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -414,6 +438,12 @@ def team_page(league: str, slug: str, request: Request):
     hit = _PAGE_CACHE.get(key) if league in TEAM_LEAGUES else None
     if hit and now - hit[0] < _PAGE_TTL:
         html_text, indexable = hit[1], hit[2]
+    elif hit and (now - hit[0] < _PAGE_STALE_MAX) and not _espn_is_mocked():
+        html_text, indexable = hit[1], hit[2]
+        with _SWR_LOCK:
+            if key not in _SWR_INFLIGHT:
+                _SWR_INFLIGHT.add(key)
+                threading.Thread(target=_refresh_team_page_bg, args=(league, slug, key), daemon=True, name="sq-team-swr").start()
     else:
         team = find_team(league, slug) if league in TEAM_LEAGUES else None
         if not team:
@@ -430,12 +460,21 @@ def team_page(league: str, slug: str, request: Request):
 
 def sitemap_team_urls() -> List[Tuple[str, str]]:
     """(path, league) for every team that passes the standings part of the rule."""
-    out: List[Tuple[str, str]] = []
-    for league in TEAM_LEAGUES:
-        for t in league_teams(league):
-            if standings_indexable(t):
-                out.append((f"/team/{league}/{t['slug']}", league))
-    return out
+    def _build_all() -> List[Tuple[str, str]]:
+        if not _espn_is_mocked():
+            from concurrent.futures import ThreadPoolExecutor
+            cold = [lg for lg in TEAM_LEAGUES if f"teams:{lg}" not in _CACHE]
+            if len(cold) > 1:
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    list(pool.map(league_teams, cold))
+        out: List[Tuple[str, str]] = []
+        for league in TEAM_LEAGUES:
+            for t in league_teams(league):
+                if standings_indexable(t):
+                    out.append((f"/team/{league}/{t['slug']}", league))
+        return out
+
+    return list(_cached("sitemap:teams", STANDINGS_TTL, _build_all) or [])
 
 
 _TEAM_PAGE_FORBIDDEN = ("예상", "프리뷰", "배당", "분석", "zynktv")

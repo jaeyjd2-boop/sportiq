@@ -424,12 +424,22 @@ def build_standings_league_html(slug: str) -> Optional[str]:
             "inLanguage": "ko-KR",
             "dateModified": time.strftime("%Y-%m-%d"),
         }
+    pick_leagues = {"EPL", "LALIGA", "BUNDESLIGA", "SERIEA", "LIGUE1", "UCL", "KLEAGUE", "NBA", "MLB", "NHL", "NFL", "VLEAGUE", "KBL"}
+    pick_href = f"/picks?league={code}" if code in pick_leagues else "/picks"
+    funnel_bar = (
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px">'
+        '<a href="/matches" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#8ec0ff;font-size:.86rem;font-weight:700;text-decoration:none">🏟️ 오늘 매치 허브</a>'
+        f'<a href="{_e(pick_href)}" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#ffd166;font-size:.86rem;font-weight:700;text-decoration:none">⚡ {_e(name)} 3줄 퀵 픽</a>'
+        '<a href="/leaderboard" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#4ade80;font-size:.86rem;font-weight:700;text-decoration:none">🏆 실측 리더보드</a>'
+        '<a href="/tools/win-expectancy" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#d2dae6;font-size:.86rem;font-weight:700;text-decoration:none">📐 기대승률 계산기</a>'
+        '</div>'
+    )
     page = _page(
         f"/standings/{slug}",
         title,
         desc,
         f"{name} 순위표",
-        intro + body + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
+        intro + funnel_bar + body + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
         ld,
     )
     # No real table (source failed, example data, or no source at all, as for
@@ -468,7 +478,8 @@ def _param_guarded_response(page: str, request: Request) -> HTMLResponse:
 def seo_robots_txt() -> Response:
     txt = (
         "User-agent: *\nAllow: /\nAllow: /og-cover.png\nAllow: /rss.xml\n"
-        "Allow: /picks\nAllow: /sitemap.xml\nAllow: /sitemap-pages.xml\nAllow: /sitemap-teams.xml\nAllow: /sitemap-picks.xml\n"
+        "Allow: /picks\nAllow: /matches\nAllow: /match\nAllow: /leaderboard\nAllow: /tools\n"
+        "Allow: /sitemap.xml\nAllow: /sitemap-pages.xml\nAllow: /sitemap-teams.xml\nAllow: /sitemap-picks.xml\nAllow: /sitemap-matches.xml\n"
         "Allow: /pwa-icon-192.png\nAllow: /pwa-icon-512.png\nAllow: /apple-touch-icon.png\n"
         "Allow: /manifest.webmanifest\n"
         # Googlebot rendered the home page and fetched its JSON APIs: 84% of its requests
@@ -713,12 +724,18 @@ def home_links_html() -> str:
     return (
         f'<style>{css}</style><nav id="{HOME_LINKS_ID}" aria-label="SportIQ 바로가기">'
         + (f"<h2>공개 경기 분석과 리포트</h2><ul>{reports}</ul>" if reports else "")
-        + '<h2>승부예측 3줄 퀵 픽 포럼</h2><ul>'
+        + '<h2>승부예측 3줄 퀵 픽 · 실측 리더보드</h2><ul>'
         '<li><a class="sq-qp-cta" href="/picks">⚡ 3줄 퀵 픽 바로 쓰기</a></li>'
         '<li><a href="/picks">전체 3줄 퀵 픽 목록</a></li>'
-        '<li><a href="/sitemap-picks.xml">3줄 퀵 픽 사이트맵</a></li></ul>'
+        '<li><a href="/leaderboard">실측 승부예측 리더보드</a></li>'
+        '<li><a href="/matches">오늘 정규 매치 허브</a></li>'
+        '<li><a href="/tools/win-expectancy">기대승률 계산기</a></li>'
+        '<li><a href="/tools/simulator">승부예측 시뮬레이터</a></li>'
+        '<li><a href="/tools/tactical-board">포메이션 전술 보드</a></li>'
+        '<li><a href="/sitemap-picks.xml">3줄 퀵 픽 사이트맵</a></li>'
+        '<li><a href="/sitemap-matches.xml">매치 허브 사이트맵</a></li></ul>'
         + '<h2>라이브스코어·순위표</h2><ul>'
-        '<li><a href="/livescore">오늘 라이브스코어</a></li><li><a href="/standings">리그 순위표 전체</a></li>'
+        '<li><a href="/livescore">오늘 라이브스코어</a></li><li><a href="/matches">종목별 매치 허브</a></li><li><a href="/standings">리그 순위표 전체</a></li>'
         f"{leagues}</ul>"
         + (f"<h2>지난 경기 결과</h2><ul>{days}</ul>" if days else "")
         + SISTER_WATCH_HTML
@@ -787,7 +804,11 @@ def inject_home_links(html_text: str) -> str:
 
 def rss_items(pub_rfc_xml: str) -> List[str]:
     """Feed items for the public pages (pub_rfc_xml is already XML-escaped)."""
-    pages = [("/livescore", "오늘 라이브스코어 · 실시간 스포츠 스코어", "오늘 경기의 실시간 스코어와 경기 상태를 리그별로 모았습니다.")]
+    pages = [
+        ("/livescore", "오늘 라이브스코어 · 실시간 스포츠 스코어", "오늘 경기의 실시간 스코어와 경기 상태를 리그별로 모았습니다."),
+        ("/matches", "오늘 정규 매치 허브 · 경기별 일정·스코어", "종목·상태별 실시간 경기 현황과 구단 최근 폼 지표를 한곳에서 모았습니다."),
+        ("/leaderboard", "실측 승부예측 리더보드 · 킥오프 잠금 전적 순위", "경기 시작 전 잠금 및 종료 스코어로 자동 채점된 3줄 퀵 픽 실측 순위입니다."),
+    ]
     pages += [
         (f"/standings/{slug}", f"{name} 순위표", f"{name} 현재 순위표: 경기 수, 승·무·패, 득실차, 승점(승률).")
         for slug, (_c, name) in STANDINGS_LEAGUES.items()

@@ -686,7 +686,7 @@ def ssr_picks_hub(request: Request):
     prefill_mkey = re.sub(r"\s+", "", request.query_params.get("mkey") or "")[:96]
     prefill_kickoff = re.sub(r"\s+", "", request.query_params.get("kickoff") or "")[:48]
     try:
-        from app import sportiq_pick_ledger as _pl_hub; _pl_hub.settle_pending_picks(force=False)
+        from app import sportiq_pick_ledger as _pl_hub; _pl_hub.maybe_settle_pending_picks()
     except Exception:
         pass
     picks = list_recent_picks(league=active_lg, limit=25)
@@ -721,7 +721,7 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     profile_ld = {"@context": "https://schema.org", "@type": "ProfilePage", "url": f"{SITE}{canon_path}", "mainEntity": {"@type": "Person", "name": display_name, "url": f"{SITE}{canon_path}", "agentInteractionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/WriteAction", "userInteractionCount": len(picks)}}}
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (display_name, f"{SITE}{canon_path}")])
     from app import sportiq_pick_ledger as _pl_au
-    _pl_au.settle_pending_picks(force=False)
+    _pl_au.maybe_settle_pending_picks()
     au_pool = _persisted_hub_matches_safe()
     body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p, au_pool) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
@@ -731,7 +731,7 @@ def ssr_author_profile_page(author_slug: str, request: Request):
 @router.api_route("/picks/{pick_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def ssr_pick_detail_page(pick_id: int, request: Request):
     try:
-        from app import sportiq_pick_ledger as _pl_dt; _pl_dt.settle_pending_picks(force=False)
+        from app import sportiq_pick_ledger as _pl_dt; _pl_dt.maybe_settle_pending_picks()
     except Exception:
         pass
     pick, comments, author_total = get_pick_with_comments(pick_id, increment_view=(request.method == "GET" and not request.query_params))
