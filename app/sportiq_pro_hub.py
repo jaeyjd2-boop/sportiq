@@ -767,6 +767,52 @@ def page_matches_hub(request: Request) -> HTMLResponse:
     return seo._param_guarded_response(page, request)
 
 
+
+_LEAGUE_TO_SLUG_MAP = {
+    "epl": "epl", "프리미어리그": "epl", "premier league": "epl",
+    "laliga": "laliga", "라리가": "laliga",
+    "bundesliga": "bundesliga", "분데스리가": "bundesliga",
+    "seriea": "seriea", "세리에 a": "seriea", "세리에a": "seriea",
+    "ligue1": "ligue1", "리그 1": "ligue1", "리그1": "ligue1",
+    "ucl": "ucl", "챔피언스리그": "ucl",
+    "kleague": "kleague", "k리그1": "kleague", "k리그": "kleague",
+    "jleague": "jleague", "j1리그": "jleague",
+    "mls": "mls", "mlb": "mlb", "nba": "nba", "wnba": "wnba", "nhl": "nhl", "nfl": "nfl",
+}
+
+
+def _team_and_standings_links_html(home: str, away: str, league: str) -> str:
+    _e = seo._e
+    lg_slug = _LEAGUE_TO_SLUG_MAP.get((league or "").strip().lower(), "")
+    chips: List[str] = []
+    if lg_slug and lg_slug in seo.STANDINGS_LEAGUES:
+        chips.append(f'<a class="ph-btn sec" href="/standings/{_e(lg_slug)}">{_e(seo.STANDINGS_LEAGUES[lg_slug][1])} 순위표</a>')
+        try:
+            from app import sportiq_team_pages as tp
+            if lg_slug in tp.TEAM_LEAGUES:
+                lookup = tp.team_slug_lookup(seo.STANDINGS_LEAGUES[lg_slug][0])
+                for tname in (home, away):
+                    tslug = lookup.get(tname)
+                    if tslug:
+                        chips.append(f'<a class="ph-btn sec" href="/team/{_e(lg_slug)}/{_e(tslug)}">{_e(tname)} 시즌 기록</a>')
+        except Exception:
+            pass
+    chips.append('<a class="ph-btn sec" href="/leaderboard">실측 예측 리더보드</a>')
+    return f'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">{"".join(chips)}</div>'
+
+
+@router.get("/api/pro-hub/match-lookup")
+def api_match_lookup(home: str = "", away: str = "") -> Dict[str, Any]:
+    h, a = (home or "").strip(), (away or "").strip()
+    if not h or not a:
+        return {"ok": False, "url": "/matches"}
+    from app import sportiq_pick_ledger as pl
+    for m in harvest_live_matches():
+        if pl._teams_match(h, a, m["home_team"], m["away_team"]):
+            return {"ok": True, "url": m["canonical_path"], "slug": m["slug"], "league": m["league"]}
+    return {"ok": False, "url": "/matches"}
+
+
 def _related_picks_html(home: str, away: str, league: str) -> str:
     _e = seo._e
     matched: List[Dict[str, Any]] = []
@@ -841,6 +887,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + '<p><a href="/matches">← 정규 매치 허브 목록</a></p>'
         + f'<section class="ph-card"><p class="muted">{_e(league)} · {_e(m["status_text"])} · {_e(m["kickoff_kst"])}</p>'
         + f'<p style="font-size:1.35rem;font-weight:800;margin:.3em 0">{_e(home)} <span style="color:#6cb2ff">{_e(sc)}</span> {_e(away)}</p>'
+        + _team_and_standings_links_html(home, away, league)
         + '</section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>실측 승부예측 투표 (0표 출발)</h2>'
         + '<p class="muted">가짜 기본 수치 없이 실제 참여자의 투표만 집계됩니다.</p>'
@@ -928,7 +975,7 @@ _ENHANCER_JS = r"""
       + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
       + '<a href="/matches" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#6cb2ff;font-size:12.5px;font-weight:700;text-decoration:none;">정규 매치 허브</a>'
       + '<a href="/picks" style="padding:6px 11px;border-radius:8px;background:#539bf5;color:#111318;font-size:12.5px;font-weight:800;text-decoration:none;">3줄 퀵 픽</a>'
-      + '<a href="/tools" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:12.5px;font-weight:700;text-decoration:none;">기대승률·포메이션 도구</a>'
+      + '<a href="/leaderboard" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:12.5px;font-weight:700;text-decoration:none;">실측 리더보드</a><a href="/tools" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:12.5px;font-weight:700;text-decoration:none;">기대승률·포메이션 도구</a>'
       + '</div></div>'
       + '<div id="sqBowlingPinCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>';
     host.insertBefore(wrap, host.firstChild);
@@ -982,12 +1029,29 @@ _ENHANCER_JS = r"""
   function attachModalHubBridge() {
     ['dcMatchModal', 'dcMatchDetailModal'].forEach(function (id) {
       var md = document.getElementById(id);
-      if (!md || md.querySelector('.sq-modal-hub-bridge')) return;
-      var top = document.createElement('div');
-      top.className = 'sq-modal-hub-bridge';
-      top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;';
-      top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 주소에서 보기</span><a href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">정규 매치 허브 이동 →</a>';
-      md.insertBefore(top, md.firstChild);
+      if (!md) return;
+      var top = md.querySelector('.sq-modal-hub-bridge');
+      if (!top) {
+        top = document.createElement('div');
+        top.className = 'sq-modal-hub-bridge';
+        top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;';
+        top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 매치 허브</span><a class="sq-modal-exact-link" href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">이 경기 정규 페이지 열기 →</a>';
+        md.insertBefore(top, md.firstChild);
+      }
+      var mTxt = (md.textContent || '').slice(0, 260);
+      var vsM = mTxt.match(/([가-힣A-Za-z0-9 ._-]{2,24})\s+(?:vs|VS|\d+\s*:\s*\d+)\s+([가-힣A-Za-z0-9 ._-]{2,24})/);
+      if (vsM) {
+        var sig = vsM[1].trim() + '|' + vsM[2].trim();
+        if (top.getAttribute('data-sig') !== sig) {
+          top.setAttribute('data-sig', sig);
+          fetch('/api/pro-hub/match-lookup?home=' + encodeURIComponent(vsM[1].trim()) + '&away=' + encodeURIComponent(vsM[2].trim()))
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              var a = top.querySelector('.sq-modal-exact-link');
+              if (a && d && d.url) a.href = d.url;
+            }).catch(function () {});
+        }
+      }
     });
   }
 
