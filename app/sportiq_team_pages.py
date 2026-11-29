@@ -373,8 +373,8 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
             for r in recent
         )
         body.append(
-            f"<h2>최근 경기 결과</h2><table><thead><tr><th>날짜</th><th>상대</th><th>홈/원정</th>"
-            f"<th class=\"num\">스코어</th><th>결과</th></tr></thead><tbody>{trs}</tbody></table>"
+            f"<h2>최근 경기 결과</h2><div class='tbl-scroll'><table><thead><tr><th>날짜</th><th>상대</th><th>홈/원정</th>"
+            f"<th class=\"num\">스코어</th><th>결과</th></tr></thead><tbody>{trs}</tbody></table></div>"
         )
     else:
         body.append('<p class="note">지금은 이 팀의 경기 결과를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p>')
@@ -409,17 +409,17 @@ def team_page(league: str, slug: str, request: Request):
     from app import sportiq_seo as seo
 
     league, slug = (league or "").lower(), (slug or "").lower()
-    team = find_team(league, slug) if league in TEAM_LEAGUES else None
-    if not team:
-        page = seo._page(request.url.path, "팀을 찾을 수 없습니다 | SportIQ", seo.SHORT_DESC, "팀을 찾을 수 없습니다",
-                         '<p><a href="/standings">리그 순위표</a>에서 팀을 찾아 주세요.</p>')
-        return HTMLResponse(seo.set_robots(page, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
     key = f"{league}/{slug}"
     now = time.monotonic()
-    hit = _PAGE_CACHE.get(key)
+    hit = _PAGE_CACHE.get(key) if league in TEAM_LEAGUES else None
     if hit and now - hit[0] < _PAGE_TTL:
         html_text, indexable = hit[1], hit[2]
     else:
+        team = find_team(league, slug) if league in TEAM_LEAGUES else None
+        if not team:
+            page = seo._page(request.url.path, "팀을 찾을 수 없습니다 | SportIQ", seo.SHORT_DESC, "팀을 찾을 수 없습니다",
+                             '<p><a href="/standings">리그 순위표</a>에서 팀을 찾아 주세요.</p>')
+            return HTMLResponse(seo.set_robots(page, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
         html_text, indexable = build_team_page(league, team)
         _PAGE_CACHE[key] = (now, html_text, indexable)
     headers = {"Cache-Control": "public, max-age=300"}
