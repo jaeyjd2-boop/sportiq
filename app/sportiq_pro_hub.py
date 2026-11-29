@@ -1152,26 +1152,72 @@ _ENHANCER_JS = r"""
     });
   }
 
+  function setupBelowFoldLazyHydration() {
+    var markLazyMedia = function (root) {
+      if (!root || !root.querySelectorAll) return;
+      root.querySelectorAll('img:not([loading]), iframe:not([loading])').forEach(function (el) {
+        el.setAttribute('loading', 'lazy');
+        if (el.tagName === 'IMG') el.setAttribute('decoding', 'async');
+      });
+    };
+    var ids = ['globalTop10BoardSection', 'tab-shorts', 'tab-cheers', 'tab-ranking', 'tab-lab', 'sqSeoSiteLinks'];
+    if (typeof IntersectionObserver !== 'undefined') {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (ent) {
+          if (ent.isIntersecting) {
+            ent.target.setAttribute('data-sq-hydrated', '1');
+            markLazyMedia(ent.target);
+            io.unobserve(ent.target);
+          }
+        });
+      }, { rootMargin: '280px 0px' });
+      ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+          markLazyMedia(el);
+          io.observe(el);
+        }
+      });
+    } else {
+      ids.forEach(function (id) { markLazyMedia(document.getElementById(id)); });
+    }
+  }
+
   function boot() {
     purgeUnverifiedPanels();
     mountTopBowlingPinFunnel();
     collapseSecondaryLab();
     attachModalHubBridge();
+    setupBelowFoldLazyHydration();
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
   } else {
     boot();
   }
-  setInterval(function () { purgeUnverifiedPanels(); attachModalHubBridge(); }, 3500);
+  setInterval(function () {
+    if (document.hidden) return;
+    purgeUnverifiedPanels();
+    attachModalHubBridge();
+  }, 4000);
 })();
 """
 
+_ENHANCER_BODY = _ENHANCER_JS.strip().encode("utf-8")
+_ENHANCER_ETAG = f'"enh-{hashlib.sha256(_ENHANCER_BODY).hexdigest()[:16]}"'
 
-@router.get("/api/pro-hub/enhancer.js")
-def serve_enhancer_js() -> Response:
+
+@router.api_route("/api/pro-hub/enhancer.js", methods=["GET", "HEAD"])
+def serve_enhancer_js(request: Request) -> Response:
+    hdrs = {
+        "Cache-Control": "public, max-age=300, stale-while-revalidate=86400",
+        "ETag": _ENHANCER_ETAG,
+    }
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if inm and (_ENHANCER_ETAG in inm or inm == "*"):
+        return Response(status_code=304, headers=hdrs)
     return Response(
-        content=_ENHANCER_JS.strip(),
+        content=b"" if request.method == "HEAD" else _ENHANCER_BODY,
         media_type="application/javascript; charset=utf-8",
-        headers={"Cache-Control": "public, max-age=120"},
+        headers=hdrs,
     )

@@ -26,7 +26,7 @@ import threading
 from collections import OrderedDict
 from typing import Dict, Tuple
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 BG = "#1a1d23"
@@ -139,14 +139,218 @@ def _remap_body(body: bytes) -> bytes:
     return out
 
 
+# --------------------------------------------------------------------------
+# Stage 6 P2: Root (/) Static Bundle Externalization, ETag/304 & Mobile Lazy IO
+# --------------------------------------------------------------------------
+_HOME_CHUNKS: "OrderedDict[str, Tuple[bytes, str]]" = OrderedDict()
+_HOME_OPT_CACHE: "OrderedDict[bytes, Tuple[bytes, str]]" = OrderedDict()
+_CHUNK_LOCK = threading.Lock()
+_CHUNK_MAX = 64
+_OPT_CACHE_MAX = 16
+_WARMED_CHUNKS = False
+
+_CWV_HEAD_STYLE = (
+    '<style id="sqCwvContain">'
+    '#globalTop10BoardSection,#tab-shorts,#tab-cheers,#tab-ranking,#tab-lab,#sqSeoSiteLinks'
+    '{content-visibility:auto;contain-intrinsic-size:auto 420px;}'
+    '</style>'
+)
+
+_MOBILE_LAZY_IO_BOOT = (
+    '<script id="sqMobileLazyIoBoot">(function(){'
+    'if(window.__SQ_LAZY_IO_BOOT__)return;window.__SQ_LAZY_IO_BOOT__=true;'
+    'var isMob=Boolean(window.matchMedia&&window.matchMedia("(max-width: 900px)").matches);'
+    'var qFns=[],flushed=false;'
+    'function flushLazy(){if(flushed)return;flushed=true;while(qFns.length){try{qFns.shift()();}catch(_e){}}}'
+    'window.__sqDeferBelowFold=function(fn){if(!isMob||flushed||typeof IntersectionObserver==="undefined"){fn();return;}qFns.push(fn);};'
+    'function armObserver(){'
+    'document.querySelectorAll("img:not([loading]),iframe:not([loading])").forEach(function(el){'
+    'var r=el.getBoundingClientRect?el.getBoundingClientRect():null;'
+    'if(!r||r.top>560){el.setAttribute("loading","lazy");if(el.tagName==="IMG")el.setAttribute("decoding","async");}'
+    '});'
+    'if(!isMob||typeof IntersectionObserver==="undefined"){flushLazy();return;}'
+    'var io=new IntersectionObserver(function(ents){for(var i=0;i<ents.length;i++){if(ents[i].isIntersecting){io.disconnect();flushLazy();return;}}},{rootMargin:"320px 0px"});'
+    'var targets=["globalTop10BoardSection","tab-cheers","tab-ranking","tab-shorts","sqSeoSiteLinks"];'
+    'var bound=0;for(var j=0;j<targets.length;j++){var t=document.getElementById(targets[j]);if(t){io.observe(t);bound++;}}'
+    'if(!bound){flushLazy();return;}'
+    'if(typeof requestIdleCallback==="function"){requestIdleCallback(function(){setTimeout(flushLazy,900);},{timeout:2400});}'
+    'else{setTimeout(flushLazy,2200);}'
+    'document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-mobile-tab],.tab-btn,[role=tab]"))flushLazy();},{passive:true});'
+    '}'
+    'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",armObserver);else armObserver();'
+    '})();</script>'
+)
+
+
+def _register_home_chunk(content: str, ext: str) -> str:
+    raw = content.encode("utf-8")
+    digest = hashlib.blake2b(raw, digest_size=10).hexdigest()
+    name = f"{digest}.{ext}"
+    ctype = "application/javascript; charset=utf-8" if ext == "js" else "text/css; charset=utf-8"
+    with _CHUNK_LOCK:
+        _HOME_CHUNKS[name] = (raw, ctype)
+        _HOME_CHUNKS.move_to_end(name)
+        while len(_HOME_CHUNKS) > _CHUNK_MAX:
+            _HOME_CHUNKS.popitem(last=False)
+    return f"/static/home-chunk/{name}"
+
+
+def _defer_mobile_calls_in_js(js_code: str) -> str:
+    # Wrap eager initial below-the-fold fetches on mobile viewports so top scoreboard paints first
+    out = js_code
+    if "function initAutonomousUI(){loadAutonomousStatus();loadRssNews();calcBaseballWE();}" in out:
+        out = out.replace(
+            "function initAutonomousUI(){loadAutonomousStatus();loadRssNews();calcBaseballWE();}",
+            "function initAutonomousUI(){if(window.__sqDeferBelowFold){window.__sqDeferBelowFold(function(){loadAutonomousStatus();loadRssNews();});}else{loadAutonomousStatus();loadRssNews();}calcBaseballWE();}",
+            1,
+        )
+    out = re.sub(
+        r"(^\s*)loadGlobalMatches\(\);",
+        r"\1if(window.__sqDeferBelowFold){window.__sqDeferBelowFold(loadGlobalMatches);}else{loadGlobalMatches();}",
+        out,
+        count=1,
+        flags=re.M,
+    )
+    return out
+
+
+def _optimize_root_html_bytes(remapped_body: bytes) -> Tuple[bytes, str]:
+    key = hashlib.blake2b(remapped_body, digest_size=16).digest()
+    with _CHUNK_LOCK:
+        hit = _HOME_OPT_CACHE.get(key)
+        if hit is not None and len(_HOME_CHUNKS) > 0:
+            _HOME_OPT_CACHE.move_to_end(key)
+            return hit
+
+    try:
+        html_text = remapped_body.decode("utf-8")
+    except UnicodeDecodeError:
+        etag = f'"sq-{hashlib.blake2b(remapped_body, digest_size=8).hexdigest()}"'
+        return remapped_body, etag
+
+    head_idx = html_text.find("</head>")
+    if head_idx == -1 or len(remapped_body) < 50000:
+        etag = f'"sq-{hashlib.blake2b(remapped_body, digest_size=8).hexdigest()}"'
+        return remapped_body, etag
+
+    head_part = html_text[:head_idx]
+    body_part = html_text[head_idx:]
+
+    # 1) Externalize large <head> inline <style> (>= 1,500 bytes) to cached CSS
+    def _sub_head_style(m: "re.Match[str]") -> str:
+        css_body = m.group(1)
+        if len(css_body.encode("utf-8")) < 1500:
+            return m.group(0)
+        href = _register_home_chunk(css_body, "css")
+        return f'<link rel="stylesheet" href="{href}" />'
+
+    head_part = re.sub(r"<style>([\s\S]*?)</style>", _sub_head_style, head_part)
+
+    # 2) Defer render-blocking chart.umd.min.js in <head> (only needed when user opens comparison modal)
+    head_part = re.sub(
+        r'(<script\s+src="https://cdn\.jsdelivr\.net/npm/chart\.js@[^"]+")(\s*>)',
+        r"\1 defer\2",
+        head_part,
+        count=1,
+    )
+
+    # 3) Add CSS content-visibility containment for below-the-fold sections
+    if "sqCwvContain" not in head_part:
+        head_part = head_part + "  " + _CWV_HEAD_STYLE + "\n"
+
+    # 4) Externalize large <body> inline <script> blocks (>= 3,000 bytes) into immutable cached JS bundles
+    injected_io = False
+
+    def _sub_body_script(m: "re.Match[str]") -> str:
+        nonlocal injected_io
+        js_body = m.group(1)
+        if len(js_body.encode("utf-8")) < 3000:
+            return m.group(0)
+        patched_js = _defer_mobile_calls_in_js(js_body)
+        src_url = _register_home_chunk(patched_js, "js")
+        prefix = ""
+        if not injected_io:
+            injected_io = True
+            prefix = _MOBILE_LAZY_IO_BOOT + "\n"
+        return f'{prefix}<script src="{src_url}"></script>'
+
+    body_part = re.sub(r"<script>([\s\S]*?)</script>", _sub_body_script, body_part)
+
+    out_bytes = (head_part + body_part).encode("utf-8")
+    etag = f'"sq-{hashlib.blake2b(out_bytes, digest_size=8).hexdigest()}"'
+    with _CHUNK_LOCK:
+        _HOME_OPT_CACHE[key] = (out_bytes, etag)
+        while len(_HOME_OPT_CACHE) > _OPT_CACHE_MAX:
+            _HOME_OPT_CACHE.popitem(last=False)
+    return out_bytes, etag
+
+
+def _warm_home_chunks_if_needed() -> None:
+    global _WARMED_CHUNKS
+    if _WARMED_CHUNKS and len(_HOME_CHUNKS) > 0:
+        return
+    _WARMED_CHUNKS = True
+    try:
+        from starlette.requests import Request as _StReq
+        from app import sportiq_lounge_router as lr
+        dummy_scope = {
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/",
+            "raw_path": b"/",
+            "query_string": b"",
+            "headers": [],
+            "client": ("127.0.0.1", 0),
+            "server": ("billnojay.com", 443),
+        }
+        resp = lr.serve_lounge_home(_StReq(dummy_scope))
+        raw = getattr(resp, "body", b"")
+        if raw:
+            _optimize_root_html_bytes(_remap_body(bytes(raw)))
+    except Exception:
+        pass
+
+
+def _inm_matches(inm_header: str, etag: str) -> bool:
+    if not inm_header or not etag:
+        return False
+    target = etag.strip()
+    if target.startswith("W/"):
+        target = target[2:].strip()
+    for token in inm_header.split(","):
+        cand = token.strip()
+        if cand == "*":
+            return True
+        if cand.startswith("W/"):
+            cand = cand[2:].strip()
+        if cand == target:
+            return True
+    return False
+
+
 class ThemeMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope.get("type") != "http" or scope.get("method") != "GET" or os.environ.get("SPORTIQ_THEME_REMAP") == "0":
+        method = scope.get("method", "")
+        if scope.get("type") != "http" or method not in ("GET", "HEAD") or os.environ.get("SPORTIQ_THEME_REMAP") == "0":
             await self.app(scope, receive, send)
             return
+
+        is_canonical_root = (scope.get("path") == "/" and not (scope.get("query_string") or b""))
+        if method == "HEAD" and not is_canonical_root:
+            await self.app(scope, receive, send)
+            return
+
+        inm_val = ""
+        if is_canonical_root:
+            for hk, hv in (scope.get("headers") or []):
+                if hk.lower() == b"if-none-match":
+                    inm_val = hv.decode("latin-1", errors="ignore")
+                    break
 
         start = {}
         chunks = []
@@ -169,10 +373,28 @@ class ThemeMiddleware:
                 if message.get("more_body"):
                     return
                 body = _remap_body(b"".join(chunks))
-                headers = [(k, v) for k, v in (start.get("headers") or []) if k.lower() != b"content-length"]
+                status_code = int(start.get("status", 200))
+                raw_headers = list(start.get("headers") or [])
+
+                if is_canonical_root and status_code == 200 and os.environ.get("SPORTIQ_ROOT_BUNDLE_SPLIT") != "0":
+                    body, etag = _optimize_root_html_bytes(body)
+                    drop_keys = {b"content-length", b"cache-control", b"cdn-cache-control", b"cloudflare-cdn-cache-control", b"etag"}
+                    headers = [(k, v) for k, v in raw_headers if k.lower() not in drop_keys]
+                    headers.append((b"cache-control", b"public, max-age=0, must-revalidate"))
+                    headers.append((b"etag", etag.encode("latin-1")))
+                    if _inm_matches(inm_val, etag):
+                        await send({"type": "http.response.start", "status": 304, "headers": headers})
+                        await send({"type": "http.response.body", "body": b"", "more_body": False})
+                        return
+                    headers.append((b"content-length", str(len(body)).encode("latin-1")))
+                    await send(dict(start, headers=headers))
+                    await send({"type": "http.response.body", "body": b"" if method == "HEAD" else body, "more_body": False})
+                    return
+
+                headers = [(k, v) for k, v in raw_headers if k.lower() != b"content-length"]
                 headers.append((b"content-length", str(len(body)).encode("latin-1")))
                 await send(dict(start, headers=headers))
-                await send({"type": "http.response.body", "body": body, "more_body": False})
+                await send({"type": "http.response.body", "body": b"" if method == "HEAD" else body, "more_body": False})
                 return
             await send(message)
 
@@ -220,3 +442,26 @@ ICON_LINKS = (
     '  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />\n'
     '  <link rel="alternate icon" href="/favicon.ico" />'
 )
+
+
+@router.api_route("/static/home-chunk/{chunk_name}", methods=["GET", "HEAD"])
+def serve_home_static_chunk(chunk_name: str, request: Request) -> Response:
+    if not re.match(r"^[0-9a-f]{20}\.(?:js|css)$", chunk_name or ""):
+        raise HTTPException(status_code=404, detail="Not found")
+    with _CHUNK_LOCK:
+        entry = _HOME_CHUNKS.get(chunk_name)
+    if entry is None:
+        _warm_home_chunks_if_needed()
+        with _CHUNK_LOCK:
+            entry = _HOME_CHUNKS.get(chunk_name)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Chunk not found")
+    raw_bytes, ctype = entry
+    etag = f'"hc-{chunk_name}"'
+    hdrs = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": etag,
+    }
+    if _inm_matches(request.headers.get("if-none-match", ""), etag):
+        return Response(status_code=304, headers=hdrs)
+    return Response(content=b"" if request.method == "HEAD" else raw_bytes, media_type=ctype, headers=hdrs)
