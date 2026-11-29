@@ -257,6 +257,71 @@ def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str
     except Exception:
         pass
 
+    # 4. Canonical DB completed matches (last 4 days) as 3rd-tier settlement fallback
+    if include_yesterday:
+        try:
+            from sqlalchemy import text as _sa_text
+            from app.db import engine as _core_eng
+            from app import sportiq_team_pages as _tp_pl
+            cutoff_utc = (now_k - timedelta(days=4)).astimezone(timezone.utc)
+            with _core_eng.connect() as _c:
+                db_rows = _c.execute(
+                    _sa_text(
+                        """
+                        SELECT m.id, s.code AS sport, l.name AS league,
+                               ht.name AS home, at.name AS away,
+                               m.home_score, m.away_score, m.start_time
+                        FROM matches m
+                        JOIN sports s ON s.id = m.sport_id
+                        LEFT JOIN leagues l ON l.id = m.league_id
+                        LEFT JOIN teams ht ON ht.id = m.home_team_id
+                        LEFT JOIN teams at ON at.id = m.away_team_id
+                        WHERE m.status IN ('FT','AET','PEN')
+                          AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL
+                          AND m.start_time >= :cutoff
+                        ORDER BY m.start_time DESC LIMIT 300
+                        """
+                    ),
+                    {"cutoff": cutoff_utc},
+                ).mappings().all()
+            sp_map = {"football": "soccer"}
+            for dr in db_rows:
+                h_en = str(dr["home"] or "").strip()
+                a_en = str(dr["away"] or "").strip()
+                if not h_en or not a_en:
+                    continue
+                live_sp = sp_map.get(str(dr["sport"] or ""), str(dr["sport"] or "soccer"))
+                ko_iso = _to_iso_or_empty(dr["start_time"])
+                candidates.append(
+                    {
+                        "match_key": f"db:{dr['id']}",
+                        "league": str(dr["league"] or ""),
+                        "home": h_en,
+                        "away": a_en,
+                        "state": "post",
+                        "home_score": dr["home_score"],
+                        "away_score": dr["away_score"],
+                        "kickoff_at": ko_iso,
+                    }
+                )
+                h_ko = _tp_pl.korean_name(h_en, live_sp) or h_en
+                a_ko = _tp_pl.korean_name(a_en, live_sp) or a_en
+                if h_ko != h_en or a_ko != a_en:
+                    candidates.append(
+                        {
+                            "match_key": f"db_ko:{dr['id']}",
+                            "league": str(dr["league"] or ""),
+                            "home": h_ko,
+                            "away": a_ko,
+                            "state": "post",
+                            "home_score": dr["home_score"],
+                            "away_score": dr["away_score"],
+                            "kickoff_at": ko_iso,
+                        }
+                    )
+        except Exception:
+            pass
+
     return candidates
 
 
@@ -435,14 +500,24 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
             ctx,
             "SELECT * FROM quick_picks WHERE status = 'active' AND (settlement_status IS NULL OR settlement_status = 'pending') ORDER BY id DESC LIMIT 200",
         )
+        now_k_settle = datetime.now(KST)
         for row in pending_rows:
+            row_ko_dt = _parse_iso_kst(row.get("kickoff_at"))
+            if row_ko_dt and row_ko_dt > now_k_settle:
+                continue  # match has not kicked off yet; never match yesterday's back-to-back game
             m_key = str(row.get("match_key") or "").strip()
             h, a = _split_matchup(str(row.get("match_label") or ""))
             hit_game: Optional[Dict[str, Any]] = None
             for fg in finished:
-                if (m_key and fg["match_key"] == m_key) or (h and a and _teams_match(h, a, fg["home"], fg["away"])):
-                    hit_game = fg
-                    break
+                exact_key = bool(m_key and fg["match_key"] == m_key)
+                if not exact_key and not (h and a and _teams_match(h, a, fg["home"], fg["away"])):
+                    continue
+                if not exact_key and row_ko_dt:
+                    fg_ko_dt = _parse_iso_kst(fg.get("kickoff_at"))
+                    if fg_ko_dt and abs((row_ko_dt - fg_ko_dt).total_seconds()) > 18 * 3600:
+                        continue
+                hit_game = fg
+                break
             if not hit_game:
                 continue
 
@@ -453,7 +528,7 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
                 continue
 
             created_dt = _parse_iso_kst(qp._to_kst_iso(row.get("created_at")))
-            ko_dt = _parse_iso_kst(row.get("kickoff_at") or hit_game.get("kickoff_at"))
+            ko_dt = row_ko_dt or _parse_iso_kst(hit_game.get("kickoff_at"))
             if created_dt and ko_dt and created_dt > ko_dt:
                 continue  # never credit a post-kickoff submission
 
@@ -1113,6 +1188,47 @@ def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
 @router.get("/api/picks/leaderboard")
 def api_verified_leaderboard() -> Dict[str, Any]:
     return build_verified_leaderboard(limit=30)
+
+
+@router.get("/api/picks/settlement-status")
+def api_settlement_status() -> Dict[str, Any]:
+    settle_pending_picks()
+    ensure_ledger_schema()
+    now_k = datetime.now(KST)
+    with qp._db_tx() as ctx:
+        rows = qp._q_all(
+            ctx,
+            "SELECT id, kickoff_at, settlement_status, settled_at FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 300",
+        )
+    settled_total = 0
+    pending_total = 0
+    locked_pending = 0
+    open_pre = 0
+    last_settled: Optional[str] = None
+    for r in rows:
+        st = str(r.get("settlement_status") or "pending").lower()
+        if st in ("hit", "miss", "push"):
+            settled_total += 1
+            sat = str(r.get("settled_at") or "").strip()
+            if sat and (last_settled is None or sat > last_settled):
+                last_settled = sat
+        elif st == "pending":
+            pending_total += 1
+            ko = _parse_iso_kst(r.get("kickoff_at"))
+            if ko and now_k >= ko:
+                locked_pending += 1
+            else:
+                open_pre += 1
+    return {
+        "ok": True,
+        "active_total": len(rows),
+        "settled_total": settled_total,
+        "pending_total": pending_total,
+        "locked_pending_total": locked_pending,
+        "pre_kickoff_open_total": open_pre,
+        "last_settled_at": last_settled,
+        "server_kst": now_k.isoformat(timespec="seconds"),
+    }
 
 
 @router.api_route("/leaderboard", methods=["GET", "HEAD"])

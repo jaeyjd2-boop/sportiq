@@ -266,8 +266,9 @@ def build_livescore_html() -> str:
             st = str(m.get("state") or "")
             score = f'{_e(m.get("home_score"))} : {_e(m.get("away_score"))}' if st in ("in", "post") else "vs"
             try:
+                from datetime import datetime as _dt_ls
                 from app import sportiq_pro_hub as _ph_ls
-                _m_date = time.strftime("%Y-%m-%d")
+                _m_date = _dt_ls.now(_ph_ls.KST).strftime("%Y-%m-%d")
                 _mk = str(m.get("id") or f"{_m_date}:{m.get('league','')}:{m.get('home','')}:{m.get('away','')}")
                 _slug = _ph_ls.build_canonical_match_slug(_m_date, str(m.get("league") or "lg"), str(m.get("home") or ""), str(m.get("away") or ""), _mk)
                 score_cell = f'<a href="/match/{_e(_slug)}">{score}</a>'
