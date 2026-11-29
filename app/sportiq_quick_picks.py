@@ -432,8 +432,19 @@ _SSR_CSS = (
     ".hp-trap{position:absolute;left:-9999px;opacity:0;pointer-events:none}.toast-msg{margin-top:10px;font-size:.86rem;font-weight:700}"
     ".mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.mc{background:#171a21;border:1px solid var(--border);border-radius:12px;padding:12px 13px;display:flex;flex-direction:column;gap:7px}"
     ".mc-top{display:flex;justify-content:space-between;gap:8px;font-size:.76rem;color:var(--muted);font-variant-numeric:tabular-nums}.mc-teams{font-weight:800;font-size:.97rem;line-height:1.35}"
-    ".sis-links{display:flex;flex-wrap:wrap;gap:6px}.sis-links a{padding:4px 9px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--sub);font-size:.78rem;font-weight:700}.sis-links a:hover{border-color:var(--accent);color:#8ec0ff;text-decoration:none}@media(max-width:768px){input.inp,select.inp,textarea.inp{font-size:16px!important}.match-chip,.filter-chip,.pick-pill{min-height:42px;padding:9px 14px;font-size:.86rem}}"
+    ".sis-links{display:flex;flex-wrap:wrap;gap:6px}.sis-links>a,.sis-links a{min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 11px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--sub);font-size:.78rem;font-weight:700;line-height:1.2}.sis-links a:hover{border-color:var(--accent);color:#8ec0ff;text-decoration:none}@media(max-width:768px){input.inp,select.inp,textarea.inp{font-size:16px!important}.match-chip,.filter-chip,.pick-pill{min-height:42px;padding:9px 14px;font-size:.86rem}}"
     ".mc .btn-ghost{margin-top:auto;align-self:flex-start}#qpComposerTitle,#qpWriteForm{scroll-margin-top:72px}"
+    ".qp-follow-btn{min-height:32px!important;display:inline-flex!important;align-items:center;justify-content:center;padding:6px 11px!important;line-height:1.2;box-sizing:border-box}"
+    ".qp-lbadge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums}"
+    ".qp-lbadge-live{background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.62);color:#fca5a5}"
+    ".qp-lbadge-ftwait{background:rgba(255,209,102,.15);border:1px solid rgba(255,209,102,.55);color:#ffd166}"
+    ".qp-live-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-radius:11px;margin:8px 0 14px;background:#161920;border:1px solid var(--border);font-size:.88rem;font-variant-numeric:tabular-nums}"
+    ".qp-live-bar.is-live{background:rgba(239,68,68,.1);border-color:rgba(248,113,113,.55)}.qp-live-bar.is-ft{background:rgba(255,209,102,.09);border-color:rgba(255,209,102,.48)}"
+    ".qp-model-card{background:linear-gradient(180deg,#22262e 0%,#1c2028 100%);border:1px solid #354156}"
+    ".qp-prob-bar{display:flex;height:11px;border-radius:999px;overflow:hidden;background:#14171c;margin:10px 0;border:1px solid #2e3441}"
+    ".qp-prob-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:.88rem;font-variant-numeric:tabular-nums}"
+    ".qp-model-cmp{margin-top:10px;padding:10px 12px;border-radius:10px;background:#161920;border:1px solid #343a46;font-size:.87rem;color:var(--sub)}"
+    "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}}"
 )
 
 _GA4_SNIPPET = (
@@ -488,6 +499,35 @@ def _persisted_hub_matches_safe() -> List[Dict[str, Any]]:
         return []
 
 
+def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    try:
+        from app import sportiq_pick_ledger as pl
+        from app import sportiq_pro_hub as ph
+        items = pool if pool is not None else _persisted_hub_matches_safe()
+        if not items:
+            return None
+        p_mkey = str(pick.get("match_key") or "").strip()
+        if p_mkey:
+            for m in items:
+                if str(m.get("match_key") or "").strip() == p_mkey:
+                    return m
+        h, a = pl._split_matchup(str(pick.get("match_label") or ""))
+        if not h or not a:
+            return None
+        p_ko = pl._parse_iso_kst(pick.get("kickoff_at"))
+        for m in items:
+            if not pl._teams_match(h, a, str(m.get("home_team") or ""), str(m.get("away_team") or "")):
+                continue
+            if p_ko:
+                m_ko = ph._parse_match_kickoff_kst(m)
+                if m_ko and abs((p_ko - m_ko).total_seconds()) > 18 * 3600:
+                    continue
+            return m
+    except Exception:
+        return None
+    return None
+
+
 def _match_hub_path_for(match_label: str, pool: Optional[List[Dict[str, Any]]] = None) -> str:
     try:
         from app import sportiq_pick_ledger as pl
@@ -501,6 +541,166 @@ def _match_hub_path_for(match_label: str, pool: Optional[List[Dict[str, Any]]] =
     except Exception:
         pass
     return ""
+
+
+def _pick_live_score_bar_html(
+    pick: Dict[str, Any],
+    live_match: Optional[Dict[str, Any]],
+    is_locked: bool,
+    hub_href: str = "",
+) -> str:
+    if not is_locked or str(pick.get("settlement_status") or "pending").lower() != "pending" or not isinstance(live_match, dict):
+        return ""
+    lm_state = str(live_match.get("state") or "").strip().lower()
+    hs = live_match.get("home_score")
+    as_ = live_match.get("away_score")
+    if lm_state not in ("in", "post") or hs is None or as_ is None:
+        return ""
+    h_team = str(live_match.get("home_team") or "").strip()
+    a_team = str(live_match.get("away_team") or "").strip()
+    st_txt = str(live_match.get("status_text") or ("LIVE" if lm_state == "in" else "종료")).strip()
+    hub_cta = (
+        f'<a href="{_e(hub_href)}" style="font-size:.82rem;font-weight:700;color:#8ec0ff">매치 허브 →</a>'
+        if hub_href
+        else ""
+    )
+    if lm_state == "in":
+        return (
+            '<div class="qp-live-bar is-live" role="status">'
+            f'<span><strong style="color:#fca5a5">🔴 실시간 진행 중 ({_e(st_txt)})</strong> · '
+            f'{_e(h_team)} <strong>{int(hs)} : {int(as_)}</strong> {_e(a_team)}</span>'
+            f'{hub_cta}</div>'
+        )
+    return (
+        '<div class="qp-live-bar is-ft" role="status">'
+        f'<span><strong style="color:#ffd166">🏁 경기 종료 스코어 확인</strong> · '
+        f'{_e(h_team)} <strong>{int(hs)} : {int(as_)}</strong> {_e(a_team)} (자동 채점 반영 대기 중)</span>'
+        f'{hub_cta}</div>'
+    )
+
+
+def _pick_model_forecast_html(pick: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]] = None) -> str:
+    try:
+        from app import sportiq_pro_hub as ph
+        matched_m = _find_hub_match_for_pick(pick, match_pool)
+        if not matched_m:
+            return ""
+        fc = ph._lookup_match_forecast(matched_m)
+        if not isinstance(fc, dict) or fc.get("available") is not True:
+            return ""
+    except Exception:
+        return ""
+
+    home = str(matched_m.get("home_team") or "홈팀").strip()
+    away = str(matched_m.get("away_team") or "원정팀").strip()
+    model_ver = str(fc.get("model_version") or "poisson-form-v0.2")
+    probs = fc.get("probabilities") or {}
+    ph_pct = round(float(probs.get("home") or 0.0) * 100, 1)
+    pd_pct = round(float(probs.get("draw") or 0.0) * 100, 1)
+    pa_pct = round(float(probs.get("away") or 0.0) * 100, 1)
+    samples = fc.get("samples") or {}
+    sh = int(samples.get("home") or 0)
+    sa = int(samples.get("away") or 0)
+    xg = fc.get("expected_goals")
+    mls = fc.get("most_likely_score")
+    ratings = fc.get("ratings")
+
+    metric_line = ""
+    calc_btn = ""
+    if isinstance(xg, dict) and xg.get("home") is not None and xg.get("away") is not None:
+        h_xg = float(xg["home"])
+        a_xg = float(xg["away"])
+        mls_part = (
+            f" · 최빈 스코어 <strong>{int(mls['home'])} : {int(mls['away'])}</strong>"
+            if isinstance(mls, dict) and mls.get("home") is not None and mls.get("away") is not None
+            else ""
+        )
+        metric_line = (
+            f'<div style="font-size:.92rem;font-weight:700;color:var(--sub);margin:6px 0">'
+            f'기대득점 (λ 홈 : λ 원정) — {_e(home)} <span style="color:#8ec0ff">{h_xg:.2f}</span> : '
+            f'<span style="color:#fb923c">{a_xg:.2f}</span> {_e(away)}{mls_part}</div>'
+        )
+        q_we = urllib.parse.urlencode(
+            {
+                "hlam": f"{h_xg:.2f}",
+                "alam": f"{a_xg:.2f}",
+                "home": home,
+                "away": away,
+                "pick_id": str(pick.get("id") or ""),
+            }
+        )
+        calc_btn = (
+            f'<div style="margin-top:12px"><a class="btn-primary" href="/tools/win-expectancy?{_e(q_we)}" '
+            f'style="display:inline-block;text-decoration:none;font-size:.86rem;padding:9px 14px">'
+            f'📐 이 기대득점으로 기대승률·스코어 매트릭스 계산기 열기 →</a></div>'
+        )
+    elif isinstance(ratings, dict) and ratings.get("home") is not None and ratings.get("away") is not None:
+        rh = float(ratings["home"])
+        ra = float(ratings["away"])
+        metric_line = (
+            f'<div style="font-size:.92rem;font-weight:700;color:var(--sub);margin:6px 0">'
+            f'Elo 레이팅 — {_e(home)} <span style="color:#8ec0ff">{rh:.1f}</span> : '
+            f'<span style="color:#fb923c">{ra:.1f}</span> {_e(away)}</div>'
+        )
+        q_we_elo = urllib.parse.urlencode({"home": home, "away": away, "pick_id": str(pick.get("id") or "")})
+        calc_btn = (
+            f'<div style="margin-top:12px"><a class="btn-ghost" href="/tools/win-expectancy?{_e(q_we_elo)}" '
+            f'style="display:inline-block;text-decoration:none">📐 기대승률 계산기 열기 →</a></div>'
+        )
+
+    cands: List[Tuple[str, float]] = [("HOME", ph_pct), ("AWAY", pa_pct)]
+    if pd_pct > 0:
+        cands.append(("DRAW", pd_pct))
+    top_code, top_pct = max(cands, key=lambda x: x[1])
+    top_lbl = PICK_CHOICES.get(top_code, top_code)
+
+    p_code = str(pick.get("pick_code") or "HOME").upper()
+    p_lbl = PICK_CHOICES.get(p_code, p_code)
+    if p_code in ("HOME", "DRAW", "AWAY"):
+        p_side_pct = {"HOME": ph_pct, "DRAW": pd_pct, "AWAY": pa_pct}[p_code]
+        if p_code == top_code:
+            cmp_txt = (
+                f"방향 일치: 작성자 선택(<strong>{_e(p_lbl)}</strong>)과 "
+                f"통계 모델 최우선 방향(<strong>{_e(top_lbl)} {top_pct:.1f}%</strong>)이 같은 쪽을 가리킵니다."
+            )
+        else:
+            cmp_txt = (
+                f"관점 비교: 작성자는 <strong>{_e(p_lbl)}</strong>(모델 추정 {p_side_pct:.1f}%)을 선택했으며, "
+                f"통계 모델은 <strong>{_e(top_lbl)} ({top_pct:.1f}%)</strong> 우세를 제시합니다."
+            )
+    elif isinstance(xg, dict) and xg.get("home") is not None and xg.get("away") is not None:
+        tot_lam = float(xg["home"]) + float(xg["away"])
+        cmp_txt = (
+            f"득점 흐름 참고: 작성자 선택은 <strong>{_e(p_lbl)}</strong>이며, "
+            f"모델 합산 기대득점(λ 합계)은 <strong>{tot_lam:.2f}골</strong>(승무패 최우선: {_e(top_lbl)} {top_pct:.1f}%)입니다."
+        )
+    else:
+        cmp_txt = f"작성자 선택: <strong>{_e(p_lbl)}</strong> · 모델 최우선 우세: <strong>{_e(top_lbl)} ({top_pct:.1f}%)</strong>"
+
+    draw_seg = f'<div style="width:{pd_pct}%;background:#94a3b8" title="무승부 {pd_pct:.1f}%"></div>' if pd_pct > 0 else ""
+    draw_lbl = f'<span>무승부 <strong>{pd_pct:.1f}%</strong></span>' if pd_pct > 0 else ""
+
+    return (
+        '<section class="card qp-model-card" aria-labelledby="qpModelForecastHeading">'
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
+        f'<h2 id="qpModelForecastHeading" style="margin:0">📊 통계 모델 비교 · {_e(model_ver)}</h2>'
+        f'<span class="badge" style="color:#8ec0ff;border-color:#3b5275">표본: 홈 {sh}경기 · 원정 {sa}경기</span>'
+        '</div>'
+        f'{metric_line}'
+        '<div class="qp-prob-bar">'
+        f'<div style="width:{ph_pct}%;background:#539bf5" title="홈승 {ph_pct:.1f}%"></div>'
+        f'{draw_seg}'
+        f'<div style="width:{pa_pct}%;background:#f97316" title="원정승 {pa_pct:.1f}%"></div>'
+        '</div>'
+        '<div class="qp-prob-row">'
+        f'<span>{_e(home)} 홈승 <strong style="color:#8ec0ff">{ph_pct:.1f}%</strong></span>'
+        f'{draw_lbl}'
+        f'<span>{_e(away)} 원정승 <strong style="color:#fb923c">{pa_pct:.1f}%</strong></span>'
+        '</div>'
+        f'<div class="qp-model-cmp">{cmp_txt}</div>'
+        f'{calc_btn}'
+        '</section>'
+    )
 
 
 def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "", prefill_mkey: str = "", prefill_kickoff: str = "") -> str:
@@ -553,13 +753,19 @@ def _pick_card_html(p: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]
         if m_href
         else f'<span class="badge">{_e(p["match_label"])}</span>'
     )
+    _pl_card = __import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html", "peek_cached_live_match_for_pick"])
+    live_m = (
+        _pl_card.peek_cached_live_match_for_pick(p, match_pool)
+        if str(p.get("settlement_status") or "pending").lower() == "pending"
+        else None
+    )
     return (
         f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}">'
-        f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span>{m_badge}<span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span>{m_badge}<span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{_pl_card.ledger_badges_html(p, live_match=live_m)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
         f'<div class="meta-row"><span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px">작성자 <a href="{_e(author_href)}">{_e(p["author_name"])}</a>'
-        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(a_slug)}" data-follow-name="{_e(p["author_name"])}" style="padding:2px 8px;font-size:.74rem;border-radius:999px">☆ 관심</button>'
+        f'<button type="button" class="btn-ghost qp-follow-btn" data-follow-slug="{_e(a_slug)}" data-follow-name="{_e(p["author_name"])}" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 11px;font-size:.76rem;line-height:1.2;border-radius:999px">☆ 관심</button>'
         f'· {_e(_fmt_kst_human(p["created_at"]))}</span><span>공감 {int(p.get("likes_count") or 0)} · 댓글 {int(p.get("comments_count") or 0)} · 조회 {int(p.get("views_count") or 0)}</span></div></article>'
     )
 
@@ -744,9 +950,20 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     desc = f"[{lg_name}] {pick['match_label']} ({pick_label}) — {pick['line1_reason']} / {pick['line3_pick']}"[:155]
     author_href = f"/picks/author/{urllib.parse.quote(str(pick['author_slug']), safe='')}"
     comments_html = "".join(f'<div id="comment-{c["id"]}" style="border-top:1px solid #343a46;padding:12px 0"><div style="font-size:.82rem;color:#9aa1ac;margin-bottom:4px"><strong style="color:#f3f5f7">{_e(c["author_name"])}</strong> · {_e(_fmt_kst_human(c["created_at"]))}</div><div style="font-size:.93rem">{_e(c["body"])}</div></div>' for c in comments) or '<p class="sub" style="padding:8px 0">첫 번째 의견 댓글을 남겨 보세요.</p>'
-    _pl_mod = __import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html", "is_pick_locked", "pick_certification_card_section_html"])
+    _pl_mod = __import__(
+        "app.sportiq_pick_ledger",
+        fromlist=["ledger_badges_html", "is_pick_locked", "pick_certification_card_section_html", "peek_cached_live_match_for_pick"],
+    )
     is_locked, _lock_reason = _pl_mod.is_pick_locked(pick)
-    det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""))
+    det_pool = _persisted_hub_matches_safe()
+    det_live_m = (
+        _pl_mod.peek_cached_live_match_for_pick(pick, det_pool)
+        if str(pick.get("settlement_status") or "pending").lower() == "pending"
+        else None
+    )
+    det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""), det_pool)
+    live_bar_html = _pick_live_score_bar_html(pick, det_live_m, is_locked, det_m_href)
+    model_fc_html = _pick_model_forecast_html(pick, det_pool)
     det_m_badge = (
         f'<a class="badge" href="{_e(det_m_href)}" style="text-decoration:none;border-color:#539bf5;color:#8ec0ff">🏟️ {_e(pick["match_label"])}</a>'
         if det_m_href
@@ -788,12 +1005,14 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         )
     )
     detail_body = (
-        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick)}</div>'
+        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick, live_match=det_live_m)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
+        f'{live_bar_html}'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(pick["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(pick["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(pick["line3_pick"])}</li></ul>'
         f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>'
         f'{owner_controls}</div>{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
-        + __import__("app.sportiq_pick_ledger", fromlist=["pick_certification_card_section_html"]).pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
+        + model_fc_html
+        + _pl_mod.pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
         f'<section class="card" aria-labelledby="qpCommentsHeading"><h2 id="qpCommentsHeading">💬 매치업 토론 댓글 ({len(comments)})</h2><div id="qpCommentList">{comments_html}</div>'
         '<form id="qpCommentForm" style="margin-top:14px;border-top:1px solid #343a46;padding-top:14px" novalidate><input type="text" name="website" class="hp-trap" tabindex="-1" autocomplete="off" /><div class="grid-2" style="margin-bottom:8px"><input id="qpCmtAuthor" class="inp" type="text" maxlength="20" placeholder="닉네임 (2~20자)" required /><input id="qpCmtPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" required /></div>'
         '<textarea id="qpCmtBody" class="inp" rows="2" maxlength="450" placeholder="경기에 대한 추가 의견이나 반론을 남겨 주세요." required style="margin-bottom:8px"></textarea><button type="submit" class="btn-primary">댓글 등록</button><div id="qpCmtMsg" class="toast-msg" role="status"></div></form></section>'
