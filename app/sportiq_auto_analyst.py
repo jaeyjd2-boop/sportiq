@@ -332,7 +332,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
         content = (
             f"글로벌 화제성 #{rank_num}({votes:,}표 · 버즈 {buzz_score}점 · 변동 {rank_change})를 기록 중인 "
             f"{league} 주요 경기입니다. 일정/장소는 '{schedule_venue}'이며, 온라인 커뮤니티에서는 "
-            f"{home_team}의 홈 주도권과 {away_team}의 역습 효율을 두고 {home_pct}% 대 {away_pct}%의 여론 구도가 형성되었습니다."
+            f"{home_team}의 홈 주도권과 {away_team}의 "+ __import__("app.sportiq_pro_hub", fromlist=["detect_sport_profile"]).detect_sport_profile(f"{league} {sport}")[1] + f"을(를) 두고 {home_pct}% 대 {away_pct}%의 여론 구도가 형성되었습니다."
         )
         tactical = f"{league} 최근 5경기 페이스를 반영한 공수 밸런스 및 핵심 로테이션 매치업"
         pick = f"{home_team} 우세 흐름 (커뮤니티 여론 기준)"
