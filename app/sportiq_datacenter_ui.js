@@ -107,7 +107,7 @@
 
   var state={
     sport:'all',
-    league:'all',oddsAlertOn:localStorage.getItem('dc_odds_alert')!=='0',seenOddsAlerts:{},counts:{},dropSport:'all',dropMin:5,
+    league:'all',oddsAlertOn:false,seenOddsAlerts:{},counts:{},dropSport:'all',dropMin:5,
     dateOffset:0,
     alertOn:localStorage.getItem('sportiq_dc_score_alert')!=='0',
     prevScores:{},
@@ -198,7 +198,7 @@
       +'</div>'
       +'<div style="font-size:12px;color:#cbd5e1;margin-bottom:8px">📊 세부 점수: '+dcEsc(pstr)+'</div>'
       +(m.is_sample?'<div style="font-size:12px;color:#fbbf24;margin-bottom:8px">⚠️ 예시 경기입니다(실제 일정·점수 아님).</div>':'')
-      +(m.ai?'<div class="dc-airow" style="margin-bottom:12px">🎯 AI 승무패 확률(예시): 홈 '+dcEsc(ai.home_pct)+'% / 무 '+dcEsc(ai.draw_pct)+'% / 원정 '+dcEsc(ai.away_pct)+'% · 배당 ('+dcEsc(odds.home)+' / '+dcEsc(odds.draw)+' / '+dcEsc(odds.away)+')</div>':'')
+      +(m.ai?'<div class="dc-airow" style="margin-bottom:12px">🎯 AI 승무패 확률(예시): 홈 '+dcEsc(ai.home_pct)+'% / 무 '+dcEsc(ai.draw_pct)+'% / 원정 '+dcEsc(ai.away_pct)+'%</div>':'')
       +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
       +'<button class="dc-btn dc-btn-primary" id="dcGoStandingsBtn">🔢 '+dcEsc(hasLeague)+' 순위표 보기</button>'
       +'<button class="dc-btn" id="dcGoInjuriesBtn">🏥 '+dcEsc(hasLeague)+' 부상자 보기</button>'
@@ -264,7 +264,7 @@
       html+='<button class="dc-pill'+(state.dateOffset===dt.v?' active':'')+'" data-dcdate="'+dt.v+'">'+dcEsc(dt.l)+'</button>';
     }
     html+='<button class="dc-pill'+(state.alertOn?' active':'')+'" id="dcAlertToggleBtn">'+(state.alertOn?'🔔 득점알림 ON':'🔕 득점알림 OFF')+'</button>';
-    html+='<button class="dc-pill'+(state.oddsAlertOn?' active':'')+'" id="dcOddsAlertToggleBtn">'+(state.oddsAlertOn?'📉 배당급변 알림 ON':'🔕 배당알림 OFF')+'</button>';ctrl.innerHTML=html;
+    ctrl.innerHTML=html;
 
     var sBtns=ctrl.querySelectorAll('[data-dcsport]');
     for(var a=0;a<sBtns.length;a++){
@@ -282,7 +282,7 @@
       dBtns[b].onclick=function(){
         state.dateOffset=Number(this.getAttribute('data-dcdate'));
         loadLiveScores();
-       var ob=document.getElementById('dcOddsAlertToggleBtn');if(ob){ob.onclick=function(){state.oddsAlertOn=!state.oddsAlertOn;localStorage.setItem('dc_odds_alert',state.oddsAlertOn?'1':'0');renderTickerControls(counts);if(state.oddsAlertOn){showOddsToast('📉 드롭 오즈 실시간 경보가 켜졌습니다.');playBeep();}else{showToast('🔕 배당급변 알림이 꺼졌습니다.');}};};
+       
       };
     }
     document.getElementById('dcAlertToggleBtn').onclick=function(){
@@ -348,7 +348,7 @@
           +'<div class="dc-trow"><span>'+dcEsc(x.home)+'</span><span class="dc-score">'+dcEsc(x.home_score)+'</span></div>'
           +'<div class="dc-trow"><span>'+dcEsc(x.away)+'</span><span class="dc-score">'+dcEsc(x.away_score)+'</span></div>'
           +'<div class="dc-periods">📊 '+dcEsc(pstr)+'</div>'
-          +(x.ai?'<div class="dc-airow">🎯 AI(예시) '+dcEsc(ai.home_pct)+'% / '+dcEsc(ai.draw_pct)+'% / '+dcEsc(ai.away_pct)+'% · 배당 '+oddsTxt+'</div>':'')
+          +(x.ai?'<div class="dc-airow">🎯 AI(예시) '+dcEsc(ai.home_pct)+'% / '+dcEsc(ai.draw_pct)+'% / '+dcEsc(ai.away_pct)+'%</div>':'')
           +'</div>';
       }
       track.innerHTML=html;
@@ -372,7 +372,7 @@
       +'<div class="dc-hub-head">'
       +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
       +'<span class="dc-live-dot">● AUTO LIVE</span>'
-      +'<h2 style="font-size:17px;font-weight:800;margin:0;color:#f8fafc">📊 SportIQ 데이터 센터 · 9종목 · 24리그 · 드롭오즈 실시간 연동</h2>'
+      +'<h2 style="font-size:17px;font-weight:800;margin:0;color:#f8fafc">📊 SportIQ 데이터 센터 · 9종목 · 24리그 실시간 연동</h2>'
       +'</div>'
       +'<div style="display:flex;gap:8px;align-items:center">'
       +'<button class="dc-btn dc-btn-primary" id="dcSyncNowBtn">🔄 즉시 자동수집 동기화</button>'
@@ -452,7 +452,7 @@
       {id:'season',t:'📊 AI 시즌 예측',s:'Elo·5,000회 시뮬·FIFA/클럽'},
       {id:'transfers',t:'💶 해외 이적시장',s:'AI 브리핑·유럽/코리안 몸값'},
       {id:'injuries',t:'🏥 부상자 명단',s:'구단별 결장자·전력 타격'},
-      {id:'scorecard',t:'🎯 적중률 투명 공개',s:'4대 AI·회원 승부예측 성적표'},{id:'dropping-odds',t:'📉 배당 급변 · 드롭 오즈',s:'9종목 실시간 스팀·확률 급변'}
+      {id:'scorecard',t:'🎯 적중률 투명 공개',s:'4대 AI·회원 승부예측 성적표'}
     ];
     var html='';
     for(var i=0;i<items.length;i++){
@@ -486,7 +486,7 @@
     else if(state.tab==='season')renderSeason(body);
     else if(state.tab==='transfers')renderTransfers(body);
     else if(state.tab==='injuries')renderInjuries(body);
-    else if(state.tab==='scorecard')renderScorecard(body);else if(state.tab==='dropping-odds')renderDroppingOdds(body);;
+    else if(state.tab==='scorecard')renderScorecard(body);;
   }
 
   function renderStandings(body){

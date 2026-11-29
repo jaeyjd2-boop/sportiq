@@ -337,7 +337,7 @@ _ENHANCED_RENDER_AI_IQ_FN = r'''function renderAiIqSearchResult(d) {
     // Category Filter Bar
     var catTabs = [
       ["all", "전체 (" + totalCnt + ")"],
-      ["matches", "⚡ 경기·배당 (" + games.length + ")"],
+      ["matches", "⚡ 경기 (" + games.length + ")"],
       ["insights", "📌 순위·부상·이적 (" + insights.length + ")"],
       ["posts", "✍️ 라운지 분석 (" + posts.length + ")"],
       ["news", "📰 국내외 뉴스 (" + news.length + ")"],
@@ -9974,7 +9974,7 @@ _FRONTEND_V22_JS = r'''
         var tx = blk.textContent || "";
         var kind = "";
         if (tx.indexOf("켈리") !== -1 || tx.indexOf("배당 흐름") !== -1) kind = "kelly";
-        else if (tx.indexOf("계산기 3종") !== -1 || tx.indexOf("공정배당") !== -1) kind = "calc";
+        else if (tx.indexOf("계산기 3종") !== -1 || tx.indexOf("승리확률(WE)") !== -1) kind = "calc";
         else if (tx.indexOf("승률 시뮬레이터") !== -1 || tx.indexOf("가중치 실험실") !== -1) kind = "sim";
         else if (tx.indexOf("인터랙티브 라인업 전술판") !== -1 || tx.indexOf("전술판 갤러리") !== -1) kind = "tactic";
         else if (tx.indexOf("부상 · 결장") !== -1 || tx.indexOf("라인업 체크 보드") !== -1) kind = "injury";
@@ -9994,9 +9994,8 @@ _FRONTEND_V22_JS = r'''
         var pills = [
           { k: "all", lbl: "⚡ 실험실 전체 요약" },
           { k: "tactic", lbl: "📋 라인업 전술판" },
-          { k: "kelly", lbl: "📉 배당·켈리 모니터" },
           { k: "sim", lbl: "🎛️ 승률 시뮬레이터" },
-          { k: "calc", lbl: "🧮 계산기 3종" },
+          { k: "calc", lbl: "🧮 야구 WE 계산기" },
           { k: "injury", lbl: "🏥 부상·결장 보드" }
         ];
         var navSig = _v42LabActiveTool;
@@ -11716,7 +11715,6 @@ _FRONTEND_V22_JS = r'''
           "  <span style='color:#cbd5e1;font-weight:700;'>실시간 알림 수신 상태</span>",
           "  <div style='display:flex;gap:6px;flex-wrap:wrap;'>",
           "    <button type='button' id='sqModalGoalTogV4631' style='padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid " + (goalOn ? "#f59e0b" : "#475569") + ";background:" + (goalOn ? "rgba(245,158,11,0.16)" : "#0f172a") + ";color:" + (goalOn ? "#fde68a" : "#94a3b8") + ";'>" + (goalOn ? "🔔 득점알림 ON" : "🔕 득점알림 OFF") + "</button>",
-          "    <button type='button' id='sqModalDropTogV4631' style='padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid " + (dropOn ? "#34d399" : "#475569") + ";background:" + (dropOn ? "rgba(16,185,129,0.16)" : "#0f172a") + ";color:" + (dropOn ? "#6ee7b7" : "#94a3b8") + ";'>" + (dropOn ? "📉 배당급변 알림 ON" : "🔕 배당급변 알림 OFF") + "</button>",
           "  </div>",
           "</div>",
           (inboxItems.length ? inboxItems.map(function (al, aIdx) {
@@ -12498,7 +12496,6 @@ _FRONTEND_V22_JS = r'''
         "  <button type='button' class='sq-v44-qchip' data-sq-tpl='pick'>🎯 핵심픽</button>" +
         "  <button type='button' class='sq-v44-qchip' data-sq-tpl='stat'>📊 전력지표</button>" +
         "  <button type='button' class='sq-v44-qchip' data-sq-tpl='inj'>🏥 결장변수</button>" +
-        "  <button type='button' class='sq-v44-qchip' data-sq-tpl='odds'>📉 배당흐름</button>" +
         "</div>" +
         "<span id='sqWriteCharBadgeV44' style='flex-shrink:0;font-size:10.8px;font-weight:800;color:#34d399;white-space:nowrap;'>+15P · 0자</span>"
       );
@@ -13303,7 +13300,7 @@ _FRONTEND_V22_JS = r'''
         if (el.children && el.children.length > 2) return;
         var tx = String(el.textContent || "").trim();
         if (tx.indexOf("구글·웹 실시간 뉴스") !== -1 && tx.indexOf("동시에 온라인 탐색해") !== -1) {
-          el.innerHTML = "⚡ 경기일정 · 배당 · 구단뉴스 · 백과 실시간 통합 요약 <strong style='color:#34d399;'>(+3P 적립)</strong>";
+          el.innerHTML = "⚡ 경기일정 · 구단뉴스 · 백과 실시간 통합 요약 <strong style='color:#34d399;'>(+3P 적립)</strong>";
           el.style.fontSize = "11.5px";
           el.style.lineHeight = "1.45";
           el.style.marginBottom = "8px";
@@ -14688,11 +14685,11 @@ _FRONTEND_V22_JS = r'''
         });
         try { syncWriteTagChipsV44(); } catch (eTG) {}
       }
-      if (tEl) tEl.value = "[매치 프리뷰] " + it.home + " vs " + it.away + " 전력·배당 핵심 분석";
+      if (tEl) tEl.value = "[매치 프리뷰] " + it.home + " vs " + it.away + " 전력 핵심 분석";
       if (bEl) {
         bEl.value = [
           "■ 매치업: " + (it.league_full || it.league) + " — " + it.home + " vs " + it.away + " (" + (it.match_dt_full_kst || it.match_dt_kst || it.status_badge) + ")",
-          "■ AI 승률 / 기준 배당: 홈 " + hp + "%" + (dp > 0 ? " · 무 " + dp + "%" : "") + " · 원정 " + ap + "% (배당 " + (odds.home || "-") + (odds.draw ? "/" + odds.draw : "") + "/" + (odds.away || "-") + ")",
+          "■ 최근 흐름·순위: ",
           "",
           "■ 핵심 전술 관전 포인트:",
           "1. ",
@@ -19381,7 +19378,7 @@ def _search_sportiq_deep_internal(q_meta: Dict[str, Any], fast_cache_only: bool 
                 for r in rows:
                     rel = _score_text_relevance(
                         r["matchup"],
-                        f"{r['league']} {r['schedule_venue']} 빅매치 배당 일정",
+                        f"{r['league']} {r['schedule_venue']} 빅매치 일정",
                         "SportIQ TOP",
                         time.time(),
                         q_meta,
@@ -19552,7 +19549,7 @@ def _build_hyper_briefing_summary(
     if not sections:
         return (
             f"'{query}' 키워드로 국내외 뉴스·백과·데이터센터 10개 채널을 탐색했으나 직결된 스포츠 문서가 적습니다. "
-            "구단명·선수명(예: 손흥민, 맨유 부상, 아스널 배당, 오타니, 요키치, 페이커)으로 검색하시면 한·영 자동 확장 결과를 확인하실 수 있습니다."
+            "구단명·선수명(예: 손흥민, 맨유 부상, 아스널 순위, 오타니, 요키치, 페이커)으로 검색하시면 한·영 자동 확장 결과를 확인하실 수 있습니다."
         )
     return "\n\n".join(sections)
 
@@ -19653,7 +19650,7 @@ def run_hyper_ai_iq_search(payload: HyperAiSearchIn):
 
         base_entity = q_meta["stems"][0] if q_meta["stems"] else q
         related_queries = [
-            f"{base_entity} 실시간 경기·배당",
+            f"{base_entity} 실시간 경기·순위",
             f"{base_entity} 부상·결장 명단",
             f"{base_entity} 리그 순위·승점",
             f"{base_entity} 이적·오피셜 소식",
@@ -19948,7 +19945,7 @@ def _init_ux_v22_tables() -> None:
                             "mp_seed_kbo_kia",
                             "KBO",
                             "세이버마스터",
-                            "⚡ 드롭오즈 헌터",
+                            "⚡ 데이터 헌터",
                             0,
                             91,
                             "[스토브리그 분석] KIA 타이거즈 투타 WAR 보존율과 내년 시즌 상위 타선 출루 시너지 점검",
@@ -20085,7 +20082,7 @@ def _ensure_tactical_posts_seeded_v22() -> bool:
                     "mp_seed_kbo_kia",
                     "KBO",
                     "세이버마스터",
-                    "⚡ 드롭오즈 헌터",
+                    "⚡ 데이터 헌터",
                     0,
                     91,
                     "[스토브리그 분석] KIA 타이거즈 투타 WAR 보존율과 차기 시즌 상위 타선 출루 시너지 점검",
