@@ -6888,8 +6888,38 @@ BRAND_CREST_V13_JS = r"""
     }
   }
 
+  // 2026-11-29: 로고 오른쪽 빈자리에 "📺 중계 안내" 버튼. 경기판의 공식 중계처 안내로 보낸다
+  // (무료 스트리밍 사이트 대신 쿠팡플레이·티빙 같은 정식 중계처를 알려 주는 곳).
+  function mountHeaderWatchBtn() {
+    if (document.getElementById("sqHeaderWatchBtn")) return;
+    var brand = document.getElementById("sqHeroBrandBlock");
+    if (!brand || !brand.parentNode) return;
+    if (!document.getElementById("sqHeaderWatchBtnCss")) {
+      var css = document.createElement("style");
+      css.id = "sqHeaderWatchBtnCss";
+      css.textContent =
+        "#sqHeaderWatchBtn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;" +
+        "border:1px solid rgba(56,189,248,.45);background:rgba(14,165,233,.12);color:#bae6fd;font-size:12.5px;font-weight:800;" +
+        "white-space:nowrap;text-decoration:none;transition:background .15s ease,border-color .15s ease;}" +
+        "#sqHeaderWatchBtn:hover{background:rgba(14,165,233,.22);border-color:rgba(125,211,252,.75);color:#e0f2fe;}" +
+        "#sqHeaderWatchBtn .sq-hw-sub{font-size:10.5px;font-weight:700;color:#7dd3fc;opacity:.85;}" +
+        "@media (max-width:380px){#sqHeaderWatchBtn .sq-hw-sub{display:none;}}";
+      (document.head || document.documentElement).appendChild(css);
+    }
+    var a = document.createElement("a");
+    a.id = "sqHeaderWatchBtn";
+    a.href = "https://gyeonggipan.com/watch/?utm_source=billnojay&utm_medium=header";
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.title = "리그별 공식 중계처(쿠팡플레이·티빙 등) 안내 · 경기판";
+    a.innerHTML = "<span aria-hidden='true'>📺</span><span>중계 안내</span><span class='sq-hw-sub'>공식 중계처</span>";
+    brand.parentNode.insertBefore(a, brand.nextSibling);
+  }
+
   setTimeout(upgradeHeaderBrandBlock, 80);
   setInterval(upgradeHeaderBrandBlock, 900);
+  setTimeout(mountHeaderWatchBtn, 120);
+  setInterval(mountHeaderWatchBtn, 900);
 })();
 """
 
