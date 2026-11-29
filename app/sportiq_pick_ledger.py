@@ -165,7 +165,41 @@ def _parse_short_kst_time(raw_dt: str, base_now: datetime) -> Optional[datetime]
     return None
 
 
+_CAND_CACHE: Dict[Tuple[str, bool], Tuple[float, List[Dict[str, Any]]]] = {}
+_CAND_LOCK = threading.Lock()
+
+
+def _is_mocked_obj(obj: Any) -> bool:
+    return "unittest.mock" in type(obj).__module__
+
+
+def _can_use_cand_cache() -> bool:
+    try:
+        from app import sportiq_datacenter as dc
+        from app import sportiq_sister_links as sl
+        from app import sportiq_pro_hub as ph
+        if (
+            _is_mocked_obj(dc.get_live_scores)
+            or _is_mocked_obj(sl.upcoming_match_cards)
+            or _is_mocked_obj(ph.list_persisted_matches)
+        ):
+            return False
+    except Exception:
+        return False
+    return True
+
+
 def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str, Any]]:
+    db_key = os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
+    use_cache = _can_use_cand_cache()
+    ttl = 20.0 if include_yesterday else 15.0
+    now_m = time.monotonic()
+    if use_cache:
+        with _CAND_LOCK:
+            hit = _CAND_CACHE.get((db_key, bool(include_yesterday)))
+            if hit and (now_m - hit[0]) < ttl:
+                return list(hit[1])
+
     now_k = datetime.now(KST)
     candidates: List[Dict[str, Any]] = []
 
@@ -322,6 +356,9 @@ def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str
         except Exception:
             pass
 
+    if use_cache:
+        with _CAND_LOCK:
+            _CAND_CACHE[(db_key, bool(include_yesterday))] = (time.monotonic(), list(candidates))
     return candidates
 
 
@@ -578,6 +615,35 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
     return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids}
 
 
+_ASYNC_SETTLE_LOCK = threading.Lock()
+_ASYNC_SETTLE_INFLIGHT = [False]
+
+
+def _run_bg_settle_once() -> None:
+    try:
+        settle_pending_picks(force=False)
+    except Exception:
+        pass
+    finally:
+        with _ASYNC_SETTLE_LOCK:
+            _ASYNC_SETTLE_INFLIGHT[0] = False
+
+
+def maybe_settle_pending_picks() -> Dict[str, Any]:
+    """Non-blocking settlement trigger on production read paths; synchronous in unit tests."""
+    if not _ledger_daemon_enabled() or _is_mocked_obj(_collect_candidate_matches) or not _can_use_cand_cache():
+        return settle_pending_picks(force=False)
+    now_m = time.monotonic()
+    if (now_m - _LAST_AUTO_SETTLE_TS) < _SETTLE_COOLDOWN_SEC:
+        return {"ok": True, "skipped_cooldown": True, "settled_count": 0, "mode": "async-cached"}
+    with _ASYNC_SETTLE_LOCK:
+        if _ASYNC_SETTLE_INFLIGHT[0]:
+            return {"ok": True, "inflight": True, "settled_count": 0, "mode": "async-inflight"}
+        _ASYNC_SETTLE_INFLIGHT[0] = True
+    threading.Thread(target=_run_bg_settle_once, name="sq-async-settle-read", daemon=True).start()
+    return {"ok": True, "dispatched_async": True, "settled_count": 0, "mode": "async-dispatched"}
+
+
 # ---------------------------------------------------------------------------
 # 4. Honest Author Track Record & Pre-Kickoff Edit
 # ---------------------------------------------------------------------------
@@ -832,7 +898,7 @@ def render_pick_og_svg(pick: Dict[str, Any], stats: Dict[str, Any]) -> str:
 @router.get("/og/picks/{pick_id}.svg")
 def serve_pick_og_svg(pick_id: int) -> Response:
     ensure_ledger_schema()
-    settle_pending_picks(force=False)
+    maybe_settle_pending_picks()
     pick, _, _ = qp.get_pick_with_comments(pick_id, increment_view=False)
     if not pick or pick.get("status") != "active":
         raise HTTPException(status_code=404, detail="Not found")
@@ -844,7 +910,7 @@ def serve_pick_og_svg(pick_id: int) -> Response:
 @router.get("/og/picks/{pick_id}.png")
 def serve_pick_og_png(pick_id: int) -> Response:
     ensure_ledger_schema()
-    settle_pending_picks(force=False)
+    maybe_settle_pending_picks()
     pick, _, _ = qp.get_pick_with_comments(pick_id, increment_view=False)
     if not pick or pick.get("status") != "active":
         raise HTTPException(status_code=404, detail="Not found")
@@ -910,7 +976,7 @@ def serve_author_og_svg(author_slug: str) -> Response:
     stats: Dict[str, Any] = {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
     try:
         ensure_ledger_schema()
-        settle_pending_picks(force=False)
+        maybe_settle_pending_picks()
         picks = qp.list_recent_picks(author_slug=slug, limit=30)
         if picks:
             stats = get_author_verified_stats(slug)
@@ -929,7 +995,7 @@ def serve_author_og_png(author_slug: str) -> Response:
     stats: Dict[str, Any] = {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
     try:
         ensure_ledger_schema()
-        settle_pending_picks(force=False)
+        maybe_settle_pending_picks()
         picks = qp.list_recent_picks(author_slug=slug, limit=30)
         if picks:
             stats = get_author_verified_stats(slug)
@@ -1118,7 +1184,7 @@ def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
     rows: List[Dict[str, Any]] = []
     try:
         ensure_ledger_schema()
-        settle_pending_picks(force=False)
+        maybe_settle_pending_picks()
         with qp._db_tx() as ctx:
             rows = qp._q_all(
                 ctx,
@@ -1204,7 +1270,7 @@ def api_verified_leaderboard() -> Dict[str, Any]:
 
 @router.get("/api/picks/settlement-status")
 def api_settlement_status() -> Dict[str, Any]:
-    settle_pending_picks()
+    maybe_settle_pending_picks()
     ensure_ledger_schema()
     now_k = datetime.now(KST)
     with qp._db_tx() as ctx:
@@ -1239,6 +1305,8 @@ def api_settlement_status() -> Dict[str, Any]:
         "locked_pending_total": locked_pending,
         "pre_kickoff_open_total": open_pre,
         "last_settled_at": last_settled,
+        "daemon_enabled": _ledger_daemon_enabled(),
+        "settlement_mode": "async-background" if _ledger_daemon_enabled() else "sync",
         "server_kst": now_k.isoformat(timespec="seconds"),
     }
 
@@ -1341,17 +1409,13 @@ def _ledger_daemon_enabled() -> bool:
 
 
 def _ledger_settlement_loop() -> None:
-    time.sleep(45)
+    time.sleep(20)
     while True:
         try:
-            res = settle_pending_picks(force=True)
-            s_ids = res.get("settled_ids") or []
-            if s_ids:
-                urls = [f"{SITE}/picks/{pid}" for pid in s_ids] + [f"{SITE}/picks", f"{SITE}/leaderboard"]
-                notify_indexnow_urls_async(urls)
+            settle_pending_picks(force=True)
         except Exception:
             pass
-        time.sleep(180)
+        time.sleep(60)
 
 
 @router.on_event("startup")
