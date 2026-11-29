@@ -29,6 +29,8 @@ from app.sportiq_issues_ranking import router as issues_ranking_router
 from app.sportiq_pro_lab import router as pro_lab_router
 from app.sportiq_datacenter import router as datacenter_router
 from app.sportiq_quick_picks import router as quick_picks_router
+from app.sportiq_pro_hub import router as pro_hub_router
+from app.sportiq_pick_ledger import router as pick_ledger_router
 app=FastAPI(title="SportIQ API",version="1.0.0",lifespan=web_backfill_lifespan)
 app.include_router(brand_router)
 app.include_router(details_router)
@@ -36,6 +38,8 @@ app.include_router(diagnostics_router)
 app.include_router(wp_bridge_router)
 app.include_router(auto_analyst_router)
 app.include_router(quick_picks_router)
+app.include_router(pro_hub_router)
+app.include_router(pick_ledger_router)
 app.include_router(seo_pages_router)
 from app.sportiq_privacy import router as privacy_router  # noqa: E402  /privacy (개인정보처리방침)
 app.include_router(privacy_router)

@@ -92,7 +92,7 @@ STANDINGS_LEAGUES: Dict[str, Tuple[str, str]] = {
 }
 
 PUBLIC_PATHS: List[Tuple[str, str, str]] = (
-    [("/livescore", "always", "0.9"), ("/standings", "daily", "0.8")]
+    [("/livescore", "always", "0.9"), ("/matches", "hourly", "0.8"), ("/standings", "daily", "0.8"), ("/tools", "weekly", "0.7"), ("/tools/win-expectancy", "weekly", "0.6"), ("/tools/simulator", "weekly", "0.6"), ("/tools/tactical-board", "weekly", "0.6")]
     + [(f"/standings/{slug}", "daily", "0.7") for slug in STANDINGS_LEAGUES]
     + [("/privacy", "yearly", "0.2")]
 )
@@ -170,7 +170,7 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
     acc = ""
     for i, p in enumerate(parts, start=2):
         acc += "/" + p
-        name = {"livescore": "라이브스코어", "standings": "리그 순위표", "privacy": "개인정보처리방침"}.get(p) or STANDINGS_LEAGUES.get(p, (None, p))[1]
+        name = {"livescore": "라이브스코어", "matches": "정규 매치 허브", "match": "매치 허브", "standings": "리그 순위표", "tools": "승부예측 도구", "win-expectancy": "기대승률 계산기", "simulator": "승부예측 시뮬레이터", "tactical-board": "포메이션 보드", "privacy": "개인정보처리방침"}.get(p) or STANDINGS_LEAGUES.get(p, (None, p))[1]
         crumbs["itemListElement"].append({"@type": "ListItem", "position": i, "name": name, "item": SITE + acc})
     lds = [crumbs] + ([ld] if ld else [])
     ld_html = "".join(
@@ -203,7 +203,7 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
         '<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n'
         f"<style>{_CSS}</style>\n{ld_html}\n</head>\n<body>\n"
         '<header><nav><a href="/">SportIQ 홈</a><a href="/livescore">라이브스코어</a>'
-        '<a href="/standings">리그 순위표</a><a href="/picks">3줄 퀵 픽</a><a href="/">승부예측 투표·커뮤니티</a></nav></header>\n'
+        '<a href="/standings">리그 순위표</a><a href="/matches">매치 허브</a><a href="/picks">3줄 퀵 픽</a><a href="/tools">예측 도구</a><a href="/">승부예측 투표·커뮤니티</a></nav></header>\n'
         f"<main>\n<h1>{_e(h1)}</h1>\n{body}\n</main>\n"
         '<footer class="muted"><p>데이터: ESPN 등 공개 경기 정보. 실시간 화면과 승부예측 투표, 응원톡은 '
         '<a href="/">SportIQ 홈</a>에서 이용할 수 있습니다.</p><p><a href="/privacy">개인정보처리방침</a></p></footer>\n'
@@ -466,7 +466,7 @@ def seo_robots_txt() -> Response:
         "Allow: /api/member/p0p1-upgrade-bundle\nAllow: /api/member/p0p1-upgrade.js\n"
         "Allow: /api/datacenter/widget.js\nAllow: /api/autonomous/scorecard.csv\n"
         "Disallow: /api/\n"
-        f"Sitemap: {SITE}/sitemap.xml\n"
+        f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-matches.xml\n"
     )
     return Response(content=txt, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
@@ -543,6 +543,12 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
             return [(p, today, "daily", "0.6") for p, _lg in tp.sitemap_team_urls()]
         except Exception:
             return []
+    if kind == "matches":
+        try:
+            from app.sportiq_pro_hub import sitemap_match_entries
+            return sitemap_match_entries()
+        except Exception:
+            return []
     if kind == "picks":
         try:
             from app.sportiq_quick_picks import sitemap_pick_entries
@@ -596,7 +602,7 @@ def sitemap_index():
     today = now_kst.date().isoformat()
     hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
     items = "".join(
-        f"  <sitemap>\n    <loc>{SITE}/sitemap-{k}.xml</loc>\n    <lastmod>{hour_iso if k in ('pages', 'picks') else today}</lastmod>\n  </sitemap>\n"
+        f"  <sitemap>\n    <loc>{SITE}/sitemap-{k}.xml</loc>\n    <lastmod>{hour_iso if k in ('pages', 'picks', 'matches') else today}</lastmod>\n  </sitemap>\n"
         for k in SITEMAP_KINDS
     )
     return _xml(f'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}</sitemapindex>\n')

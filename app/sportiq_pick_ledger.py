@@ -1,0 +1,852 @@
+"""SportIQ Stage 4 — Immutable Pre-Match Quick-Pick Ledger, Auto-Settlement & Dynamic OG Cards.
+
+Provides for `app/sportiq_quick_picks.py`:
+  1. Idempotent PostgreSQL + SQLite migration adding match_key, kickoff_at,
+     settlement_status ('pending'|'hit'|'miss'|'push'|'ungraded'), final_score,
+     settled_at, and ledger_hash to `quick_picks`.
+  2. Pre-kickoff match binding & hindsight gate (`bind_pick_to_live_match`) and
+     kickoff timestamp lock (`is_pick_locked` -> HTTP 423 on post-kickoff edit/delete).
+  3. Automatic Full-Time (FT) score settlement (`settle_pending_picks`) against
+     real non-sample completed games from `sportiq_datacenter` & `sportiq_pro_hub`.
+  4. Honest verified author track-record calculator (`get_author_verified_stats`).
+  5. Zero-dependency 1200x630 PNG & Korean SVG Open Graph certification cards
+     (`/og/picks/{pick_id}.png`, `/og/picks/{pick_id}.svg`, `/og/author/{author_slug}.png`).
+"""
+from __future__ import annotations
+
+import hashlib
+import html
+import re
+import struct
+import threading
+import time
+import urllib.parse
+import zlib
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from app import sportiq_quick_picks as qp
+
+KST = timezone(timedelta(hours=9))
+SITE = qp.SITE
+
+router = APIRouter(tags=["sportiq-pick-ledger"])
+
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_Migrated_DB_KEY: Optional[str] = None
+_LAST_AUTO_SETTLE_TS = 0.0
+_SETTLE_COOLDOWN_SEC = 30.0
+
+SOCCER_LEAGUES = {"EPL", "KLEAGUE", "LALIGA", "BUNDESLIGA", "SERIEA", "LIGUE1", "UCL"}
+
+SETTLEMENT_LABELS_KO: Dict[str, str] = {
+    "hit": "적중",
+    "miss": "미적중",
+    "push": "적특(무효)",
+    "ungraded": "기준점 미기재",
+    "pending": "채점 대기",
+}
+
+
+# ---------------------------------------------------------------------------
+# 1. Idempotent Schema Migration (PostgreSQL + SQLite)
+# ---------------------------------------------------------------------------
+_LEDGER_COLUMNS: List[Tuple[str, str, str]] = [
+    ("match_key", "VARCHAR(96)", "TEXT"),
+    ("kickoff_at", "VARCHAR(48)", "TEXT"),
+    ("settlement_status", "VARCHAR(16) NOT NULL DEFAULT 'pending'", "TEXT NOT NULL DEFAULT 'pending'"),
+    ("final_score", "VARCHAR(32)", "TEXT"),
+    ("settled_at", "VARCHAR(48)", "TEXT"),
+    ("ledger_hash", "VARCHAR(64)", "TEXT"),
+]
+
+
+def ensure_ledger_schema() -> None:
+    global _SCHEMA_Migrated_DB_KEY
+    qp._ensure_tables()
+    db_key = str(getattr(qp._pg_engine(), "url", "")) or os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
+    if _SCHEMA_Migrated_DB_KEY == db_key:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_Migrated_DB_KEY == db_key:
+            return
+        with qp._db_tx() as ctx:
+            if ctx[0] == "pg":
+                for col, pg_type, _sq_type in _LEDGER_COLUMNS:
+                    qp._q_exec(ctx, f"ALTER TABLE quick_picks ADD COLUMN IF NOT EXISTS {col} {pg_type}")
+            else:
+                existing = {
+                    str(r["name"])
+                    for r in qp._q_all(ctx, "PRAGMA table_info(quick_picks)")
+                }
+                for col, _pg_type, sq_type in _LEDGER_COLUMNS:
+                    if col not in existing:
+                        qp._q_exec(ctx, f"ALTER TABLE quick_picks ADD COLUMN {col} {sq_type}")
+        _SCHEMA_Migrated_DB_KEY = db_key
+
+
+import os  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# 2. Match Binding, Commitment Hash & Kickoff Timestamp Lock
+# ---------------------------------------------------------------------------
+def compute_ledger_hash(
+    league: str,
+    match_label: str,
+    pick_code: str,
+    line1: str,
+    line2: str,
+    line3: str,
+    ts_iso: str,
+) -> str:
+    payload = f"{league}|{match_label}|{pick_code}|{line1}|{line2}|{line3}|{ts_iso}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _norm_team(name: str) -> str:
+    s = re.sub(r"\b(fc|cf|sc|ac|afc|hd|bc)\b", "", (name or "").lower())
+    return re.sub(r"[^0-9a-z가-힣]+", "", s)
+
+
+def _split_matchup(match_label: str) -> Tuple[str, str]:
+    try:
+        from app import sportiq_sister_links as sl
+        h, a = sl.split_match_label(match_label)
+        if h and a:
+            return h, a
+    except Exception:
+        pass
+    parts = re.split(r"\s+(?:vs\.?|VS\.?|대)\s+", (match_label or "").strip(), maxsplit=1)
+    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+        return parts[0].strip(), parts[1].strip()
+    return "", ""
+
+
+def _parse_iso_kst(val: Optional[str]) -> Optional[datetime]:
+    if not val:
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt.astimezone(KST) if dt.tzinfo else dt.replace(tzinfo=KST)
+    except Exception:
+        return None
+
+
+def _parse_short_kst_time(raw_dt: str, base_now: datetime) -> Optional[datetime]:
+    """Parses datacenter strings like '14:00' or '11.29 (일) 14:00' into KST datetime."""
+    s = (raw_dt or "").strip()
+    if not s:
+        return None
+    iso = _parse_iso_kst(s)
+    if iso:
+        return iso
+    m_full = re.search(r"(\d{1,2})\.(\d{1,2}).*?(\d{1,2}):(\d{2})", s)
+    if m_full:
+        mo, dy, hh, mm = (int(m_full.group(i)) for i in range(1, 5))
+        try:
+            return datetime(base_now.year, mo, dy, hh, mm, tzinfo=KST)
+        except ValueError:
+            return None
+    m_hm = re.match(r"^(\d{1,2}):(\d{2})$", s)
+    if m_hm:
+        hh, mm = int(m_hm.group(1)), int(m_hm.group(2))
+        try:
+            return datetime(base_now.year, base_now.month, base_now.day, hh, mm, tzinfo=KST)
+        except ValueError:
+            return None
+    return None
+
+
+def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str, Any]]:
+    now_k = datetime.now(KST)
+    candidates: List[Dict[str, Any]] = []
+
+    # 1. Sister-link upcoming cards (carry exact ISO kickoff)
+    try:
+        from app.sportiq_sister_links import upcoming_match_cards
+        for c in (upcoming_match_cards(limit=30) or []):
+            h, a = str(c.get("home") or "").strip(), str(c.get("away") or "").strip()
+            if h and a:
+                candidates.append(
+                    {
+                        "match_key": f"sis:{c.get('id')}",
+                        "league": str(c.get("pick_league") or c.get("league") or ""),
+                        "home": h,
+                        "away": a,
+                        "state": "pre",
+                        "home_score": None,
+                        "away_score": None,
+                        "kickoff_at": _to_iso_or_empty(c.get("kickoff")),
+                    }
+                )
+    except Exception:
+        pass
+
+    # 2. Datacenter live scores (today & optionally yesterday for settlement)
+    offsets = (0, -1) if include_yesterday else (0,)
+    try:
+        from app import sportiq_datacenter as dc
+        for off in offsets:
+            base_dt = now_k + timedelta(days=off)
+            res = dc.get_live_scores(sport="all", league="all", date_offset=off) or {}
+            for m in (res.get("matches") or []):
+                if not isinstance(m, dict) or m.get("is_sample"):
+                    continue
+                h = str(m.get("home") or m.get("home_team") or "").strip()
+                a = str(m.get("away") or m.get("away_team") or "").strip()
+                if not h or not a:
+                    continue
+                ko_dt = _parse_short_kst_time(str(m.get("match_dt_full_kst") or m.get("match_dt_kst") or ""), base_dt)
+                candidates.append(
+                    {
+                        "match_key": str(m.get("id") or f"{base_dt.strftime('%Y-%m-%d')}:{h}:{a}"),
+                        "league": str(m.get("league_code") or m.get("league") or ""),
+                        "home": h,
+                        "away": a,
+                        "state": str(m.get("state") or "pre"),
+                        "home_score": m.get("home_score"),
+                        "away_score": m.get("away_score"),
+                        "kickoff_at": ko_dt.isoformat(timespec="seconds") if ko_dt else "",
+                    }
+                )
+    except Exception:
+        pass
+
+    # 3. Persisted pro_hub_matches
+    try:
+        from app import sportiq_pro_hub as ph
+        for pm in ph.list_persisted_matches(limit=120):
+            ko_dt = _parse_short_kst_time(str(pm.get("kickoff_kst") or ""), now_k)
+            candidates.append(
+                {
+                    "match_key": str(pm["match_key"]),
+                    "league": str(pm.get("league") or ""),
+                    "home": str(pm["home_team"]),
+                    "away": str(pm["away_team"]),
+                    "state": str(pm.get("state") or "pre"),
+                    "home_score": pm.get("home_score") if pm.get("home_score") != "" else None,
+                    "away_score": pm.get("away_score") if pm.get("away_score") != "" else None,
+                    "kickoff_at": ko_dt.isoformat(timespec="seconds") if ko_dt else "",
+                }
+            )
+    except Exception:
+        pass
+
+    return candidates
+
+
+def _to_iso_or_empty(val: Any) -> str:
+    dt = _parse_iso_kst(str(val or ""))
+    return dt.isoformat(timespec="seconds") if dt else ""
+
+
+def _teams_match(h1: str, a1: str, h2: str, a2: str) -> bool:
+    nh1, na1, nh2, na2 = _norm_team(h1), _norm_team(a1), _norm_team(h2), _norm_team(a2)
+    if not (nh1 and na1 and nh2 and na2):
+        return False
+    h_ok = (nh1 == nh2) or (len(nh1) >= 2 and len(nh2) >= 2 and (nh1 in nh2 or nh2 in nh1))
+    a_ok = (na1 == na2) or (len(na1) >= 2 and len(na2) >= 2 and (na1 in na2 or na2 in na1))
+    return h_ok and a_ok
+
+
+def bind_pick_to_live_match(
+    league: str,
+    match_label: str,
+    explicit_match_key: str = "",
+    explicit_kickoff_at: str = "",
+    now: Optional[datetime] = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Resolves (match_key, kickoff_at_iso) and blocks post-kickoff hindsight submissions."""
+    now_k = now or datetime.now(KST)
+    exp_ko = _parse_iso_kst(explicit_kickoff_at)
+    if exp_ko and exp_ko <= now_k:
+        raise HTTPException(
+            status_code=409,
+            detail="이미 킥오프 시각이 지난 경기에는 사후 픽을 등록할 수 없습니다.",
+        )
+
+    h, a = _split_matchup(match_label)
+    cands = _collect_candidate_matches(include_yesterday=False)
+    matched: Optional[Dict[str, Any]] = None
+
+    if explicit_match_key:
+        for c in cands:
+            if c["match_key"] == explicit_match_key:
+                matched = c
+                break
+
+    if not matched and h and a:
+        for c in cands:
+            if _teams_match(h, a, c["home"], c["away"]):
+                matched = c
+                break
+
+    if matched:
+        st = str(matched.get("state") or "pre").lower()
+        if st in ("in", "post"):
+            raise HTTPException(
+                status_code=409,
+                detail="이미 시작되었거나 종료된 경기에는 사후 픽을 등록할 수 없습니다. 예정 경기를 선택해 주세요.",
+            )
+        ko_str = matched.get("kickoff_at") or (exp_ko.isoformat(timespec="seconds") if exp_ko else "")
+        ko_dt = _parse_iso_kst(ko_str)
+        if ko_dt and ko_dt <= now_k:
+            raise HTTPException(
+                status_code=409,
+                detail="킥오프 정각이 지난 경기에는 픽을 등록할 수 없습니다.",
+            )
+        return str(matched["match_key"])[:96], (ko_str or None)
+
+    fallback_key = explicit_match_key.strip()[:96] if explicit_match_key else (
+        f"{now_k.strftime('%Y-%m-%d')}:{league}:{_norm_team(h)}:{_norm_team(a)}"[:96] if (h and a) else None
+    )
+    return fallback_key, (exp_ko.isoformat(timespec="seconds") if exp_ko else None)
+
+
+def is_pick_locked(pick: Dict[str, Any], now: Optional[datetime] = None) -> Tuple[bool, str]:
+    now_k = now or datetime.now(KST)
+    st = str(pick.get("settlement_status") or "pending").lower()
+    if st != "pending":
+        return True, "종료 스코어 자동 채점이 완료된 픽은 수정·삭제할 수 없습니다."
+
+    ko_dt = _parse_iso_kst(pick.get("kickoff_at"))
+    if ko_dt and now_k >= ko_dt:
+        return True, "킥오프 정각 이후에는 실측 전적 보존을 위해 픽을 수정하거나 삭제할 수 없습니다."
+
+    m_key = str(pick.get("match_key") or "").strip()
+    h, a = _split_matchup(str(pick.get("match_label") or ""))
+    if m_key or (h and a):
+        for c in _collect_candidate_matches(include_yesterday=False):
+            if (m_key and c["match_key"] == m_key) or (h and a and _teams_match(h, a, c["home"], c["away"])):
+                if str(c.get("state") or "pre").lower() in ("in", "post"):
+                    return True, "경기가 이미 시작되어 픽 수정·삭제가 잠겼습니다."
+                break
+    return False, ""
+
+
+# ---------------------------------------------------------------------------
+# 3. Automatic Full-Time (FT) Score Settlement Engine
+# ---------------------------------------------------------------------------
+def _extract_total_line(text_blob: str) -> Optional[float]:
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:오버|언더|over|under|기준)", text_blob, flags=re.I)
+    if m:
+        try:
+            return float(m.group(1))
+        except ValueError:
+            return None
+    return None
+
+
+def evaluate_pick_outcome(
+    pick_code: str,
+    league: str,
+    home_score: int,
+    away_score: int,
+    text_blob: str = "",
+) -> str:
+    code = (pick_code or "HOME").upper()
+    is_soccer = (league or "").upper() in SOCCER_LEAGUES
+
+    if code == "HOME":
+        if home_score > away_score:
+            return "hit"
+        if home_score < away_score:
+            return "miss"
+        return "miss" if is_soccer else "push"
+
+    if code == "AWAY":
+        if away_score > home_score:
+            return "hit"
+        if away_score < home_score:
+            return "miss"
+        return "miss" if is_soccer else "push"
+
+    if code == "DRAW":
+        return "hit" if home_score == away_score else "miss"
+
+    if code in ("OVER", "UNDER"):
+        line = _extract_total_line(text_blob)
+        if line is None:
+            return "ungraded"
+        tot = float(home_score + away_score)
+        if abs(tot - line) < 1e-6:
+            return "push"
+        if code == "OVER":
+            return "hit" if tot > line else "miss"
+        return "hit" if tot < line else "miss"
+
+    return "ungraded"
+
+
+def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
+    global _LAST_AUTO_SETTLE_TS
+    now_m = time.monotonic()
+    if not force and (now_m - _LAST_AUTO_SETTLE_TS) < _SETTLE_COOLDOWN_SEC:
+        return {"ok": True, "skipped_cooldown": True, "settled_count": 0}
+    _LAST_AUTO_SETTLE_TS = now_m
+
+    ensure_ledger_schema()
+    finished = [
+        c for c in _collect_candidate_matches(include_yesterday=True)
+        if str(c.get("state") or "").lower() == "post"
+        and c.get("home_score") is not None
+        and c.get("away_score") is not None
+    ]
+    if not finished:
+        return {"ok": True, "settled_count": 0, "finished_pool": 0}
+
+    settled_ids: List[int] = []
+    now_iso = qp._now_kst_iso()
+
+    with qp._db_tx() as ctx:
+        pending_rows = qp._q_all(
+            ctx,
+            "SELECT * FROM quick_picks WHERE status = 'active' AND (settlement_status IS NULL OR settlement_status = 'pending') ORDER BY id DESC LIMIT 200",
+        )
+        for row in pending_rows:
+            m_key = str(row.get("match_key") or "").strip()
+            h, a = _split_matchup(str(row.get("match_label") or ""))
+            hit_game: Optional[Dict[str, Any]] = None
+            for fg in finished:
+                if (m_key and fg["match_key"] == m_key) or (h and a and _teams_match(h, a, fg["home"], fg["away"])):
+                    hit_game = fg
+                    break
+            if not hit_game:
+                continue
+
+            try:
+                hs = int(float(str(hit_game["home_score"]).strip()))
+                as_ = int(float(str(hit_game["away_score"]).strip()))
+            except (ValueError, TypeError):
+                continue
+
+            created_dt = _parse_iso_kst(qp._to_kst_iso(row.get("created_at")))
+            ko_dt = _parse_iso_kst(row.get("kickoff_at") or hit_game.get("kickoff_at"))
+            if created_dt and ko_dt and created_dt > ko_dt:
+                continue  # never credit a post-kickoff submission
+
+            blob = f"{row.get('headline', '')} {row.get('line3_pick', '')}"
+            outcome = evaluate_pick_outcome(
+                str(row.get("pick_code") or "HOME"),
+                str(row.get("league") or ""),
+                hs,
+                as_,
+                blob,
+            )
+            f_score = f"{hs} : {as_}"
+            qp._q_exec(
+                ctx,
+                """
+                UPDATE quick_picks
+                SET settlement_status = :st,
+                    final_score = :fs,
+                    settled_at = :sa,
+                    match_key = COALESCE(match_key, :mk)
+                WHERE id = :id
+                """,
+                {
+                    "st": outcome,
+                    "fs": f_score,
+                    "sa": now_iso,
+                    "mk": str(hit_game["match_key"])[:96],
+                    "id": int(row["id"]),
+                },
+            )
+            settled_ids.append(int(row["id"]))
+
+    return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids}
+
+
+# ---------------------------------------------------------------------------
+# 4. Honest Author Track Record & Pre-Kickoff Edit
+# ---------------------------------------------------------------------------
+def get_author_verified_stats(author_slug: str) -> Dict[str, Any]:
+    ensure_ledger_schema()
+    slug = (author_slug or "").strip().lower()
+    if not slug:
+        return {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
+    with qp._db_tx() as ctx:
+        rows = qp._q_all(
+            ctx,
+            "SELECT settlement_status FROM quick_picks WHERE author_slug = :s AND status = 'active'",
+            {"s": slug},
+        )
+    hits = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "hit")
+    misses = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "miss")
+    pushes = sum(1 for r in rows if (r.get("settlement_status") or "pending") in ("push", "ungraded"))
+    pending = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "pending")
+    decided = hits + misses
+    rate = round((hits * 100.0) / decided, 1) if decided > 0 else None
+    return {
+        "settled_total": decided,
+        "hits": hits,
+        "misses": misses,
+        "pushes": pushes,
+        "pending": pending,
+        "hit_rate_pct": rate,
+    }
+
+
+class QuickPickUpdateIn(BaseModel):
+    pick_code: Optional[str] = None
+    confidence: Optional[int] = None
+    headline: Optional[str] = None
+    line1_reason: str
+    line2_factor: str
+    line3_pick: str
+    pin: str
+
+
+@router.put("/api/picks/{pick_id}")
+def api_update_quick_pick_before_kickoff(pick_id: int, payload: QuickPickUpdateIn, request: Request):
+    qp._check_rate_limit(request, "update_pick")
+    pin_str = (payload.pin or "").strip()
+    if not re.match(r"^\d{4}$", pin_str):
+        raise HTTPException(status_code=400, detail="4자리 숫자 PIN을 입력해 주세요.")
+
+    ensure_ledger_schema()
+    with qp._db_tx() as ctx:
+        row = qp._q_one(ctx, "SELECT * FROM quick_picks WHERE id = :id", {"id": pick_id})
+        if not row or row.get("status") != "active":
+            raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
+        if not qp._verify_pin(pin_str, str(row["pin_hash"])):
+            raise HTTPException(status_code=403, detail="4자리 PIN 번호가 일치하지 않습니다.")
+
+        locked, reason = is_pick_locked(row)
+        if locked:
+            raise HTTPException(status_code=423, detail=reason)
+
+        pcode = (payload.pick_code or row["pick_code"]).strip().upper()
+        if pcode not in qp.PICK_CHOICES:
+            raise HTTPException(status_code=400, detail="유효하지 않은 승부픽 코드입니다.")
+        conf = max(1, min(5, int(payload.confidence if payload.confidence is not None else row["confidence"])))
+        l1 = qp._clean_line(payload.line1_reason, 220)
+        l2 = qp._clean_line(payload.line2_factor, 220)
+        l3 = qp._clean_line(payload.line3_pick, 220)
+        if len(l1) < 4 or len(l2) < 4 or len(l3) < 3:
+            raise HTTPException(status_code=400, detail="3줄 근거 항목을 모두 입력해 주세요.")
+        head = qp._clean_line(payload.headline if payload.headline is not None else row["headline"], 160) or row["headline"]
+        now_iso = qp._now_kst_iso()
+        l_hash = compute_ledger_hash(str(row["league"]), str(row["match_label"]), pcode, l1, l2, l3, now_iso)
+
+        qp._q_exec(
+            ctx,
+            """
+            UPDATE quick_picks
+            SET pick_code = :pc,
+                confidence = :cf,
+                headline = :hl,
+                line1_reason = :l1,
+                line2_factor = :l2,
+                line3_pick = :l3,
+                updated_at = :ua,
+                ledger_hash = :lh
+            WHERE id = :id
+            """,
+            {
+                "pc": pcode,
+                "cf": conf,
+                "hl": head,
+                "l1": l1,
+                "l2": l2,
+                "l3": l3,
+                "ua": now_iso,
+                "lh": l_hash,
+                "id": pick_id,
+            },
+        )
+    return {"ok": True, "id": pick_id, "updated_at": now_iso, "ledger_hash": l_hash}
+
+
+@router.post("/api/picks/settle")
+def api_trigger_settle_picks() -> Dict[str, Any]:
+    return settle_pending_picks(force=True)
+
+
+@router.get("/api/picks/ledger-stats/{author_slug}")
+def api_author_ledger_stats(author_slug: str) -> Dict[str, Any]:
+    stats = get_author_verified_stats(author_slug)
+    return {"ok": True, "author_slug": author_slug, **stats}
+
+
+# ---------------------------------------------------------------------------
+# 5. Stage 4-2 — Zero-Dependency Dynamic OG Certification Cards (PNG + SVG)
+# ---------------------------------------------------------------------------
+_FONT_5X7: Dict[str, List[int]] = {
+    " ": [0, 0, 0, 0, 0, 0, 0],
+    "#": [10, 31, 10, 10, 31, 10, 0],
+    "%": [25, 25, 2, 4, 8, 19, 19],
+    "-": [0, 0, 0, 31, 0, 0, 0],
+    ".": [0, 0, 0, 0, 0, 12, 12],
+    "/": [1, 2, 4, 8, 16, 0, 0],
+    ":": [0, 12, 12, 0, 12, 12, 0],
+    "|": [4, 4, 4, 4, 4, 4, 4],
+    "0": [14, 17, 19, 21, 25, 17, 14],
+    "1": [4, 12, 4, 4, 4, 4, 14],
+    "2": [14, 17, 1, 6, 8, 16, 31],
+    "3": [31, 2, 4, 6, 1, 17, 14],
+    "4": [2, 6, 10, 18, 31, 2, 2],
+    "5": [31, 16, 30, 1, 1, 17, 14],
+    "6": [6, 8, 16, 30, 17, 17, 14],
+    "7": [31, 1, 2, 4, 8, 8, 8],
+    "8": [14, 17, 17, 14, 17, 17, 14],
+    "9": [14, 17, 17, 15, 1, 2, 12],
+    "A": [14, 17, 17, 31, 17, 17, 17],
+    "B": [30, 17, 17, 30, 17, 17, 30],
+    "C": [14, 17, 16, 16, 16, 17, 14],
+    "D": [28, 18, 17, 17, 17, 18, 28],
+    "E": [31, 16, 16, 30, 16, 16, 31],
+    "F": [31, 16, 16, 30, 16, 16, 16],
+    "G": [14, 17, 16, 23, 17, 17, 15],
+    "H": [17, 17, 17, 31, 17, 17, 17],
+    "I": [14, 4, 4, 4, 4, 4, 14],
+    "J": [7, 2, 2, 2, 18, 18, 12],
+    "K": [17, 18, 20, 24, 20, 18, 17],
+    "L": [16, 16, 16, 16, 16, 16, 31],
+    "M": [17, 27, 21, 21, 17, 17, 17],
+    "N": [17, 25, 21, 19, 17, 17, 17],
+    "O": [14, 17, 17, 17, 17, 17, 14],
+    "P": [30, 17, 17, 30, 16, 16, 16],
+    "Q": [14, 17, 17, 17, 21, 18, 13],
+    "R": [30, 17, 17, 30, 20, 18, 17],
+    "S": [15, 16, 16, 14, 1, 1, 30],
+    "T": [31, 4, 4, 4, 4, 4, 4],
+    "U": [17, 17, 17, 17, 17, 17, 14],
+    "V": [17, 17, 17, 17, 17, 10, 4],
+    "W": [17, 17, 17, 21, 21, 27, 17],
+    "X": [17, 17, 10, 4, 10, 17, 17],
+    "Y": [17, 17, 10, 4, 4, 4, 4],
+    "Z": [31, 1, 2, 4, 8, 16, 31],
+}
+
+
+def _build_og_png_bytes(lines: List[Tuple[str, Tuple[int, int, int], int]], accent_rgb: Tuple[int, int, int]) -> bytes:
+    """Renders a crisp 1200x630 RGB PNG using pure Python stdlib (zlib + struct)."""
+    w, h = 1200, 630
+    bg = (26, 29, 35)
+    panel = (34, 38, 46)
+    buf = bytearray(bg * (w * h))
+
+    def fill_rect(x0: int, y0: int, x1: int, y1: int, col: Tuple[int, int, int]) -> None:
+        cx0, cy0 = max(0, x0), max(0, y0)
+        cx1, cy1 = min(w, x1), min(h, y1)
+        if cx0 >= cx1 or cy0 >= cy1:
+            return
+        row_bytes = bytes(col) * (cx1 - cx0)
+        stride = w * 3
+        for yy in range(cy0, cy1):
+            off = yy * stride + cx0 * 3
+            buf[off : off + len(row_bytes)] = row_bytes
+
+    # Card frame & top accent bar
+    fill_rect(48, 44, w - 48, h - 44, panel)
+    fill_rect(48, 44, w - 48, 60, accent_rgb)
+    fill_rect(48, h - 52, w - 48, h - 44, (83, 155, 245))
+
+    y_cursor = 115
+    for text, color, scale in lines:
+        s_up = re.sub(r"[^A-Z0-9 #%:./|-]", "", text.upper())[:42]
+        x_cursor = 92
+        for ch in s_up:
+            glyph = _FONT_5X7.get(ch, _FONT_5X7[" "])
+            for gy, bits in enumerate(glyph):
+                for gx in range(5):
+                    if bits & (1 << (4 - gx)):
+                        px = x_cursor + gx * scale
+                        py = y_cursor + gy * scale
+                        fill_rect(px, py, px + scale, py + scale, color)
+            x_cursor += 6 * scale
+        y_cursor += 7 * scale + 36
+
+    # Encode scanlines with filter byte 0
+    stride = w * 3
+    raw_rows = bytearray()
+    for yy in range(h):
+        raw_rows.append(0)
+        raw_rows.extend(buf[yy * stride : (yy + 1) * stride])
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    idat = zlib.compress(bytes(raw_rows), level=6)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
+
+
+def render_pick_og_svg(pick: Dict[str, Any], stats: Dict[str, Any]) -> str:
+    st = str(pick.get("settlement_status") or "pending").lower()
+    locked, _ = is_pick_locked(pick)
+    badge_col = {"hit": "#22c55e", "miss": "#e05260", "push": "#ffd166"}.get(st, "#539bf5")
+    st_ko = SETTLEMENT_LABELS_KO.get(st, "채점 대기")
+    if st == "pending":
+        st_ko = "킥오프 잠금 · 채점 대기" if locked else "킥오프 전 사전 등록"
+    f_score = f" ({pick['final_score']})" if pick.get("final_score") else ""
+    l_hash = str(pick.get("ledger_hash") or hashlib.sha256(str(pick["id"]).encode()).hexdigest()[:12])[:12]
+    lg_ko = qp.ALLOWED_LEAGUES.get(str(pick.get("league") or ""), str(pick.get("league") or "SPORTIQ"))
+    p_lbl = qp.PICK_CHOICES.get(str(pick.get("pick_code") or ""), str(pick.get("pick_code") or ""))
+    rec_txt = (
+        f"실측 {stats['settled_total']}전 {stats['hits']}적중 ({stats['hit_rate_pct']}%)"
+        if stats.get("hit_rate_pct") is not None
+        else f"실측 정산 대기 {stats.get('pending', 1)}건 (0전 출발)"
+    )
+    _esc = lambda x: html.escape(str(x or ""), quote=True)  # noqa: E731
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#1a1d23"/>
+  <rect x="44" y="40" width="1112" height="550" rx="24" fill="#22262e" stroke="#343a46" stroke-width="2"/>
+  <rect x="44" y="40" width="1112" height="12" fill="{badge_col}"/>
+  <text x="90" y="112" fill="#539bf5" font-family="Pretendard, sans-serif" font-size="26" font-weight="800">SportIQ 실측 승부예측 원장 · PICK #{_esc(pick['id'])}</text>
+  <rect x="830" y="78" width="280" height="48" rx="24" fill="{badge_col}"/>
+  <text x="970" y="110" fill="#14161b" font-family="Pretendard, sans-serif" font-size="22" font-weight="800" text-anchor="middle">{_esc(st_ko + f_score)}</text>
+  <text x="90" y="185" fill="#ffd166" font-family="Pretendard, sans-serif" font-size="28" font-weight="700">[{_esc(lg_ko)}] {_esc(pick.get('match_label', '')[:36])} · 선택: {_esc(p_lbl)}</text>
+  <text x="90" y="250" fill="#f6f8fb" font-family="Pretendard, sans-serif" font-size="38" font-weight="800">{_esc(str(pick.get('headline', ''))[:34])}</text>
+  <text x="90" y="330" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">① {_esc(str(pick.get('line1_reason', ''))[:44])}</text>
+  <text x="90" y="382" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">② {_esc(str(pick.get('line2_factor', ''))[:44])}</text>
+  <text x="90" y="434" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">③ {_esc(str(pick.get('line3_pick', ''))[:44])}</text>
+  <line x1="90" y1="482" x2="1110" y2="482" stroke="#343a46" stroke-width="2"/>
+  <text x="90" y="534" fill="#aeb8c7" font-family="Pretendard, sans-serif" font-size="22">작성: {_esc(pick.get('author_name', ''))} ({_esc(rec_txt)})</text>
+  <text x="1110" y="534" fill="#8ec0ff" font-family="monospace" font-size="21" text-anchor="end">SHA256 #{_esc(l_hash)} · billnojay.com</text>
+</svg>"""
+
+
+@router.get("/og/picks/{pick_id}.svg")
+def serve_pick_og_svg(pick_id: int) -> Response:
+    ensure_ledger_schema()
+    settle_pending_picks(force=False)
+    pick, _, _ = qp.get_pick_with_comments(pick_id, increment_view=False)
+    if not pick or pick.get("status") != "active":
+        raise HTTPException(status_code=404, detail="Not found")
+    stats = get_author_verified_stats(str(pick.get("author_slug") or ""))
+    svg = render_pick_og_svg(pick, stats)
+    return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})
+
+
+@router.get("/og/picks/{pick_id}.png")
+def serve_pick_og_png(pick_id: int) -> Response:
+    ensure_ledger_schema()
+    settle_pending_picks(force=False)
+    pick, _, _ = qp.get_pick_with_comments(pick_id, increment_view=False)
+    if not pick or pick.get("status") != "active":
+        raise HTTPException(status_code=404, detail="Not found")
+    st = str(pick.get("settlement_status") or "pending").lower()
+    locked, _ = is_pick_locked(pick)
+    accent = {"hit": (34, 197, 94), "miss": (224, 82, 96), "push": (255, 209, 102)}.get(st, (83, 155, 245))
+    st_en = {"hit": "VERIFIED HIT", "miss": "SETTLED MISS", "push": "SETTLED PUSH", "ungraded": "UNGRADED"}.get(
+        st, "LOCKED IN-PLAY" if locked else "PRE-KICKOFF STAMPED"
+    )
+    l_hash = str(pick.get("ledger_hash") or hashlib.sha256(str(pick["id"]).encode()).hexdigest()[:12])[:12]
+    stats = get_author_verified_stats(str(pick.get("author_slug") or ""))
+    rec_en = (
+        f"RECORD {stats['hits']}W-{stats['misses']}L ({stats['hit_rate_pct']}%)"
+        if stats.get("hit_rate_pct") is not None
+        else f"PENDING {stats.get('pending', 1)} PICKS"
+    )
+    score_en = f" | FT {pick['final_score']}" if pick.get("final_score") else ""
+    png = _build_og_png_bytes(
+        [
+            (f"SPORTIQ VERIFIED PICK #{pick_id}", (83, 155, 245), 6),
+            (f"{st_en}{score_en}", accent, 7),
+            (f"LEAGUE: {pick.get('league', 'SPORT')} | PICK: {pick.get('pick_code', 'HOME')}", (246, 248, 251), 5),
+            (rec_en, (255, 209, 102), 5),
+            (f"HASH #{l_hash} | BILLNOJAY.COM", (174, 184, 199), 4),
+        ],
+        accent_rgb=accent,
+    )
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
+
+
+@router.get("/og/author/{author_slug}.png")
+def serve_author_og_png(author_slug: str) -> Response:
+    ensure_ledger_schema()
+    settle_pending_picks(force=False)
+    slug = urllib.parse.unquote(author_slug or "").strip().lower()
+    picks = qp.list_recent_picks(author_slug=slug, limit=5)
+    if not picks:
+        raise HTTPException(status_code=404, detail="Not found")
+    stats = get_author_verified_stats(slug)
+    rec_line = (
+        f"HIT RATE {stats['hit_rate_pct']}% ({stats['hits']}W-{stats['misses']}L)"
+        if stats.get("hit_rate_pct") is not None
+        else f"0 SETTLED | {stats['pending']} PENDING"
+    )
+    png = _build_og_png_bytes(
+        [
+            ("SPORTIQ VERIFIED AUTHOR LEDGER", (83, 155, 245), 6),
+            (rec_line, (34, 197, 94), 6),
+            (f"TOTAL ACTIVE PICKS: {len(picks)}+", (246, 248, 251), 5),
+            ("PRE-KICKOFF LOCKED | AUTO SETTLED", (255, 209, 102), 4),
+            ("BILLNOJAY.COM/PICKS", (174, 184, 199), 4),
+        ],
+        accent_rgb=(83, 155, 245),
+    )
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=60"})
+
+
+# ---------------------------------------------------------------------------
+# 6. HTML Badge & Certification Card Helpers for `sportiq_quick_picks.py`
+# ---------------------------------------------------------------------------
+def ledger_badges_html(pick: Dict[str, Any]) -> str:
+    st = str(pick.get("settlement_status") or "pending").lower()
+    locked, _ = is_pick_locked(pick)
+    _e = qp._e
+    if st == "hit":
+        sc = f" ({_e(pick.get('final_score'))})" if pick.get("final_score") else ""
+        st_badge = f'<span class="badge" style="background:rgba(34,197,94,.18);border-color:#22c55e;color:#4ade80">✓ 적중{sc}</span>'
+    elif st == "miss":
+        sc = f" ({_e(pick.get('final_score'))})" if pick.get("final_score") else ""
+        st_badge = f'<span class="badge" style="background:rgba(224,82,96,.18);border-color:#e05260;color:#fda4af">✕ 미적중{sc}</span>'
+    elif st in ("push", "ungraded"):
+        lbl = SETTLEMENT_LABELS_KO.get(st, st)
+        st_badge = f'<span class="badge">{_e(lbl)}</span>'
+    else:
+        st_badge = (
+            '<span class="badge" style="border-color:#539bf5;color:#8ec0ff">🔒 킥오프 잠금 · 자동채점 대기</span>'
+            if locked
+            else '<span class="badge">⏳ 킥오프 전 (수정 가능)</span>'
+        )
+    lh = str(pick.get("ledger_hash") or "")[:8]
+    hash_badge = f'<span class="badge" style="color:#aeb8c7">원장 #{_e(lh)}</span>' if lh else ""
+    return st_badge + hash_badge
+
+
+def author_summary_banner_html(author_slug: str) -> str:
+    stats = get_author_verified_stats(author_slug)
+    _e = qp._e
+    if stats["hit_rate_pct"] is not None:
+        txt = (
+            f"실측 정산 {stats['settled_total']}전 {stats['hits']}적중 {stats['misses']}미적중 "
+            f"(실측 적중률 <strong>{_e(stats['hit_rate_pct'])}%</strong>) · 대기 {stats['pending']}건"
+        )
+    else:
+        txt = f"실측 정산 완료 0전 · 종료 스코어 자동 채점 대기 {stats['pending']}건 (가짜 시드 적중률 미표시)"
+    return (
+        '<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#161920;border:1px solid #343a46;font-size:.86rem;color:#d2dae6">'
+        f"🛡️ <strong>킥오프 잠금 · 자동 채점 실측 원장</strong>: {txt}</div>"
+    )
+
+
+def pick_certification_card_section_html(pick: Dict[str, Any]) -> str:
+    pid = pick.get("id")
+    if not pid:
+        return ""
+    _e = qp._e
+    share_url = f"{SITE}/picks/{pid}"
+    return (
+        '<section class="card" aria-labelledby="qpCertHeading">'
+        '<h2 id="qpCertHeading">🛡️ 실측 전적 인증 카드 · 외부 커뮤니티 공유</h2>'
+        '<p class="sub" style="margin-bottom:10px">킥오프 시각 기준 위변조 방지 해시와 종료 스코어 자동 채점 상태가 기록된 인증 카드입니다.</p>'
+        f'<div style="border-radius:12px;overflow:hidden;border:1px solid #343a46;margin-bottom:10px"><img src="/og/picks/{_e(pid)}.svg" alt="실측 전적 인증 카드" style="display:block;width:100%;height:auto" loading="lazy" /></div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="btn-ghost" id="qpCopyCertBtn" data-share-url="{_e(share_url)}">🔗 인증 픽 주소 복사하기</button>'
+        f'<span id="qpCopyCertMsg" class="sub" style="font-size:.82rem"></span></div>'
+        "<script>(function(){var b=document.getElementById('qpCopyCertBtn'),m=document.getElementById('qpCopyCertMsg');if(!b)return;"
+        "b.addEventListener('click',function(){var u=b.getAttribute('data-share-url');"
+        "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){m.style.color='#22c55e';m.textContent='인증 링크가 복사되었습니다.';});}"
+        "else{m.textContent=u;}});})();</script></section>"
+    )

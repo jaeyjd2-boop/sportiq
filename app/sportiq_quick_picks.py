@@ -280,12 +280,25 @@ def _today_match_chips() -> List[Tuple[str, str]]:
 
 
 def create_pick_record(data: Dict[str, Any]) -> int:
-    _ensure_tables()
-    payload = {**data, "created_at": _now_kst_iso()}
+    from app import sportiq_pick_ledger as pl
+    pl.ensure_ledger_schema()
+    now_iso = _now_kst_iso()
+    l_hash = pl.compute_ledger_hash(
+        str(data["league"]), str(data["match_label"]), str(data["pick_code"]),
+        str(data["line1_reason"]), str(data["line2_factor"]), str(data["line3_pick"]), now_iso
+    )
+    payload = {
+        "match_key": data.get("match_key"),
+        "kickoff_at": data.get("kickoff_at"),
+        "settlement_status": "pending",
+        "ledger_hash": l_hash,
+        **data,
+        "created_at": now_iso,
+    }
     with _db_tx() as ctx:
         row = _q_one(ctx, """INSERT INTO quick_picks
-            (league,match_label,pick_code,confidence,headline,line1_reason,line2_factor,line3_pick,author_name,author_slug,pin_hash,created_at)
-            VALUES (:league,:match_label,:pick_code,:confidence,:headline,:line1_reason,:line2_factor,:line3_pick,:author_name,:author_slug,:pin_hash,:created_at)
+            (league,match_label,pick_code,confidence,headline,line1_reason,line2_factor,line3_pick,author_name,author_slug,pin_hash,created_at,match_key,kickoff_at,settlement_status,ledger_hash)
+            VALUES (:league,:match_label,:pick_code,:confidence,:headline,:line1_reason,:line2_factor,:line3_pick,:author_name,:author_slug,:pin_hash,:created_at,:match_key,:kickoff_at,:settlement_status,:ledger_hash)
             RETURNING id""", payload)
         return int(row["id"])  # type: ignore[index]
 
@@ -344,13 +357,17 @@ def toggle_like_record(pick_id: int, voter_hash: str) -> Tuple[bool, int]:
 
 
 def soft_delete_pick_record(pick_id: int, pin: str) -> None:
-    _ensure_tables()
+    from app import sportiq_pick_ledger as pl
+    pl.ensure_ledger_schema()
     with _db_tx() as ctx:
-        row = _q_one(ctx, "SELECT pin_hash, status FROM quick_picks WHERE id = :id", {"id": pick_id})
+        row = _q_one(ctx, "SELECT * FROM quick_picks WHERE id = :id", {"id": pick_id})
         if not row or row["status"] != "active":
             raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
         if not _verify_pin(pin, str(row["pin_hash"])):
             raise HTTPException(status_code=403, detail="4자리 PIN 번호가 일치하지 않습니다.")
+        locked, reason = pl.is_pick_locked(row)
+        if locked:
+            raise HTTPException(status_code=423, detail=reason)
         _q_exec(ctx, "UPDATE quick_picks SET status = 'deleted', updated_at = :ua WHERE id = :id", {"ua": _now_kst_iso(), "id": pick_id})
 
 
@@ -427,7 +444,7 @@ _GA4_SNIPPET = (
 )
 
 
-def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robots: str, ld_blocks: List[Dict[str, Any]], body_html: str, og_type: str = "website") -> str:
+def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robots: str, ld_blocks: List[Dict[str, Any]], body_html: str, og_type: str = "website", og_image: str = "") -> str:
     canonical_url = f"{SITE}{canonical_path}"
     ld_scripts = "\n  ".join(_serialize_ld(b) for b in ld_blocks)
     gsc_token = os.environ.get("GOOGLE_SITE_VERIFICATION", "5y6CyxixambA3NZ-cMgYxaAci0L-0c8ksCl9H-nPVUk").strip()
@@ -437,11 +454,11 @@ def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robo
         f'  <title>{_e(title)}</title>\n  <meta name="description" content="{_e(description)}" />\n  <meta name="robots" content="{_e(robots)}" />\n  {gsc_meta}\n'
         f'  <link rel="canonical" href="{_e(canonical_url)}" />\n  <meta property="og:type" content="{_e(og_type)}" />\n  <meta property="og:site_name" content="SportIQ" />\n'
         f'  <meta property="og:locale" content="ko_KR" />\n  <meta property="og:title" content="{_e(title)}" />\n  <meta property="og:description" content="{_e(description)}" />\n'
-        f'  <meta property="og:url" content="{_e(canonical_url)}" />\n  <meta property="og:image" content="{SITE}/og-cover.png?v=28" />\n  <meta name="twitter:card" content="summary_large_image" />\n'
-        f'  <meta name="twitter:title" content="{_e(title)}" />\n  <meta name="twitter:description" content="{_e(description)}" />\n  <meta name="twitter:image" content="{SITE}/og-cover.png?v=28" />\n'
+        f'  <meta property="og:url" content="{_e(canonical_url)}" />\n  <meta property="og:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n  <meta name="twitter:card" content="summary_large_image" />\n'
+        f'  <meta name="twitter:title" content="{_e(title)}" />\n  <meta name="twitter:description" content="{_e(description)}" />\n  <meta name="twitter:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n'
         f'  <meta name="theme-color" content="#539bf5" />\n  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n  <style>{_SSR_CSS}</style>\n  {ld_scripts}\n</head>\n<body>\n'
         '  <header class="top-nav"><div class="inner"><a class="brand" href="/"><span class="brand-dot"></span>SportIQ</a><nav class="nav-links" aria-label="주요 메뉴">'
-        '<a href="/">홈</a><a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a class="active" href="/picks">3줄 퀵 픽</a></nav></div></header>\n'
+        '<a href="/">홈</a><a href="/matches">매치 허브</a><a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a class="active" href="/picks">3줄 퀵 픽</a><a href="/tools">예측 도구</a></nav></div></header>\n'
         f'  <main class="wrap">{body_html}</main>\n'
         '  <footer class="wrap" style="border-top:1px solid #343a46;color:#aeb8c7;font-size:.82rem;padding-bottom:32px">'
         'SportIQ 3줄 퀵 픽 커뮤니티 · 가입 없이 닉네임으로 쓰며, 4자리 PIN은 단방향 해시(PBKDF2)로만 저장됩니다. <a href="/">홈</a> · <a href="/livescore">라이브스코어</a> · <a href="/standings">리그 순위표</a> · <a href="/privacy">개인정보처리방침</a></footer>\n</body>\n</html>\n'
@@ -483,7 +500,7 @@ def _pick_card_html(p: Dict[str, Any]) -> str:
     lg_name, pick_label = ALLOWED_LEAGUES.get(p["league"], p["league"]), PICK_CHOICES.get(p["pick_code"], p["pick_code"])
     author_href = f"/picks/author/{urllib.parse.quote(str(p['author_slug']), safe='')}"
     return (
-        f'<article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(p["match_label"])}</span><span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span></div>'
+        f'<article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(p["match_label"])}</span><span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(p)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
         f'<div class="meta-row"><span>작성자 <a href="{_e(author_href)}">{_e(p["author_name"])}</a> · {_e(_fmt_kst_human(p["created_at"]))}</span><span>공감 {int(p.get("likes_count") or 0)} · 댓글 {int(p.get("comments_count") or 0)} · 조회 {int(p.get("views_count") or 0)}</span></div></article>'
@@ -570,6 +587,8 @@ class QuickPickCreateIn(BaseModel):
     author_name: str
     pin: str
     website: str = ""
+    match_key: str = ""
+    kickoff_at: str = ""
 
 
 class QuickPickCommentIn(BaseModel):
@@ -590,6 +609,10 @@ def ssr_picks_hub(request: Request):
     # ?match= comes from "이 경기 3줄 픽 쓰기" links (live-score modal, 경기판, ergrow): fill the composer
     # and jump to it. Pages with a query are noindex, so this adds no duplicate pages.
     prefill = re.sub(r"\s+", " ", request.query_params.get("match") or "").strip()[:120]
+    try:
+        from app import sportiq_pick_ledger as _pl_hub; _pl_hub.settle_pending_picks(force=False)
+    except Exception:
+        pass
     picks = list_recent_picks(league=active_lg, limit=25)
     chips = [f'<a class="filter-chip{" active" if not active_lg else ""}" href="/picks">전체 리그</a>'] + [f'<a class="filter-chip{" active" if active_lg == c else ""}" href="/picks?league={c}">{_e(n)}</a>' for c, n in ALLOWED_LEAGUES.items()]
     cards = "".join(_pick_card_html(p) for p in picks) or '<div class="card"><p class="sub">아직 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측 퀵 픽을 남겨 보세요!</p></div>'
@@ -610,13 +633,19 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     display_name, has_query = picks[0]["author_name"], len(request.query_params) > 0
     profile_ld = {"@context": "https://schema.org", "@type": "ProfilePage", "url": f"{SITE}{canon_path}", "mainEntity": {"@type": "Person", "name": display_name, "url": f"{SITE}{canon_path}", "agentInteractionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/WriteAction", "userInteractionCount": len(picks)}}}
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (display_name, f"{SITE}{canon_path}")])
-    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p></div>' + "".join(_pick_card_html(p) for p in picks)
-    html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile")
+    from app import sportiq_pick_ledger as _pl_au
+    _pl_au.settle_pending_picks(force=False)
+    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + "".join(_pick_card_html(p) for p in picks)
+    html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
 
 
 @router.api_route("/picks/{pick_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def ssr_pick_detail_page(pick_id: int, request: Request):
+    try:
+        from app import sportiq_pick_ledger as _pl_dt; _pl_dt.settle_pending_picks(force=False)
+    except Exception:
+        pass
     pick, comments, author_total = get_pick_with_comments(pick_id, increment_view=(request.method == "GET" and not request.query_params))
     canon_path = f"/picks/{pick_id}"
     if not pick or pick.get("status") != "active":
@@ -628,12 +657,12 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     author_href = f"/picks/author/{urllib.parse.quote(str(pick['author_slug']), safe='')}"
     comments_html = "".join(f'<div id="comment-{c["id"]}" style="border-top:1px solid #343a46;padding:12px 0"><div style="font-size:.82rem;color:#9aa1ac;margin-bottom:4px"><strong style="color:#f3f5f7">{_e(c["author_name"])}</strong> · {_e(_fmt_kst_human(c["created_at"]))}</div><div style="font-size:.93rem">{_e(c["body"])}</div></div>' for c in comments) or '<p class="sub" style="padding:8px 0">첫 번째 의견 댓글을 남겨 보세요.</p>'
     detail_body = (
-        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(pick["match_label"])}</span><span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span></div>'
+        f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span><span class="badge">{_e(pick["match_label"])}</span><span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{__import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html"]).ledger_badges_html(pick)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(pick["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(pick["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(pick["line3_pick"])}</li></ul>'
         f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>'
         '<div style="display:flex;align-items:center;gap:6px"><input id="qpDelPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" style="width:105px;padding:7px 9px;font-size:.82rem" /><button type="button" class="btn-ghost" id="qpDelBtn">글 삭제</button></div></div><div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
-        + _pick_sister_html(pick) +
+        + __import__("app.sportiq_pick_ledger", fromlist=["pick_certification_card_section_html"]).pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
         f'<section class="card" aria-labelledby="qpCommentsHeading"><h2 id="qpCommentsHeading">💬 매치업 토론 댓글 ({len(comments)})</h2><div id="qpCommentList">{comments_html}</div>'
         '<form id="qpCommentForm" style="margin-top:14px;border-top:1px solid #343a46;padding-top:14px" novalidate><input type="text" name="website" class="hp-trap" tabindex="-1" autocomplete="off" /><div class="grid-2" style="margin-bottom:8px"><input id="qpCmtAuthor" class="inp" type="text" maxlength="20" placeholder="닉네임 (2~20자)" required /><input id="qpCmtPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" required /></div>'
         '<textarea id="qpCmtBody" class="inp" rows="2" maxlength="450" placeholder="경기에 대한 추가 의견이나 반론을 남겨 주세요." required style="margin-bottom:8px"></textarea><button type="submit" class="btn-primary">댓글 등록</button><div id="qpCmtMsg" class="toast-msg" role="status"></div></form></section>'
@@ -643,14 +672,14 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     )
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (pick["headline"], f"{SITE}{canon_path}")])
     forum_ld = build_discussion_forum_jsonld(pick, comments, author_post_count=author_total)
-    html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{pick['headline']} | SportIQ 3줄 퀵 픽", description=desc, robots=INDEX_ROBOTS if indexable else NOINDEX, ld_blocks=[crumbs, forum_ld], body_html=detail_body, og_type="article")
+    html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{pick['headline']} | SportIQ 3줄 퀵 픽", description=desc, robots=INDEX_ROBOTS if indexable else NOINDEX, ld_blocks=[crumbs, forum_ld], body_html=detail_body, og_type="article", og_image=f"{SITE}/og/picks/{pick_id}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "public, max-age=30"} if indexable else {"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX})
 
 
 @router.get("/api/picks")
 def api_list_quick_picks(league: str = "", limit: int = 25):
     rows = list_recent_picks(league=league, limit=max(1, min(60, int(limit or 25))))
-    return {"ok": True, "items": [{"id": r["id"], "league": r["league"], "match_label": r["match_label"], "pick_code": r["pick_code"], "confidence": r["confidence"], "headline": r["headline"], "line1_reason": r["line1_reason"], "line2_factor": r["line2_factor"], "line3_pick": r["line3_pick"], "author_name": r["author_name"], "author_slug": r["author_slug"], "likes_count": r["likes_count"], "comments_count": r["comments_count"], "views_count": r["views_count"], "created_at": r["created_at"], "url": f"/picks/{r['id']}", "indexable": is_indexable_pick(r)} for r in rows]}
+    return {"ok": True, "items": [{"id": r["id"], "league": r["league"], "match_label": r["match_label"], "pick_code": r["pick_code"], "confidence": r["confidence"], "headline": r["headline"], "line1_reason": r["line1_reason"], "line2_factor": r["line2_factor"], "line3_pick": r["line3_pick"], "author_name": r["author_name"], "author_slug": r["author_slug"], "likes_count": r["likes_count"], "comments_count": r["comments_count"], "views_count": r["views_count"], "created_at": r["created_at"], "settlement_status": r.get("settlement_status") or "pending", "final_score": r.get("final_score"), "kickoff_at": r.get("kickoff_at"), "ledger_hash": r.get("ledger_hash"), "url": f"/picks/{r['id']}", "indexable": is_indexable_pick(r)} for r in rows]}
 
 
 @router.post("/api/picks")
@@ -670,7 +699,9 @@ def api_create_quick_pick(payload: QuickPickCreateIn, request: Request):
         raise HTTPException(status_code=400, detail="매치업·닉네임 및 3줄 항목을 모두 입력해 주세요.")
     conf = max(1, min(5, int(payload.confidence or 4)))
     raw_head = _clean_line(payload.headline or "", 160) or f"[{ALLOWED_LEAGUES[lg]}] {match_lbl} — {PICK_CHOICES[pcode]} 3줄 퀵 픽 ({author})"
-    record = {"league": lg, "match_label": match_lbl, "pick_code": pcode, "confidence": conf, "headline": raw_head, "line1_reason": l1, "line2_factor": l2, "line3_pick": l3, "author_name": author, "author_slug": _author_slug(author), "pin_hash": _hash_pin(pin_str)}
+    from app import sportiq_pick_ledger as pl
+    bound_mkey, bound_ko = pl.bind_pick_to_live_match(lg, match_lbl, payload.match_key, payload.kickoff_at)
+    record = {"league": lg, "match_label": match_lbl, "pick_code": pcode, "confidence": conf, "headline": raw_head, "line1_reason": l1, "line2_factor": l2, "line3_pick": l3, "author_name": author, "author_slug": _author_slug(author), "pin_hash": _hash_pin(pin_str), "match_key": bound_mkey, "kickoff_at": bound_ko}
     new_id = create_pick_record(record)
     return JSONResponse(status_code=201, content={"ok": True, "id": new_id, "url": f"/picks/{new_id}", "canonical_url": f"{SITE}/picks/{new_id}", "indexable": is_indexable_pick({**record, "status": "active"})})
 

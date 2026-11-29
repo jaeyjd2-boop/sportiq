@@ -1,0 +1,1016 @@
+"""SportIQ Top 1% Upgrade — Stages 1 to 3 (`app/sportiq_pro_hub.py`).
+
+Implements on billnojay.com (zero odds/winnings calculators, full /privacy &
+Pretendard Variable SSR parity via sportiq_seo._page):
+  Stage 1 (Trust & SEO Cleanup):
+    - /api/pro-hub/real-metrics: honest 0-base DB counters (no fake 74.2% or 28,750 seeds)
+    - sanitize_sport_tactical_terms(): sport-specific tactical vocabulary (no soccer-only
+      "역습 효율" on NBA/KBL/NFL/MLB/KBO/KOVO/NHL)
+  Stage 2 (Root 2-Tier Funnel Compression & /tools/* Standalone SSR Pages):
+    - /api/pro-hub/enhancer.js: Top-3 Bowling-Pin Matchroom + honest DB counters above
+      the fold on /, collapsing secondary #tab-lab widgets behind an accordion
+    - /tools, /tools/win-expectancy (/tools/calculator alias), /tools/simulator,
+      /tools/tactical-board standalone SSR pages
+  Stage 3 (Canonical /match/{slug} SSR Match Hub & Bowling-Pin Top 3):
+    - /matches directory + /match/{match_slug} permanent SSR pages with SportsEvent JSON-LD,
+      honest 0-base fan voting (POST /api/pro-hub/match-vote), and linked /picks entries
+    - /sitemap-matches.xml & sitemap_match_entries() for sportiq_seo
+"""
+from __future__ import annotations
+
+import hashlib
+import html
+import os
+import re
+import sqlite3
+import time
+import urllib.parse
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
+
+from app import sportiq_seo as seo
+
+KST = timezone(timedelta(hours=9))
+SITE = seo.SITE
+
+router = APIRouter(tags=["sportiq-pro-hub"])
+
+
+# ---------------------------------------------------------------------------
+# 1. SQLite Helper (shares SPORTIQ_LOUNGE_DB with WAL + busy_timeout=5000)
+# ---------------------------------------------------------------------------
+def _db_path() -> str:
+    return (
+        os.environ.get("SPORTIQ_PRO_HUB_DB")
+        or os.environ.get("SPORTIQ_LOUNGE_DB")
+        or "/tmp/sportiq_lounge.db"
+    )
+
+
+@contextmanager
+def _hub_conn(write: bool = False) -> Iterator[sqlite3.Connection]:
+    path = _db_path()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    conn = sqlite3.connect(path, timeout=10.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout = 5000")
+        conn.execute("PRAGMA journal_mode = WAL")
+        yield conn
+        if write:
+            conn.commit()
+    except Exception:
+        if write:
+            conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _init_tables() -> None:
+    with _hub_conn(write=True) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS pro_hub_matches (
+                match_key TEXT PRIMARY KEY,
+                slug TEXT NOT NULL UNIQUE,
+                sport TEXT NOT NULL,
+                league TEXT NOT NULL,
+                home_team TEXT NOT NULL,
+                away_team TEXT NOT NULL,
+                home_score TEXT DEFAULT '',
+                away_score TEXT DEFAULT '',
+                state TEXT DEFAULT 'pre',
+                status_text TEXT DEFAULT '예정',
+                kickoff_kst TEXT DEFAULT '',
+                match_date TEXT NOT NULL,
+                updated_at REAL NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_pro_hub_matches_date ON pro_hub_matches(match_date DESC, updated_at DESC)"
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS pro_hub_match_votes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                match_key TEXT NOT NULL,
+                voter_hash TEXT NOT NULL,
+                choice TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                UNIQUE(match_key, voter_hash)
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_pro_hub_votes_match ON pro_hub_match_votes(match_key)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# 2. Stage 1 — Sport Vocabulary Profile & Honest Real-DB Metrics
+# ---------------------------------------------------------------------------
+_NON_SOCCER_PROFILES: List[Tuple[Tuple[str, ...], str, List[str]]] = [
+    (
+        ("nba", "kbl", "wkbl", "wnba", "농구", "basketball", "euroleague"),
+        "트랜지션 페이스와 외곽 3점슛 효율",
+        [
+            "초반 트랜지션 페이스 주도권 및 세컨드 유닛 득점 마진",
+            "페인트존 수비 리바운드 단속과 코너 3점슛 성공률",
+            "주전 가드진 픽앤롤 전개 효율 및 4쿼터 클러치 자유투 관리",
+        ],
+    ),
+    (
+        ("nfl", "미식축구", "american_football", "american football"),
+        "레드존 터치다운 효율과 턴오버 마진",
+        [
+            "쿼터백 포켓 보호와 플레이액션 패스 성공률",
+            "레드존 진입 시 터치다운 전환율 및 서드다운 컨버전 효율",
+            "수비 프런트 압박 강도와 턴오버 마진 관리",
+        ],
+    ),
+    (
+        ("mlb", "kbo", "npb", "야구", "baseball"),
+        "선발 이닝 소화력과 필승조 불펜 매치업",
+        [
+            "선발 투수 초구 스트라이크 비율 및 5이닝 이후 투구수 관리",
+            "상위 타선 출루율과 득점권 장타 생산력",
+            "후반 필승조 불펜 연투 피로도 및 좌우 타자 상성",
+        ],
+    ),
+    (
+        ("kovo", "v-리그", "v리그", "배구", "volleyball"),
+        "서브 리시브 효율과 사이드아웃 결정력",
+        [
+            "강서브 구간 리시브 효율 유지 및 중앙 속공 배분 비율",
+            "주포 오픈 공격 성공률과 상대 유효 블로킹 견제",
+            "세트 후반 20점 이후 범실 관리와 연속 브레이크 흐름",
+        ],
+    ),
+    (
+        ("nhl", "하키", "아이스하키", "hockey"),
+        "파워플레이 전환율과 골리 세이브율",
+        [
+            "5대5 이븐 스트렝스 점유 흐름 및 블루라인 진입 효율",
+            "파워플레이·페널티킬 특수 상황 득실 마진",
+            "선발 골리 세이브율 및 원정 백투백 체력 변수",
+        ],
+    ),
+]
+
+_SOCCER_CHECKPOINTS = [
+    "중원 빌드업 압박 강도와 하프스페이스 침투 타이밍",
+    "측면 풀백 오버래핑 배후 공간 커버 및 공수 전환 속도",
+    "세트피스 공중볼 경합 우위와 후반 교체 자원 기동력",
+]
+
+
+def detect_sport_profile(sport_or_league: str) -> Tuple[str, str, List[str]]:
+    low = (sport_or_league or "").lower()
+    for kws, focus, pts in _NON_SOCCER_PROFILES:
+        if any(k in low for k in kws):
+            return kws[0], focus, pts
+    return "soccer", "공수 전환 밸런스와 측면 공간 활용", _SOCCER_CHECKPOINTS
+
+
+def sanitize_sport_tactical_terms(text: str, sport_or_league: str = "") -> str:
+    if not text:
+        return text
+    sport_key, replacement, _ = detect_sport_profile(f"{sport_or_league} {text[:200]}")
+    if sport_key == "soccer":
+        return text
+    out = text
+    for soccer_only in ("역습 효율", "하프스페이스 침투", "오프사이드 트랩", "측면 크로스 전개"):
+        if soccer_only in out:
+            out = out.replace(soccer_only, replacement)
+    return out
+
+
+def _safe_count(conn: sqlite3.Connection, table: str, where_clause: str = "") -> int:
+    exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+        (table,),
+    ).fetchone()
+    if not exists:
+        return 0
+    sql = f"SELECT COUNT(*) FROM {table}" + (f" WHERE {where_clause}" if where_clause else "")
+    row = conn.execute(sql).fetchone()
+    return int(row[0] if row and row[0] is not None else 0)
+
+
+def collect_honest_real_metrics() -> Dict[str, Any]:
+    quick_picks = 0
+    member_posts = 0
+    match_votes = 0
+    cheers = 0
+    try:
+        from app import sportiq_quick_picks as qp
+        picks = qp.list_recent_picks(limit=200) or []
+        quick_picks = len(picks)
+    except Exception:
+        pass
+
+    try:
+        _init_tables()
+        with _hub_conn(write=False) as conn:
+            quick_picks = max(quick_picks, _safe_count(conn, "sportiq_quick_picks"))
+            member_posts = _safe_count(
+                conn,
+                "community_member_posts",
+                "id NOT LIKE 'seed-%' AND id NOT LIKE 'auto-%'",
+            )
+            match_votes = _safe_count(conn, "pro_hub_match_votes")
+            cheers = _safe_count(conn, "cheers", "CAST(id AS TEXT) NOT LIKE 'seed-%'")
+    except Exception:
+        pass
+
+    return {
+        "ok": True,
+        "mode": "real_db_verified",
+        "quick_picks_count": quick_picks,
+        "member_posts_count": member_posts,
+        "match_votes_count": match_votes,
+        "cheers_count": cheers,
+        "updated_kst": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
+    }
+
+
+@router.get("/api/pro-hub/real-metrics")
+def api_real_metrics() -> Dict[str, Any]:
+    return collect_honest_real_metrics()
+
+
+# ---------------------------------------------------------------------------
+# 3. Stage 3 — Match Harvesting, Persistence & Bowling-Pin Top 3
+# ---------------------------------------------------------------------------
+_BOWLING_PIN_WEIGHTS: List[Tuple[Tuple[str, ...], int]] = [
+    (("k리그1", "k리그", "kleague", "k league"), 100),
+    (("epl", "프리미어리그", "premier league"), 96),
+    (("nba",), 94),
+    (("ucl", "챔피언스리그", "champions league"), 90),
+    (("라리가", "laliga", "분데스리가", "bundesliga", "세리에", "serie a"), 84),
+    (("kbl", "wkbl", "kovo", "v-리그", "kbo", "mlb", "nfl", "nhl"), 80),
+]
+
+
+def _slug_token(raw: str, fallback: str = "team") -> str:
+    s = (raw or "").strip().lower()
+    s = re.sub(r"[^a-z0-9가-힣]+", "-", s).strip("-")
+    return s[:28].strip("-") or fallback
+
+
+def build_canonical_match_slug(match_date: str, league: str, home: str, away: str, match_key: str) -> str:
+    short_h = hashlib.sha1(match_key.encode("utf-8")).hexdigest()[:8]
+    dt_s = re.sub(r"[^0-9-]", "", match_date)[:10] or datetime.now(KST).strftime("%Y-%m-%d")
+    return f"{dt_s}-{_slug_token(league, 'lg')}-{_slug_token(home, 'home')}-vs-{_slug_token(away, 'away')}--{short_h}"
+
+
+def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
+    if not matches:
+        return
+    now_ts = time.time()
+    _init_tables()
+    with _hub_conn(write=True) as conn:
+        for m in matches:
+            if m.get("is_sample"):
+                continue
+            m_key = str(m.get("match_key") or m.get("id") or "").strip()[:80]
+            home = str(m.get("home_team") or m.get("home") or "").strip()
+            away = str(m.get("away_team") or m.get("away") or "").strip()
+            if not m_key or not home or not away:
+                continue
+            m_date = str(m.get("match_date") or datetime.now(KST).strftime("%Y-%m-%d"))[:10]
+            league = str(m.get("league") or m.get("league_full") or "SPORTIQ").strip()
+            sport = str(m.get("sport") or "soccer").strip()
+            slug = m.get("slug") or build_canonical_match_slug(m_date, league, home, away, m_key)
+            st = str(m.get("state") or "pre")
+            hs = str(m.get("home_score") if m.get("home_score") is not None and st in ("in", "post") else (m.get("home_score") if m.get("home_score") not in (None, "") and "home_team" in m else ""))
+            aws = str(m.get("away_score") if m.get("away_score") is not None and st in ("in", "post") else (m.get("away_score") if m.get("away_score") not in (None, "") and "away_team" in m else ""))
+            conn.execute(
+                """
+                INSERT INTO pro_hub_matches (
+                    match_key, slug, sport, league, home_team, away_team,
+                    home_score, away_score, state, status_text, kickoff_kst,
+                    match_date, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(match_key) DO UPDATE SET
+                    home_score = excluded.home_score,
+                    away_score = excluded.away_score,
+                    state = excluded.state,
+                    status_text = excluded.status_text,
+                    kickoff_kst = excluded.kickoff_kst,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    m_key,
+                    slug,
+                    sport,
+                    league,
+                    home,
+                    away,
+                    hs,
+                    aws,
+                    st,
+                    str(m.get("status_text") or m.get("status_badge") or seo.STATE_KO.get(st, "예정")),
+                    str(m.get("kickoff_kst") or m.get("match_dt_kst") or m_date),
+                    m_date,
+                    now_ts,
+                ),
+            )
+
+
+def harvest_live_matches() -> List[Dict[str, Any]]:
+    today_s = datetime.now(KST).strftime("%Y-%m-%d")
+    try:
+        from app import sportiq_datacenter as dc
+        res = dc.get_live_scores(sport="all", league="all", date_offset=0) or {}
+        raw_rows = [
+            r for r in (res.get("matches") or [])
+            if isinstance(r, dict) and not r.get("is_sample")
+        ]
+        prepared = []
+        for idx, r in enumerate(raw_rows):
+            home = str(r.get("home") or "").strip()
+            away = str(r.get("away") or "").strip()
+            if not home or not away:
+                continue
+            lg = str(r.get("league") or r.get("league_full") or "SPORT").strip()
+            mk = str(r.get("id") or f"{today_s}:{lg}:{home}:{away}:{idx}")
+            prepared.append(
+                {
+                    "match_key": mk,
+                    "sport": str(r.get("sport") or "soccer"),
+                    "league": lg,
+                    "home_team": home,
+                    "away_team": away,
+                    "home_score": str(r.get("home_score")) if r.get("state") in ("in", "post") and r.get("home_score") is not None else "",
+                    "away_score": str(r.get("away_score")) if r.get("state") in ("in", "post") and r.get("away_score") is not None else "",
+                    "state": str(r.get("state") or "pre"),
+                    "status_text": str(r.get("status_badge") or seo.STATE_KO.get(str(r.get("state") or "pre"), "예정")),
+                    "kickoff_kst": str(r.get("match_dt_kst") or today_s),
+                    "match_date": today_s,
+                }
+            )
+        if prepared:
+            upsert_matches_to_hub(prepared)
+    except Exception:
+        pass
+    return list_persisted_matches(limit=120)
+
+
+def list_persisted_matches(limit: int = 120) -> List[Dict[str, Any]]:
+    _init_tables()
+    with _hub_conn(write=False) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM pro_hub_matches
+            ORDER BY
+                CASE state WHEN 'in' THEN 0 WHEN 'pre' THEN 1 ELSE 2 END,
+                match_date DESC,
+                updated_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        vrows = conn.execute(
+            "SELECT match_key, choice, COUNT(*) AS cnt FROM pro_hub_match_votes GROUP BY match_key, choice"
+        ).fetchall()
+
+    vmap: Dict[str, Dict[str, int]] = {}
+    for vr in vrows:
+        mk = str(vr["match_key"])
+        vmap.setdefault(mk, {"home": 0, "draw": 0, "away": 0})
+        if vr["choice"] in ("home", "draw", "away"):
+            vmap[mk][vr["choice"]] = int(vr["cnt"])
+
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        vs = vmap.get(d["match_key"], {"home": 0, "draw": 0, "away": 0})
+        d["votes"] = vs
+        d["total_votes"] = vs["home"] + vs["draw"] + vs["away"]
+        d["canonical_path"] = f"/match/{urllib.parse.quote(d['slug'], safe='-._~')}"
+        d["canonical_url"] = f"{SITE}{d['canonical_path']}"
+        out.append(d)
+    return out
+
+
+def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
+    harvest_live_matches()
+    raw = urllib.parse.unquote(match_slug or "").strip()
+    if not raw:
+        return None
+    suffix = raw.split("--")[-1] if "--" in raw else ""
+    with _hub_conn(write=False) as conn:
+        row = conn.execute("SELECT * FROM pro_hub_matches WHERE slug = ? LIMIT 1", (raw,)).fetchone()
+        if not row and suffix and len(suffix) >= 6:
+            row = conn.execute("SELECT * FROM pro_hub_matches WHERE slug LIKE ? LIMIT 1", (f"%--{suffix}",)).fetchone()
+        if not row:
+            row = conn.execute("SELECT * FROM pro_hub_matches WHERE match_key = ? LIMIT 1", (raw,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        vrows = conn.execute(
+            "SELECT choice, COUNT(*) AS cnt FROM pro_hub_match_votes WHERE match_key = ? GROUP BY choice",
+            (d["match_key"],),
+        ).fetchall()
+    vs = {"home": 0, "draw": 0, "away": 0}
+    for vr in vrows:
+        if vr["choice"] in vs:
+            vs[vr["choice"]] = int(vr["cnt"])
+    d["votes"] = vs
+    d["total_votes"] = sum(vs.values())
+    d["canonical_path"] = f"/match/{urllib.parse.quote(d['slug'], safe='-._~')}"
+    d["canonical_url"] = f"{SITE}{d['canonical_path']}"
+    return d
+
+
+def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    pool = matches if matches is not None else harvest_live_matches()
+    if not pool:
+        return []
+
+    def _score(m: Dict[str, Any]) -> Tuple[int, int]:
+        low = f"{m.get('league', '')} {m.get('sport', '')}".lower()
+        tw = 50
+        for kws, w in _BOWLING_PIN_WEIGHTS:
+            if any(k in low for k in kws):
+                tw = w
+                break
+        st = str(m.get("state") or "pre").lower()
+        sw = 30 if st == "in" else (20 if st == "pre" else 5)
+        return (sw + tw, int(m.get("total_votes") or 0))
+
+    ranked = sorted(pool, key=_score, reverse=True)
+    chosen: List[Dict[str, Any]] = []
+    seen_lg = set()
+    for item in ranked:
+        lg = str(item.get("league") or "")
+        if lg not in seen_lg:
+            chosen.append(item)
+            seen_lg.add(lg)
+        if len(chosen) >= 3:
+            break
+    for item in ranked:
+        if len(chosen) >= 3:
+            break
+        if item not in chosen:
+            chosen.append(item)
+    return chosen[:3]
+
+
+@router.get("/api/pro-hub/bowling-pin")
+def api_bowling_pin() -> Dict[str, Any]:
+    items = select_bowling_pin_top3()
+    return {
+        "ok": True,
+        "count": len(items),
+        "items": items,
+    }
+
+
+class MatchVoteIn(BaseModel):
+    match_key: str
+    choice: str
+
+
+@router.post("/api/pro-hub/match-vote")
+def api_cast_match_vote(payload: MatchVoteIn, request: Request) -> Dict[str, Any]:
+    choice = (payload.choice or "").strip().lower()
+    if choice not in ("home", "draw", "away"):
+        raise HTTPException(status_code=400, detail="유효하지 않은 투표 선택입니다.")
+    m_key = (payload.match_key or "").strip()[:80]
+    if not m_key:
+        raise HTTPException(status_code=400, detail="경기 키가 필요합니다.")
+
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    host = xff or (request.client.host if request.client else "anon")
+    ua = (request.headers.get("user-agent") or "")[:120]
+    voter_hash = hashlib.sha256(f"{host}|{ua}|{m_key}".encode("utf-8")).hexdigest()[:32]
+
+    _init_tables()
+    with _hub_conn(write=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO pro_hub_match_votes (match_key, voter_hash, choice, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(match_key, voter_hash) DO UPDATE SET
+                choice = excluded.choice,
+                created_at = excluded.created_at
+            """,
+            (m_key, voter_hash, choice, time.time()),
+        )
+        vrows = conn.execute(
+            "SELECT choice, COUNT(*) AS cnt FROM pro_hub_match_votes WHERE match_key = ? GROUP BY choice",
+            (m_key,),
+        ).fetchall()
+
+    vs = {"home": 0, "draw": 0, "away": 0}
+    for vr in vrows:
+        if vr["choice"] in vs:
+            vs[vr["choice"]] = int(vr["cnt"])
+    return {"ok": True, "match_key": m_key, "votes": vs, "total_votes": sum(vs.values())}
+
+
+# ---------------------------------------------------------------------------
+# 4. Stage 2 — Standalone SSR Utility Pages (/tools/*) via sportiq_seo._page
+# ---------------------------------------------------------------------------
+_TOOL_CARD_STYLE = (
+    "<style>"
+    ".ph-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}"
+    ".ph-card{background:#22262e;border:1px solid #2c3038;border-radius:10px;padding:16px}"
+    ".ph-card h2{margin-top:0;font-size:1.08rem}"
+    ".ph-btn{display:inline-block;padding:9px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none;border:0;cursor:pointer;min-height:40px}"
+    ".ph-btn.sec{background:#2c3038;color:#f6f8fb}"
+    ".ph-field{margin-bottom:12px}"
+    ".ph-field label{display:block;font-size:.88rem;color:#d2dae6;margin-bottom:4px;font-weight:600}"
+    ".ph-field input,.ph-field select,.ph-field textarea{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px}"
+    ".ph-out{margin-top:12px;padding:12px;border-radius:8px;background:#14171c;border:1px solid #2c3038;font-weight:600}"
+    "</style>"
+)
+
+
+@router.api_route("/tools", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_tools_index(request: Request) -> HTMLResponse:
+    body = (
+        _TOOL_CARD_STYLE
+        + '<p class="muted">첫 화면에 흩어져 있던 승부예측 계산 도구와 라인업 보드를 독립 페이지로 분리했습니다. 모든 도구는 금전·사행성 요소 없이 순수 경기 지표와 기대승률만 다룹니다.</p>'
+        + '<div class="ph-cards">'
+        + '<section class="ph-card"><h2>피타고리안 기대승률(WE) 계산기</h2>'
+        + '<p class="muted">축구·농구·야구 팀 평균 득점과 실점을 바탕으로 시즌 기대승률과 중립 매치업 우세 확률을 계산합니다.</p>'
+        + '<p><a class="ph-btn" href="/tools/win-expectancy">기대승률 계산기 열기</a></p></section>'
+        + '<section class="ph-card"><h2>5-시그널 승부예측 시뮬레이터</h2>'
+        + '<p class="muted">최근 5경기 흐름, 홈 이점, 주전 결장, 휴식일, 상대전적 5가지 변수를 조절해 예상 승무패 비율을 확인합니다.</p>'
+        + '<p><a class="ph-btn" href="/tools/simulator">시뮬레이터 열기</a></p></section>'
+        + '<section class="ph-card"><h2>인터랙티브 포메이션 보드</h2>'
+        + '<p class="muted">축구(4-3-3, 4-2-3-1, 3-5-2) 및 농구(5-Out) 포메이션 배치를 점검하고 3줄 퀵 픽 작성으로 바로 이동합니다.</p>'
+        + '<p><a class="ph-btn" href="/tools/tactical-board">포메이션 보드 열기</a></p></section>'
+        + "</div>"
+    )
+    page = seo._page(
+        "/tools",
+        "승부예측 도구 모음 · 기대승률 계산기·포메이션 보드 | SportIQ",
+        "피타고리안 기대승률(WE) 계산기, 5-시그널 승부예측 확률 시뮬레이터, 축구·농구 포메이션 보드를 독립 페이지에서 가볍게 이용하세요.",
+        "승부예측 · 포메이션 도구 모음",
+        body,
+        ld={
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "name": "SportIQ 승부예측 도구 모음",
+            "url": f"{SITE}/tools",
+            "inLanguage": "ko-KR",
+        },
+    )
+    return seo._param_guarded_response(page, request)
+
+
+@router.api_route("/tools/win-expectancy", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@router.api_route("/tools/calculator", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_tools_win_expectancy(request: Request) -> HTMLResponse:
+    canon = "/tools/win-expectancy"
+    body = (
+        _TOOL_CARD_STYLE
+        + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
+        + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)와 Log5 공식으로 기대승률을 산출합니다.</p>'
+        + '<div class="ph-cards">'
+        + '<section class="ph-card"><h2>홈팀 득실 입력</h2>'
+        + '<div class="ph-field"><label for="weSport">종목 선택</label>'
+        + '<select id="weSport"><option value="1.35">축구 (지수 1.35)</option><option value="1.83">야구 (지수 1.83)</option><option value="13.91">농구 (지수 13.91)</option></select></div>'
+        + '<div class="ph-field"><label for="hFor">홈팀 평균 득점</label><input id="hFor" type="number" step="0.1" value="1.8" /></div>'
+        + '<div class="ph-field"><label for="hAg">홈팀 평균 실점</label><input id="hAg" type="number" step="0.1" value="1.1" /></div>'
+        + '</section>'
+        + '<section class="ph-card"><h2>원정팀 득실 입력</h2>'
+        + '<div class="ph-field"><label for="aFor">원정팀 평균 득점</label><input id="aFor" type="number" step="0.1" value="1.4" /></div>'
+        + '<div class="ph-field"><label for="aAg">원정팀 평균 실점</label><input id="aAg" type="number" step="0.1" value="1.3" /></div>'
+        + '<div id="weOut" class="ph-out">계산 중...</div>'
+        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">3줄 퀵 픽 쓰러 가기</a></p>'
+        + '</section></div>'
+        + "<script>(function(){"
+        + "function pyth(rf,ra,exp){if(rf<=0&&ra<=0)return 0.5;var a=Math.pow(Math.max(rf,0.01),exp),b=Math.pow(Math.max(ra,0.01),exp);return a/(a+b);}"
+        + "function calc(){var exp=parseFloat(document.getElementById('weSport').value)||1.83;"
+        + "var hf=parseFloat(document.getElementById('hFor').value)||0,ha=parseFloat(document.getElementById('hAg').value)||0;"
+        + "var af=parseFloat(document.getElementById('aFor').value)||0,aa=parseFloat(document.getElementById('aAg').value)||0;"
+        + "var hp=pyth(hf,ha,exp),ap=pyth(af,aa,exp);"
+        + "var denom=hp+ap-2*hp*ap;var log5=denom>0?(hp-hp*ap)/denom:0.5;"
+        + "document.getElementById('weOut').textContent='홈 기대승률 '+(hp*100).toFixed(1)+'% · 원정 기대승률 '+(ap*100).toFixed(1)+'% | 맞대결(Log5) 홈 우세 '+(log5*100).toFixed(1)+'% 대 원정 '+((1-log5)*100).toFixed(1)+'%';}"
+        + "['weSport','hFor','hAg','aFor','aAg'].forEach(function(id){document.getElementById(id).addEventListener('input',calc);document.getElementById(id).addEventListener('change',calc);});"
+        + "calc();})();</script>"
+    )
+    page = seo._page(
+        canon,
+        "피타고리안 기대승률(WE) 계산기 · 축구·야구·농구 | SportIQ",
+        "팀 평균 득점과 실점으로 시즌 피타고리안 기대승률과 맞대결 Log5 우세 확률을 즉시 계산하세요.",
+        "피타고리안 기대승률(WE) 계산기",
+        body,
+        ld={
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            "name": "SportIQ 피타고리안 기대승률 계산기",
+            "applicationCategory": "SportsApplication",
+            "operatingSystem": "All",
+            "url": f"{SITE}{canon}",
+        },
+    )
+    if request.url.path == "/tools/calculator":
+        return HTMLResponse(
+            seo.set_robots(page, seo.NOINDEX),
+            status_code=200,
+            headers={"X-Robots-Tag": seo.NOINDEX},
+        )
+    return seo._param_guarded_response(page, request)
+
+
+@router.api_route("/tools/simulator", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_tools_simulator(request: Request) -> HTMLResponse:
+    body = (
+        _TOOL_CARD_STYLE
+        + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
+        + '<section class="ph-card"><p class="muted">홈팀 기준 우위(+)와 열세(-)를 -10에서 +10 사이로 조정해 승·무·패 예상 비율을 시뮬레이션합니다.</p>'
+        + '<div class="ph-field"><label for="s1">1. 최근 5경기 흐름 (-10 ~ +10)</label><input id="s1" type="range" min="-10" max="10" value="2" /></div>'
+        + '<div class="ph-field"><label for="s2">2. 홈구장 이점 (-10 ~ +10)</label><input id="s2" type="range" min="-10" max="10" value="3" /></div>'
+        + '<div class="ph-field"><label for="s3">3. 주전 라인업 가동률 (-10 ~ +10)</label><input id="s3" type="range" min="-10" max="10" value="0" /></div>'
+        + '<div class="ph-field"><label for="s4">4. 휴식일·일정 여유 (-10 ~ +10)</label><input id="s4" type="range" min="-10" max="10" value="1" /></div>'
+        + '<div class="ph-field"><label for="s5">5. 최근 상대전적 흐름 (-10 ~ +10)</label><input id="s5" type="range" min="-10" max="10" value="0" /></div>'
+        + '<div id="simOut" class="ph-out">계산 중...</div>'
+        + '<p style="margin-top:12px"><a class="ph-btn" href="/picks">이 결과로 3줄 퀵 픽 작성하기</a></p></section>'
+        + "<script>(function(){"
+        + "var ids=['s1','s2','s3','s4','s5'],w=[0.30,0.20,0.25,0.12,0.13];"
+        + "function run(){var sc=0;ids.forEach(function(id,i){sc+=(parseFloat(document.getElementById(id).value)||0)*w[i];});"
+        + "var d=Math.max(0.14,0.26-Math.abs(sc)*0.008),rem=1-d,hs=1/(1+Math.exp(-sc*0.22)),h=rem*hs,a=rem-h;"
+        + "document.getElementById('simOut').textContent='홈 승 예상 '+(h*100).toFixed(1)+'% · 무승부 '+(d*100).toFixed(1)+'% · 원정 승 '+(a*100).toFixed(1)+'%';}"
+        + "ids.forEach(function(id){document.getElementById(id).addEventListener('input',run);});run();})();</script>"
+    )
+    page = seo._page(
+        "/tools/simulator",
+        "5-시그널 승부예측 확률 시뮬레이터 | SportIQ",
+        "최근 5경기 흐름, 홈 이점, 주전 결장, 휴식일, 상대전적 5가지 지표로 승무패 기대 비율을 시뮬레이션하세요.",
+        "5-시그널 승부예측 확률 시뮬레이터",
+        body,
+        ld={
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            "name": "SportIQ 5-시그널 승부예측 시뮬레이터",
+            "applicationCategory": "SportsApplication",
+            "operatingSystem": "All",
+            "url": f"{SITE}/tools/simulator",
+        },
+    )
+    return seo._param_guarded_response(page, request)
+
+
+@router.api_route("/tools/tactical-board", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_tools_tactical_board(request: Request) -> HTMLResponse:
+    body = (
+        _TOOL_CARD_STYLE
+        + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
+        + '<section class="ph-card">'
+        + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'
+        + '<button type="button" class="ph-btn" data-preset="433">축구 4-3-3</button>'
+        + '<button type="button" class="ph-btn sec" data-preset="4231">축구 4-2-3-1</button>'
+        + '<button type="button" class="ph-btn sec" data-preset="352">축구 3-5-2</button>'
+        + '<button type="button" class="ph-btn sec" data-preset="nba5">농구 5-Out</button>'
+        + "</div>"
+        + '<div id="pitchBox" style="position:relative;width:100%;height:340px;border-radius:10px;background:#133324;border:1px solid #2e5a44;overflow:hidden"></div>'
+        + '<div class="ph-field" style="margin-top:12px"><label for="tMemo">포메이션 메모</label>'
+        + '<textarea id="tMemo" rows="2" placeholder="측면 공간 커버 및 후반 교체 카드 핵심 메모"></textarea></div>'
+        + '<p><a class="ph-btn" href="/picks">3줄 퀵 픽 게시판으로 이동</a></p></section>'
+        + "<script>(function(){"
+        + "var p={'433':[[50,88,'GK'],[18,70,'LB'],[38,72,'CB'],[62,72,'CB'],[82,70,'RB'],[30,50,'CM'],[50,54,'DM'],[70,50,'CM'],[20,24,'LW'],[50,18,'ST'],[80,24,'RW']],"
+        + "'4231':[[50,88,'GK'],[18,72,'LB'],[38,74,'CB'],[62,74,'CB'],[82,72,'RB'],[38,56,'DM'],[62,56,'DM'],[22,36,'LAM'],[50,34,'CAM'],[78,36,'RAM'],[50,16,'ST']],"
+        + "'352':[[50,88,'GK'],[28,74,'CB'],[50,76,'CB'],[72,74,'CB'],[14,50,'LWB'],[36,52,'CM'],[50,58,'DM'],[64,52,'CM'],[86,50,'RWB'],[38,20,'ST'],[62,20,'ST']],"
+        + "'nba5':[[50,78,'PG'],[20,58,'SG'],[80,58,'SF'],[16,26,'PF'],[84,26,'C']]};"
+        + "var box=document.getElementById('pitchBox');"
+        + "function draw(k){box.style.background=k==='nba5'?'#3b2616':'#133324';box.innerHTML='';"
+        + "(p[k]||p['433']).forEach(function(pt){var d=document.createElement('div');d.textContent=pt[2];"
+        + "d.style.cssText='position:absolute;left:'+pt[0]+'%;top:'+pt[1]+'%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:999px;background:#539bf5;color:#111318;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff';box.appendChild(d);});}"
+        + "document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('[data-preset]').forEach(function(x){x.className='ph-btn sec';});b.className='ph-btn';draw(b.getAttribute('data-preset'));});});"
+        + "draw('433');})();</script>"
+    )
+    page = seo._page(
+        "/tools/tactical-board",
+        "인터랙티브 포메이션 보드 · 축구·농구 라인업 | SportIQ",
+        "축구 4-3-3, 4-2-3-1, 3-5-2 및 농구 5-Out 포메이션 위치를 한눈에 점검하세요.",
+        "인터랙티브 포메이션 보드",
+        body,
+        ld={
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            "name": "SportIQ 인터랙티브 포메이션 보드",
+            "applicationCategory": "SportsApplication",
+            "operatingSystem": "All",
+            "url": f"{SITE}/tools/tactical-board",
+        },
+    )
+    return seo._param_guarded_response(page, request)
+
+
+# ---------------------------------------------------------------------------
+# 5. Stage 3 — Canonical SSR Match Hub (/matches & /match/{slug})
+# ---------------------------------------------------------------------------
+@router.api_route("/matches", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_matches_hub(request: Request) -> HTMLResponse:
+    matches = harvest_live_matches()
+    top3 = select_bowling_pin_top3(matches)
+    _e = seo._e
+
+    pin_html = ""
+    if top3:
+        cards = []
+        for m in top3:
+            sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
+            cards.append(
+                f'<section class="ph-card"><p class="muted">{_e(m["league"])} · {_e(m["status_text"])}</p>'
+                f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} {sc} {_e(m["away_team"])}</a></h2>'
+                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 {int(m["total_votes"])}표</p>'
+                f'<p><a class="ph-btn" href="{_e(m["canonical_path"])}">매치 허브 열기</a></p></section>'
+            )
+        pin_html = f'<h2>오늘의 핵심 빅매치 3선 매치룸</h2><div class="ph-cards">{"".join(cards)}</div>'
+
+    if matches:
+        trs = []
+        for m in matches[:60]:
+            sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
+            trs.append(
+                f'<tr><td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
+                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a></td>'
+                f'<td class="num">{sc}</td><td class="num">{int(m["total_votes"])}표</td></tr>'
+            )
+        tbl_html = (
+            "<h2>전체 경기 정규 매치 허브</h2>"
+            "<div class='tbl-scroll'><table><thead><tr><th>시간(KST)</th><th>리그</th><th>매치업</th>"
+            "<th class='num'>스코어</th><th class='num'>실측 투표</th></tr></thead>"
+            f"<tbody>{''.join(trs)}</tbody></table></div>"
+        )
+    else:
+        tbl_html = '<p class="note">현재 수집된 오늘 경기가 없습니다. 실시간 경기가 열리면 자동으로 매치 허브 주소가 생성됩니다.</p>'
+
+    page = seo._page(
+        "/matches",
+        "정규 매치 허브 · 오늘의 빅매치 승부예측 투표 | SportIQ",
+        "K리그1, EPL, NBA 등 주요 경기의 실시간 스코어, 실측 승부예측 투표, 3줄 퀵 픽을 경기별 고유 주소에서 확인하세요.",
+        "오늘의 핵심 빅매치 3선 · 정규 매치 허브",
+        _TOOL_CARD_STYLE + '<p class="muted">모달에 갇히지 않는 경기별 고유 주소에서 승부예측 투표와 3줄 퀵 픽을 한곳에 모았습니다.</p>' + pin_html + tbl_html,
+        ld={
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "name": "SportIQ 정규 매치 허브",
+            "url": f"{SITE}/matches",
+            "inLanguage": "ko-KR",
+        },
+    )
+    return seo._param_guarded_response(page, request)
+
+
+def _related_picks_html(home: str, away: str, league: str) -> str:
+    _e = seo._e
+    matched: List[Dict[str, Any]] = []
+    try:
+        from app import sportiq_quick_picks as qp
+        for pk in (qp.list_recent_picks(limit=50) or []):
+            blob = f"{pk.get('title', '')} {pk.get('match_label', '')} {pk.get('league', '')}".lower()
+            if home.lower() in blob or away.lower() in blob or league.lower() in blob:
+                matched.append(pk)
+            if len(matched) >= 5:
+                break
+    except Exception:
+        pass
+
+    if not matched:
+        return '<p class="muted">아직 이 경기에 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측을 남겨 보세요.</p>'
+    items = []
+    for pk in matched:
+        pid = pk.get("id")
+        tt = sanitize_sport_tactical_terms(str(pk.get("title") or "3줄 퀵 픽"), league)
+        items.append(f'<li><a href="/picks/{_e(pid)}">{_e(tt)}</a> <span class="muted">({_e(pk.get("league") or league)})</span></li>')
+    return f"<ul>{''.join(items)}</ul>"
+
+
+@router.api_route("/match/{match_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
+    m = resolve_match_by_slug(match_slug)
+    _e = seo._e
+    if not m:
+        not_found = seo._page(
+            request.url.path,
+            "경기를 찾을 수 없습니다 | SportIQ",
+            seo.SHORT_DESC,
+            "경기를 찾을 수 없습니다",
+            '<p><a href="/matches">정규 매치 허브 목록</a> 또는 <a href="/livescore">오늘 라이브스코어</a>에서 경기를 확인해 주세요.</p>',
+        )
+        return HTMLResponse(seo.set_robots(not_found, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
+
+    home, away, league = m["home_team"], m["away_team"], m["league"]
+    sport_key, focus_term, checkpoints = detect_sport_profile(f"{league} {m.get('sport', '')}")
+    has_draw = sport_key == "soccer"
+    sc = f"{m['home_score']} : {m['away_score']}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
+    vs = m["votes"]
+
+    status_schema = {
+        "in": "https://schema.org/EventInProgress",
+        "post": "https://schema.org/EventCompleted",
+        "pre": "https://schema.org/EventScheduled",
+    }.get(str(m.get("state") or "pre"), "https://schema.org/EventScheduled")
+
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "SportsEvent",
+        "name": f"{home} vs {away} ({league})",
+        "startDate": m["match_date"],
+        "eventStatus": status_schema,
+        "homeTeam": {"@type": "SportsTeam", "name": home},
+        "awayTeam": {"@type": "SportsTeam", "name": away},
+        "organizer": {"@type": "Organization", "name": league},
+        "url": m["canonical_url"],
+    }
+
+    draw_btn = (
+        f'<button type="button" class="ph-btn sec" data-vote="draw">무승부 (<span id="vDraw">{vs["draw"]}</span>표)</button>'
+        if has_draw else ""
+    )
+    chk_items = "".join(f"<li>{_e(cp)}</li>" for cp in checkpoints)
+    q_match = urllib.parse.quote(f"{home} vs {away}")
+
+    body = (
+        _TOOL_CARD_STYLE
+        + '<p><a href="/matches">← 정규 매치 허브 목록</a></p>'
+        + f'<section class="ph-card"><p class="muted">{_e(league)} · {_e(m["status_text"])} · {_e(m["kickoff_kst"])}</p>'
+        + f'<p style="font-size:1.35rem;font-weight:800;margin:.3em 0">{_e(home)} <span style="color:#6cb2ff">{_e(sc)}</span> {_e(away)}</p>'
+        + '</section>'
+        + '<section class="ph-card" style="margin-top:14px"><h2>실측 승부예측 투표 (0표 출발)</h2>'
+        + '<p class="muted">가짜 기본 수치 없이 실제 참여자의 투표만 집계됩니다.</p>'
+        + f'<div id="voteWrap" data-mkey="{_e(m["match_key"])}" style="display:flex;flex-wrap:wrap;gap:8px">'
+        + f'<button type="button" class="ph-btn sec" data-vote="home">{_e(home)} 승 (<span id="vHome">{vs["home"]}</span>표)</button>'
+        + draw_btn
+        + f'<button type="button" class="ph-btn sec" data-vote="away">{_e(away)} 승 (<span id="vAway">{vs["away"]}</span>표)</button>'
+        + '</div></section>'
+        + f'<section class="ph-card" style="margin-top:14px"><h2>종목 맞춤 관전 체크포인트 ({_e(focus_term)})</h2><ul>{chk_items}</ul></section>'
+        + '<section class="ph-card" style="margin-top:14px"><h2>연관 3줄 퀵 픽</h2>'
+        + _related_picks_html(home, away, league)
+        + f'<p style="margin-top:12px"><a class="ph-btn" href="/picks?match={q_match}">이 경기 3줄 퀵 픽 쓰기</a></p></section>'
+        + "<script>(function(){var w=document.getElementById('voteWrap');if(!w)return;var mk=w.getAttribute('data-mkey');"
+        + "w.querySelectorAll('[data-vote]').forEach(function(b){b.addEventListener('click',function(){"
+        + "fetch('/api/pro-hub/match-vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_key:mk,choice:b.getAttribute('data-vote')})})"
+        + ".then(function(r){return r.json();}).then(function(d){if(!d||!d.ok)return;"
+        + "var h=document.getElementById('vHome');if(h)h.textContent=d.votes.home;"
+        + "var dr=document.getElementById('vDraw');if(dr)dr.textContent=d.votes.draw;"
+        + "var a=document.getElementById('vAway');if(a)a.textContent=d.votes.away;});});});})();</script>"
+    )
+    page = seo._page(
+        m["canonical_path"],
+        f"{home} vs {away} 라이브스코어·승부예측 투표 ({m['match_date']}) | SportIQ",
+        f"{league} {home} 대 {away} 실시간 스코어, {focus_term} 관전 포인트, 실측 승부예측 투표와 3줄 퀵 픽을 확인하세요.",
+        f"{home} vs {away}",
+        body,
+        ld=ld,
+    )
+    return seo._param_guarded_response(page, request)
+
+
+def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
+    now_kst = datetime.now(KST)
+    hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
+    matches = harvest_live_matches()
+    out: List[Tuple[str, str, str, str]] = [("/matches", hour_iso, "hourly", "0.8")]
+    for m in matches[:100]:
+        out.append((m["canonical_path"], hour_iso, "hourly", "0.7"))
+    return out
+
+
+@router.api_route("/sitemap-matches.xml", methods=["GET", "HEAD"])
+def sitemap_matches_xml() -> Response:
+    now_iso = datetime.now(KST).strftime("%Y-%m-%dT%H:00:00+09:00")
+    matches = harvest_live_matches()
+    rows = [f"  <url>\n    <loc>{SITE}/matches</loc>\n    <lastmod>{now_iso}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>0.8</priority>\n  </url>\n"]
+    for m in matches[:100]:
+        rows.append(f"  <url>\n    <loc>{SITE}{m['canonical_path']}</loc>\n    <lastmod>{now_iso}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>0.7</priority>\n  </url>\n")
+    return seo._xml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(rows) + "</urlset>\n")
+
+
+# ---------------------------------------------------------------------------
+# 6. Root Homepage 2-Tier Funnel & Honest Metrics Enhancer (/api/pro-hub/enhancer.js)
+# ---------------------------------------------------------------------------
+_ENHANCER_JS = r"""
+(function () {
+  if (window.__SPORTIQ_PRO_HUB_V2__) return;
+  window.__SPORTIQ_PRO_HUB_V2__ = true;
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function purgeUnverifiedPanels() {
+    document.querySelectorAll('div, section, aside').forEach(function (el) {
+      var tx = (el.textContent || '').trim();
+      if (tx.indexOf('데이터가 연동되지 않아') !== -1 && tx.length < 480) {
+        el.style.display = 'none';
+      }
+    });
+  }
+
+  function mountTopBowlingPinFunnel() {
+    if (document.getElementById('sqProHubTopFunnel')) return;
+    var host = document.querySelector('main') || document.body;
+    if (!host) return;
+    var wrap = document.createElement('section');
+    wrap.id = 'sqProHubTopFunnel';
+    wrap.style.cssText = 'max-width:1180px;margin:12px auto;padding:14px 16px;border-radius:14px;background:#121a2b;border:1px solid #263552;color:#f6f8fb;box-sizing:border-box;';
+    wrap.innerHTML = '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">'
+      + '<div><strong style="font-size:15.5px;color:#fff;">오늘의 핵심 빅매치 3선 매치룸</strong>'
+      + '<span id="sqRealDbMetrics" style="font-size:12.5px;color:#aeb8c7;margin-left:8px;">실측 집계 확인 중...</span></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
+      + '<a href="/matches" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#6cb2ff;font-size:12.5px;font-weight:700;text-decoration:none;">정규 매치 허브</a>'
+      + '<a href="/picks" style="padding:6px 11px;border-radius:8px;background:#539bf5;color:#111318;font-size:12.5px;font-weight:800;text-decoration:none;">3줄 퀵 픽</a>'
+      + '<a href="/tools" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:12.5px;font-weight:700;text-decoration:none;">기대승률·포메이션 도구</a>'
+      + '</div></div>'
+      + '<div id="sqBowlingPinCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>';
+    host.insertBefore(wrap, host.firstChild);
+
+    Promise.all([
+      fetch('/api/pro-hub/real-metrics').then(function (r) { return r.json(); }).catch(function () { return null; }),
+      fetch('/api/pro-hub/bowling-pin').then(function (r) { return r.json(); }).catch(function () { return null; })
+    ]).then(function (pair) {
+      var m = pair[0], bp = pair[1];
+      var mEl = document.getElementById('sqRealDbMetrics');
+      if (mEl && m && m.ok) {
+        mEl.textContent = '실측 3줄 퀵 픽 ' + m.quick_picks_count + '건 · 실측 매치 투표 ' + m.match_votes_count + '표 · 회원 글 ' + m.member_posts_count + '건';
+      }
+      var cEl = document.getElementById('sqBowlingPinCards');
+      if (!cEl) return;
+      if (bp && bp.ok && Array.isArray(bp.items) && bp.items.length) {
+        cEl.innerHTML = bp.items.map(function (it) {
+          var sc = (it.home_score !== '' && it.away_score !== '') ? (esc(it.home_score) + ' : ' + esc(it.away_score)) : 'vs';
+          return '<a href="' + esc(it.canonical_path) + '" style="display:block;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;text-decoration:none;">'
+            + '<div style="font-size:11.5px;color:#6cb2ff;font-weight:700;margin-bottom:3px;">' + esc(it.league) + ' · ' + esc(it.status_text) + '</div>'
+            + '<div style="font-size:14.5px;font-weight:800;">' + esc(it.home_team) + ' <span style="color:#539bf5;">' + sc + '</span> ' + esc(it.away_team) + '</div>'
+            + '<div style="font-size:12px;color:#aeb8c7;margin-top:4px;">고유 매치 허브 · 실측 투표 ' + Number(it.total_votes || 0) + '표 →</div>'
+            + '</a>';
+        }).join('');
+      } else {
+        cEl.innerHTML = '<div style="font-size:13px;color:#aeb8c7;">실시간 경기가 수집되면 K리그1·EPL·NBA 대표 매치룸 3선이 이곳에 자동 배치됩니다.</div>';
+      }
+    });
+  }
+
+  function collapseSecondaryLab() {
+    var lab = document.getElementById('tab-lab');
+    if (!lab || lab.__sqFolded) return;
+    lab.__sqFolded = true;
+    var bar = document.createElement('div');
+    bar.style.cssText = 'margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '보조 시뮬레이터·포메이션 위젯 펼쳐보기 (전용 페이지 /tools)';
+    btn.style.cssText = 'padding:8px 13px;border-radius:9px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:13px;font-weight:700;cursor:pointer;';
+    lab.style.display = 'none';
+    btn.addEventListener('click', function () {
+      var hidden = lab.style.display === 'none';
+      lab.style.display = hidden ? '' : 'none';
+      btn.textContent = hidden ? '보조 위젯 접기' : '보조 시뮬레이터·포메이션 위젯 펼쳐보기 (전용 페이지 /tools)';
+    });
+    bar.appendChild(btn);
+    if (lab.parentNode) lab.parentNode.insertBefore(bar, lab);
+  }
+
+  function attachModalHubBridge() {
+    ['dcMatchModal', 'dcMatchDetailModal'].forEach(function (id) {
+      var md = document.getElementById(id);
+      if (!md || md.querySelector('.sq-modal-hub-bridge')) return;
+      var top = document.createElement('div');
+      top.className = 'sq-modal-hub-bridge';
+      top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;';
+      top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 주소에서 보기</span><a href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">정규 매치 허브 이동 →</a>';
+      md.insertBefore(top, md.firstChild);
+    });
+  }
+
+  function boot() {
+    purgeUnverifiedPanels();
+    mountTopBowlingPinFunnel();
+    collapseSecondaryLab();
+    attachModalHubBridge();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+  setInterval(function () { purgeUnverifiedPanels(); attachModalHubBridge(); }, 3500);
+})();
+"""
+
+
+@router.get("/api/pro-hub/enhancer.js")
+def serve_enhancer_js() -> Response:
+    return Response(
+        content=_ENHANCER_JS.strip(),
+        media_type="application/javascript; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=120"},
+    )
