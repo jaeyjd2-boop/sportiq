@@ -12308,6 +12308,7 @@ _FRONTEND_V22_JS = r'''
   function mapLeagueCodeForWriteV44(rawLg) {
     var s = String(rawLg || "").trim().toUpperCase();
     if (!s) return "EPL";
+    if (s === "OVERSEAS" || s.indexOf("해외파") !== -1) return "OVERSEAS";
     if (s.indexOf("챔피언스") !== -1 || s === "UCL") return "UCL";
     if (s.indexOf("라리가") !== -1 || s === "LALIGA") return "LALIGA";
     if (s.indexOf("분데스") !== -1 || s === "BUNDESLIGA") return "BUNDESLIGA";
@@ -12337,6 +12338,7 @@ _FRONTEND_V22_JS = r'''
     if (!chipBox || !lgEl) return;
     var lgCode = mapLeagueCodeForWriteV44(lgEl.value || "EPL");
     var lgTagMap = {
+      OVERSEAS: ["#해외파", "#출전기록", "#손흥민", "#김민재", "#이강인"],
       EPL: ["#EPL", "#프리미어리그", "#하프스페이스", "#xG분석", "#승부예측"],
       UCL: ["#챔피언스리그", "#UCL", "#유럽대항전", "#전술프리뷰", "#승부예측"],
       LALIGA: ["#라리가", "#스페인축구", "#전술분석", "#양팀득점", "#승부예측"],
@@ -12442,6 +12444,9 @@ _FRONTEND_V22_JS = r'''
       var prevVal = mapLeagueCodeForWriteV44(lgEl.value || "EPL");
       lgEl.setAttribute("data-sq-v44-leagues", "1");
       lgEl.innerHTML = [
+        "<optgroup label='🌏 해외파'>",
+        "  <option value='OVERSEAS'>🌏 해외파 (한국 선수 해외 경기)</option>",
+        "</optgroup>",
         "<optgroup label='⚽ 해외 · 국내 축구'>",
         "  <option value='EPL'>⚽ EPL 프리미어</option>",
         "  <option value='UCL'>⚽ UCL 챔스</option>",
@@ -17720,6 +17725,12 @@ _FRONTEND_V22_JS = r'''
     // Special case: [00:00 글로벌 TOP 20 종합 리포트]
     if (fullText.indexOf("글로벌 TOP 20 종합 리포트") !== -1) {
       decorateSummaryReportCardV4657(card, fullText);
+      card.setAttribute("data-sq-ko-rev-v4657", revStr);
+      return;
+    }
+
+    // 해외파 자동 기록 글(징크 기록봇, 2026-11-29~)은 여러 경기를 모은 글이라 경기 시작 칩을 붙이지 않는다
+    if (fullText.indexOf("징크 기록봇") !== -1) {
       card.setAttribute("data-sq-ko-rev-v4657", revStr);
       return;
     }

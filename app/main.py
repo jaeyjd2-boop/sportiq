@@ -24,6 +24,7 @@ from app.sportiq_indexnow import router as indexnow_router
 from app.sportiq_sister_links import router as sister_links_router
 from app.sportiq_lounge_router import router as lounge_router
 from app.sportiq_auto_analyst import router as auto_analyst_router
+from app.sportiq_overseas_bot import start_overseas_bot
 from app.sportiq_issues_ranking import router as issues_ranking_router
 from app.sportiq_pro_lab import router as pro_lab_router
 from app.sportiq_datacenter import router as datacenter_router
@@ -36,6 +37,8 @@ app.include_router(details_router)
 app.include_router(diagnostics_router)
 app.include_router(wp_bridge_router)
 app.include_router(auto_analyst_router)
+# 라운지 '해외파' 게시판 자동 기록 글(매일 09시 출전 기록, 목요일 09시 30분 경기 시간표). 테스트 중에는 켜지지 않는다.
+start_overseas_bot()
 app.include_router(quick_picks_router)
 app.include_router(pro_hub_router)
 app.include_router(pick_ledger_router)
