@@ -11993,14 +11993,9 @@ _FRONTEND_V22_JS = r'''
       roleMap.goal.__sqNativeGoalSyncedV4631 = true;
     }
 
-    if (!roleMap.drop) {
-      var dBtn = document.createElement("button");
-      dBtn.type = "button";
-      dBtn.id = "sqDropOddsAlertBtnV4631";
-      dBtn.setAttribute("data-sq-drawer-role", "drop");
-      drawer.appendChild(dBtn);
-      roleMap.drop = dBtn;
-    }
+    // No odds alert pill (odds are off the site, 2026-11-29); drop any left from an old page.
+    if (roleMap.drop && roleMap.drop.parentNode) roleMap.drop.parentNode.removeChild(roleMap.drop);
+    roleMap.drop = null;
 
     if (!roleMap.briefing) {
       var brBtn = document.createElement("button");
@@ -12020,8 +12015,8 @@ _FRONTEND_V22_JS = r'''
       roleMap.inbox = inBtn;
     }
 
-    // Enforce consistent left-to-right order: 1) 득점알림 -> 2) 배당급변 알림 -> 3) 마이팀 주간브리핑 -> 4) 마이팀 알림함
-    ["goal", "drop", "briefing", "inbox"].forEach(function (rk) {
+    // Enforce consistent left-to-right order: 1) 득점알림 -> 2) 마이팀 주간브리핑 -> 3) 마이팀 알림함
+    ["goal", "briefing", "inbox"].forEach(function (rk) {
       var btn = roleMap[rk];
       if (!btn) return;
       drawer.appendChild(btn);

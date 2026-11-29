@@ -37,10 +37,28 @@ class NoOddsTests(unittest.TestCase):
         for gone in ("sqModalDropTogV4631' style", "data-sq-tpl='odds'", "⚡ 경기·배당", "📉 배당·켈리 모니터",
                      "⚡ 드롭오즈 헌터", "전력·배당 핵심 분석", "AI 승률 / 기준 배당"):
             self.assertNotIn(gone, lounge)
-        for gone in ("배당 급변 드롭오즈", "실시간 드롭오즈 빠른 실행", "⚡ 드롭오즈 헌터", "매치 · 배당 연동"):
+        for gone in ("배당 급변 드롭오즈", "실시간 드롭오즈 빠른 실행", '"badge_label": "⚡ 드롭오즈 헌터"', "매치 · 배당 연동"):
             self.assertNotIn(gone, member)
         self.assertNotIn("배당 흐름 체크", src("sportiq_auto_analyst.py"))
         self.assertNotIn("오즈 변동", src("sportiq_pro_lab.py"))
+
+    def test_alert_drawer_has_no_odds_pill(self):
+        lounge = src("sportiq_lounge_router.py")
+        self.assertNotIn('dBtn.id = "sqDropOddsAlertBtnV4631"', lounge)
+        self.assertIn('["goal", "briefing", "inbox"].forEach', lounge)
+
+    def test_stored_odds_badge_is_renamed_on_startup(self):
+        from app import sportiq_member_upgrade as mu
+        mu._init_upgrade_tables()
+        with mu._db_session(write=True) as conn:
+            conn.execute("DELETE FROM community_member_posts WHERE id = 'odds-badge-test'")
+            conn.execute(
+                "INSERT INTO community_member_posts(id, league, author, author_badge, title, body, created_at, updated_at) "
+                "VALUES ('odds-badge-test', 'KBO', 't', ?, 't', 'b', 0, 0)", (mu.ODDS_BADGE_OLD,))
+        mu._init_upgrade_tables()
+        with mu._db_session() as conn:
+            badge = conn.execute("SELECT author_badge FROM community_member_posts WHERE id = 'odds-badge-test'").fetchone()[0]
+        self.assertEqual(badge, "⚡ 데이터 헌터")
 
 
 if __name__ == "__main__":

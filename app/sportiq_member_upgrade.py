@@ -330,8 +330,16 @@ def _init_upgrade_tables() -> None:
                 );
                 """
             )
+            # The odds-themed badge was renamed (2026-11-29, no odds on the site): labels already
+            # stored on posts and equipped by members follow the new name.
+            for table, col in (("community_member_posts", "author_badge"), ("member_accounts", "active_badge")):
+                conn.execute(f"UPDATE {table} SET {col} = ? WHERE {col} = ?", (ODDS_BADGE_NEW, ODDS_BADGE_OLD))
 
     run_with_db_retry(_op)
+
+
+ODDS_BADGE_OLD = "⚡ 드롭오즈 헌터"
+ODDS_BADGE_NEW = "⚡ 데이터 헌터"
 
 
 def deduplicate_global_match_rankings() -> int:
