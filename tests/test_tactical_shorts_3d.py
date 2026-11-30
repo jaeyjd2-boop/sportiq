@@ -405,6 +405,142 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(settled_short["status"], "HOLY_LAND")
         self.assertEqual(settled_short["final_score"], "2 : 1")
 
+    def test_09_auto_analyst_ai_seed_dedup_and_indexnow(self) -> None:
+        from unittest.mock import patch
+        from app import sportiq_indexnow as ix
+
+        today_s = datetime.now(KST).strftime("%Y-%m-%d")
+        sample_top = [
+            {"match_key": f"auto-top20-1-{today_s}", "sport": "축구", "league": "EPL", "matchup": "맨시티 vs 리버풀"},
+            {"match_key": f"auto-top20-2-{today_s}", "sport": "농구", "league": "NBA", "matchup": "보스턴 vs 덴버"},
+            {"match_key": f"auto-top20-3-{today_s}", "sport": "야구", "league": "KBO", "matchup": "삼성 vs 두산"},
+            {"match_key": f"auto-top20-4-{today_s}", "sport": "축구", "league": "UCL", "matchup": "레알 마드리드 vs 뮌헨"},
+            {"match_key": f"auto-top20-5-{today_s}", "sport": "농구", "league": "WKBL", "matchup": "KB스타즈 vs 우리은행"},
+            {"match_key": f"auto-top20-6-{today_s}", "sport": "야구", "league": "MLB", "matchup": "다저스 vs 양키스"},
+        ]
+        pinged: list[str] = []
+
+        class _SyncThread:
+            def __init__(self, target, args=(), daemon=True, name=""):
+                self._target = target
+                self._args = args
+                self.daemon = daemon
+
+            def start(self):
+                self._target(*self._args)
+
+        with patch.object(ix, "enabled", return_value=True), \
+             patch.object(ix, "submit", side_effect=lambda urls: pinged.extend(urls)), \
+             patch.object(sr.threading, "Thread", side_effect=_SyncThread):
+            res1 = sr.seed_auto_analyst_ai_shorts(sample_top, today_kst=today_s, limit=5)
+            res2 = sr.seed_auto_analyst_ai_shorts(sample_top, today_kst=today_s, limit=5)
+
+        self.assertTrue(res1["ok"])
+        self.assertEqual(res1["inserted_count"], 5)  # capped at 5
+        self.assertEqual(res2["inserted_count"], 0)  # deduplicated for same match_id + today_kst
+        self.assertIn("https://billnojay.com/sitemap-shorts.xml", pinged)
+        for sid in res1["inserted_ids"]:
+            self.assertIn(f"https://billnojay.com/shorts/{sid}", pinged)
+
+        # Verify multi-sport skins were assigned automatically
+        skins = {sr.get_tactical_short(sid)["sport_skin"] for sid in res1["inserted_ids"]}
+        self.assertEqual(skins, {"soccer", "basketball", "baseball"})
+
+    def test_10_multisport_3d_tactic_vectors_soccer_basketball_baseball(self) -> None:
+        future_ko = (datetime.now(KST) + timedelta(hours=5)).isoformat(timespec="seconds")
+
+        # Basketball (NBA corner 3PT enhanced Z-axis arc)
+        v_nba = sr.build_tactic_vector(
+            "코너 3점슛 외곽 포물선으로 4쿼터 승부 결정짓는다",
+            "보스턴 셀틱스",
+            "골든스테이트",
+            "HOME",
+            league="NBA",
+        )
+        self.assertEqual(v_nba["sport_skin"], "basketball")
+        self.assertEqual(v_nba["pattern"], "corner_three")
+        self.assertGreaterEqual(max(seg["peak"] for seg in v_nba["ball"]), 12.0)
+
+        # Basketball (WKBL PnR drive via POST /api/shorts)
+        r_wkbl = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "WKBL",
+                "home_team": "우리은행",
+                "away_team": "KB스타즈",
+                "kickoff_at": future_ko,
+                "author": "농구전술가",
+                "pick_direction": "HOME",
+                "one_liner": "탑 픽앤롤 스크린 활용 페인트존 돌파로 마무리",
+            },
+        )
+        self.assertEqual(r_wkbl.status_code, 201)
+        self.assertEqual(r_wkbl.json()["item"]["sport_skin"], "basketball")
+        self.assertEqual(r_wkbl.json()["item"]["tactic_pattern"], "pnr_drive")
+
+        # Baseball (KBO / MLB diamond homer & slider)
+        v_kbo = sr.build_tactic_vector(
+            "바깥쪽 슬라이더 제구력으로 중심타선 삼진 행진",
+            "LG 트윈스",
+            "KIA 타이거즈",
+            "HOME",
+            league="KBO",
+        )
+        self.assertEqual(v_kbo["sport_skin"], "baseball")
+        self.assertEqual(v_kbo["pattern"], "slider_pitch")
+
+        r_mlb = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "MLB",
+                "home_team": "LA 다저스",
+                "away_team": "뉴욕 양키스",
+                "kickoff_at": future_ko,
+                "author": "메이저분석러",
+                "pick_direction": "HOME",
+                "one_liner": "초구 직구 공략해 우중간 담장 넘기는 외야 장타 홈런",
+            },
+        )
+        self.assertEqual(r_mlb.status_code, 201)
+        self.assertEqual(r_mlb.json()["item"]["sport_skin"], "baseball")
+        self.assertEqual(r_mlb.json()["item"]["tactic_pattern"], "fastball_slug")
+
+    def test_11_wp_shorts_cta_helper_and_embed_snippet_api(self) -> None:
+        html_card = sr.build_wp_shorts_cta_html(
+            "wp:epl:arsenal-chelsea",
+            "아스널",
+            "첼시",
+            short_id=77,
+            league="EPL",
+        )
+        self.assertIn('href="https://billnojay.com/shorts/77"', html_card)
+        self.assertIn("sportiq-wp-shorts-cta", html_card)
+        for bad in _FORBIDDEN_CHECK:
+            self.assertNotIn(bad, html_card.lower())
+
+        # Matched lookup via GET /api/shorts/embed-snippet
+        r_hit = CLIENT.get("/api/shorts/embed-snippet", params={"match_id": "seed:nba:celtics-lakers"})
+        self.assertEqual(r_hit.status_code, 200)
+        d_hit = r_hit.json()
+        self.assertTrue(d_hit["ok"])
+        self.assertTrue(d_hit["matched"])
+        self.assertEqual(d_hit["sport_skin"], "basketball")
+        self.assertIn(f"https://billnojay.com/shorts/{d_hit['short_id']}", d_hit["html"])
+
+        # Fallback lookup when match_id has no short yet -> links cleanly to /shorts
+        r_fb = CLIENT.get(
+            "/api/shorts/embed-snippet",
+            params={"match_id": "wp:unmatched:999", "home_team": "한화 이글스", "away_team": "롯데 자이언츠", "league": "KBO"},
+        )
+        self.assertEqual(r_fb.status_code, 200)
+        d_fb = r_fb.json()
+        self.assertTrue(d_fb["ok"])
+        self.assertFalse(d_fb["matched"])
+        self.assertIsNone(d_fb["short_id"])
+        self.assertEqual(d_fb["target_url"], "https://billnojay.com/shorts")
+        self.assertEqual(d_fb["sport_skin"], "baseball")
+        self.assertIn('href="https://billnojay.com/shorts"', d_fb["html"])
+
 
 if __name__ == "__main__":
     unittest.main()

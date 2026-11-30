@@ -508,12 +508,20 @@ def run_auto_analysis(force: bool = False, trigger_source: str = "scheduler") ->
                 "SELECT * FROM auto_analyst_runs WHERE run_date_kst = ?",
                 (today_kst,),
             ).fetchone()
-            return dict(saved_run) if saved_run else {
+            run_result = dict(saved_run) if saved_run else {
                 "run_date_kst": today_kst,
                 "last_run_kst": last_run_kst,
                 "next_run_kst": next_run_kst,
                 "analyzed_top_count": 20,
             }
+
+        try:
+            from routers.shorts_router import seed_auto_analyst_ai_shorts
+            seed_res = seed_auto_analyst_ai_shorts(top_matches[:5], today_kst=today_kst, limit=5)
+            run_result["shorts_seeded_count"] = int(seed_res.get("inserted_count") or 0)
+        except Exception:
+            pass
+        return run_result
 
 
 def _scheduler_loop() -> None:
