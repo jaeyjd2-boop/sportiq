@@ -296,6 +296,103 @@ def zynktv_note(day: date, today: Optional[date] = None) -> str:
             f'<a href="{ZYNKTV}/schedule/{day.isoformat()}">징크 ZYNK</a>에서 볼 수 있습니다.</p>')
 
 
+def _load_archive_enrichment(day: date) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Local-only lookup for persisted hub matches and settled quick picks near `day`."""
+    day_iso = day.isoformat()
+    hub_rows: List[Dict[str, Any]] = []
+    pick_rows: List[Dict[str, Any]] = []
+    try:
+        from app import sportiq_pro_hub as ph
+        for m in (ph.list_persisted_matches(limit=240) or []):
+            if str(m.get("match_date") or "")[:10] == day_iso:
+                hub_rows.append(m)
+    except Exception:
+        hub_rows = []
+    try:
+        from app import sportiq_pick_ledger as pl
+        from app import sportiq_quick_picks as qp
+        pl.ensure_ledger_schema()
+        with qp._db_tx() as ctx:
+            all_settled = qp._q_all(
+                ctx,
+                "SELECT id, league, match_key, match_label, kickoff_at, settled_at, created_at "
+                "FROM quick_picks WHERE status = 'active' AND lower(settlement_status) IN ('hit', 'miss', 'push') "
+                "ORDER BY id DESC LIMIT 300",
+            )
+        for pk in all_settled:
+            ref_iso = str(pk.get("kickoff_at") or pk.get("settled_at") or pk.get("created_at") or "")
+            dt_ref = pl._parse_iso_kst(ref_iso)
+            if dt_ref is None or abs((dt_ref.date() - day).days) <= 2:
+                pick_rows.append(pk)
+    except Exception:
+        pick_rows = []
+    return hub_rows, pick_rows
+
+
+def _match_archive_links_html(
+    day: date,
+    home_en: str,
+    away_en: str,
+    home_ko: str,
+    away_ko: str,
+    hub_rows: List[Dict[str, Any]],
+    pick_rows: List[Dict[str, Any]],
+) -> str:
+    if not hub_rows and not pick_rows:
+        return ""
+    try:
+        from app import sportiq_pick_ledger as pl
+    except Exception:
+        return ""
+
+    h_cands = [x for x in (home_ko, home_en) if x]
+    a_cands = [x for x in (away_ko, away_en) if x]
+
+    def _pair_matches(mh: str, ma: str) -> bool:
+        for hc in h_cands:
+            for ac in a_cands:
+                if pl._teams_match(hc, ac, mh, ma):
+                    return True
+        return False
+
+    matched_hub: Optional[Dict[str, Any]] = None
+    for m in hub_rows:
+        if _pair_matches(str(m.get("home_team") or ""), str(m.get("away_team") or "")):
+            matched_hub = m
+            break
+
+    matched_picks: List[Dict[str, Any]] = []
+    hub_mk = str((matched_hub or {}).get("match_key") or "").strip()
+    for pk in pick_rows:
+        pk_mk = str(pk.get("match_key") or "").strip()
+        if hub_mk and pk_mk and hub_mk == pk_mk:
+            matched_picks.append(pk)
+            continue
+        ph_n, pa_n = pl._split_matchup(str(pk.get("match_label") or ""))
+        if ph_n and pa_n and _pair_matches(ph_n, pa_n):
+            matched_picks.append(pk)
+
+    parts: List[str] = []
+    if matched_hub and matched_hub.get("canonical_path"):
+        parts.append(
+            f'<a href="{_e(matched_hub["canonical_path"])}" '
+            'style="min-height:32px;display:inline-flex;align-items:center;padding:4px 9px;border-radius:8px;'
+            'background:#22262e;border:1px solid #354156;color:#8ec0ff;font-size:.78rem;font-weight:700;'
+            'text-decoration:none;white-space:nowrap;box-sizing:border-box">매치 복기 →</a>'
+        )
+    if matched_picks:
+        first_pid = matched_picks[0]["id"]
+        parts.append(
+            f'<a href="/picks/{_e(first_pid)}" '
+            'style="min-height:32px;display:inline-flex;align-items:center;padding:4px 9px;border-radius:8px;'
+            'background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;font-size:.78rem;'
+            f'font-weight:700;text-decoration:none;white-space:nowrap;box-sizing:border-box">🎯 실측 픽 {len(matched_picks)}건</a>'
+        )
+    if not parts:
+        return ""
+    return f'<div style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:6px">{"".join(parts)}</div>'
+
+
 def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     from app import sportiq_seo as seo
     from app import sportiq_team_pages as tp
@@ -303,6 +400,7 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     meta = {k: (path, sport, name, tl) for k, path, sport, name, tl in RESULT_LEAGUES}
     finished = int(res.get("finished") or 0)
     indexable = INDEX_DATE_PAGES and finished >= MIN_FINISHED
+    hub_rows, pick_rows = _load_archive_enrichment(day)
     blocks, samples = [], []
     for lg in res.get("leagues") or []:
         if lg["key"] not in meta:
@@ -310,14 +408,17 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
         _path, sport, lg_name, tl = meta[lg["key"]]
         trs = []
         for g in lg["games"]:
+            h_ko = tp.korean_name(g["home"]["name"], sport) or g["home"]["name"]
+            a_ko = tp.korean_name(g["away"]["name"], sport) or g["away"]["name"]
+            extra_links = _match_archive_links_html(
+                day, g["home"]["name"], g["away"]["name"], h_ko, a_ko, hub_rows, pick_rows
+            )
             trs.append(
                 f"<tr><td>{_team_link(tl, g['home'], sport)}</td><td class=\"num\">{g['hs']} : {g['as']}</td>"
-                f"<td>{_team_link(tl, g['away'], sport)}</td><td>{_e(g.get('detail') or '종료')}</td></tr>"
+                f"<td>{_team_link(tl, g['away'], sport)}</td><td>{_e(g.get('detail') or '종료')}{extra_links}</td></tr>"
             )
             if len(samples) < 3:
-                h = tp.korean_name(g["home"]["name"], sport) or g["home"]["name"]
-                a = tp.korean_name(g["away"]["name"], sport) or g["away"]["name"]
-                samples.append(f"{lg_name} {h} {g['hs']}-{g['as']} {a}")
+                samples.append(f"{lg_name} {h_ko} {g['hs']}-{g['as']} {a_ko}")
         blocks.append(
             f"<h2>{_e(lg_name)} ({len(lg['games'])}경기)</h2><div class='tbl-scroll'><table><thead><tr><th>홈</th>"
             f"<th class=\"num\">스코어</th><th>원정</th><th>상태</th></tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
@@ -339,7 +440,14 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     intro = (f'<p class="muted">{_e(date_ko(day))}({wd}) 한국 시간 기준 · 끝난 경기 {finished}개 · '
              "축구·농구·야구·하키·미식축구 주요 리그 최종 스코어</p>")
     body = intro + f'<p>{" · ".join(nav)}</p>' + "".join(blocks) + zynktv_note(day) + f'<p>{" · ".join(nav)}</p>'
-    page = seo._page(f"/livescore/{day.isoformat()}", title, desc, f"{date_ko(day)} 경기 결과", body)
+    day_ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": title,
+        "url": f"{SITE}/livescore/{day.isoformat()}",
+        "inLanguage": "ko-KR",
+    }
+    page = seo._page(f"/livescore/{day.isoformat()}", title, desc, f"{date_ko(day)} 경기 결과", body, ld=day_ld)
     if not indexable:
         page = seo.set_robots(page, seo.NOINDEX)
     return page, indexable

@@ -460,11 +460,12 @@ def list_persisted_matches(limit: int = 120) -> List[Dict[str, Any]]:
     return out
 
 
-def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
-    harvest_live_matches()
+def resolve_persisted_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
+    """Local-only SQLite lookup for a match slug (zero external network calls)."""
     raw = urllib.parse.unquote(match_slug or "").strip()
     if not raw:
         return None
+    _init_tables()
     suffix = raw.split("--")[-1] if "--" in raw else ""
     with _hub_conn(write=False) as conn:
         row = conn.execute("SELECT * FROM pro_hub_matches WHERE slug = ? LIMIT 1", (raw,)).fetchone()
@@ -488,6 +489,11 @@ def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
     d["canonical_path"] = f"/match/{urllib.parse.quote(d['slug'], safe='-._~')}"
     d["canonical_url"] = f"{SITE}{d['canonical_path']}"
     return d
+
+
+def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
+    harvest_live_matches()
+    return resolve_persisted_match_by_slug(match_slug)
 
 
 def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
@@ -585,7 +591,7 @@ _TOOL_CARD_STYLE = (
     ".ph-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}"
     ".ph-card{background:#22262e;border:1px solid #2c3038;border-radius:10px;padding:16px}"
     ".ph-card h2{margin-top:0;font-size:1.08rem}"
-    ".ph-btn{display:inline-block;padding:9px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none;border:0;cursor:pointer;min-height:40px}"
+    ".ph-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:9px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none;border:0;cursor:pointer;min-height:40px}"
     ".ph-btn.sec{background:#2c3038;color:#f6f8fb}"
     ".ph-field{margin-bottom:12px}"
     ".ph-field label{display:block;font-size:.88rem;color:#d2dae6;margin-bottom:4px;font-weight:600}"
@@ -1425,6 +1431,145 @@ def _related_picks_html(home: str, away: str, league: str) -> str:
     return f"<ul>{''.join(items)}</ul>"
 
 
+def _match_og_forecast_summary(m: Dict[str, Any]) -> Tuple[str, str]:
+    """Returns (ko_summary, ascii_summary) for a match's statistical model if locally available."""
+    try:
+        fc = _lookup_match_forecast(m)
+        if not isinstance(fc, dict) or fc.get("available") is not True:
+            return "", ""
+        model_ver = str(fc.get("model_version") or "poisson-form-v0.2")
+        probs = fc.get("probabilities") or {}
+        ph_p = round(float(probs.get("home") or 0.0) * 100, 1)
+        pd_p = round(float(probs.get("draw") or 0.0) * 100, 1)
+        pa_p = round(float(probs.get("away") or 0.0) * 100, 1)
+        xg = fc.get("expected_goals")
+        if isinstance(xg, dict) and xg.get("home") is not None and xg.get("away") is not None:
+            hx, ax = float(xg["home"]), float(xg["away"])
+            ko = f"{model_ver} · 기대득점 {hx:.2f}:{ax:.2f} (홈 {ph_p:.1f}% / 원정 {pa_p:.1f}%)"
+            en = f"MODEL {model_ver} XG {hx:.2f}:{ax:.2f} H{ph_p:.0f}% A{pa_p:.0f}%"
+            return ko, en
+        draw_ko = f" / 무 {pd_p:.1f}%" if pd_p > 0 else ""
+        ko = f"{model_ver} · 홈 {ph_p:.1f}%{draw_ko} / 원정 {pa_p:.1f}%"
+        en = f"MODEL {model_ver} H{ph_p:.0f}% D{pd_p:.0f}% A{pa_p:.0f}%"
+        return ko, en
+    except Exception:
+        return "", ""
+
+
+def _render_match_og_svg(m: Dict[str, Any]) -> str:
+    home = str(m.get("home_team") or "홈")
+    away = str(m.get("away_team") or "원정")
+    league = str(m.get("league") or "SPORTIQ")
+    st = str(m.get("state") or "pre").lower()
+    st_text = str(m.get("status_text") or seo.STATE_KO.get(st, "예정"))
+    kickoff = str(m.get("kickoff_kst") or m.get("match_date") or "")
+    sc = f"{m['home_score']} : {m['away_score']}" if (m.get("home_score") != "" and m.get("away_score") != "") else "vs"
+    accent = {"in": "#ef4444", "post": "#22c55e"}.get(st, "#539bf5")
+    vs = m.get("votes") or {"home": 0, "draw": 0, "away": 0}
+    tot_v = int(m.get("total_votes") or sum(int(vs.get(k) or 0) for k in ("home", "draw", "away")))
+    sport_key, _ft, _cp = detect_sport_profile(f"{league} {m.get('sport', '')}")
+    has_draw = sport_key == "soccer"
+    if tot_v > 0:
+        h_pct = round(int(vs.get("home") or 0) * 100.0 / tot_v, 1)
+        d_pct = round(int(vs.get("draw") or 0) * 100.0 / tot_v, 1)
+        a_pct = round(int(vs.get("away") or 0) * 100.0 / tot_v, 1)
+        draw_seg = f" · 무승부 {d_pct:.1f}%" if has_draw else ""
+        vote_ko = f"실측 팬 투표 총 {tot_v}표 — 홈 {h_pct:.1f}%{draw_seg} · 원정 {a_pct:.1f}%"
+    else:
+        vote_ko = "실측 팬 투표 참여 대기 (0표 출발 · 가짜 수치 0%)"
+    fc_ko, _fc_en = _match_og_forecast_summary(m)
+    fc_line = fc_ko or "정규 매치 허브 · 킥오프 전 3줄 퀵 픽 & 실측 팬 투표"
+    _esc = lambda x: html.escape(str(x or ""), quote=True)  # noqa: E731
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#1a1d23"/>
+  <rect x="44" y="40" width="1112" height="550" rx="24" fill="#22262e" stroke="#343a46" stroke-width="2"/>
+  <rect x="44" y="40" width="1112" height="12" fill="{accent}"/>
+  <text x="90" y="112" fill="#539bf5" font-family="Pretendard, sans-serif" font-size="26" font-weight="800">SportIQ 정규 매치 허브 · {_esc(league)}</text>
+  <rect x="850" y="78" width="260" height="48" rx="24" fill="{accent}"/>
+  <text x="980" y="110" fill="#14161b" font-family="Pretendard, sans-serif" font-size="22" font-weight="800" text-anchor="middle">{_esc(st_text[:16])}</text>
+  <text x="90" y="176" fill="#aeb8c7" font-family="Pretendard, sans-serif" font-size="24" font-weight="600">킥오프 (KST): {_esc(kickoff)}</text>
+  <text x="90" y="274" fill="#f6f8fb" font-family="Pretendard, sans-serif" font-size="44" font-weight="800">{_esc(home[:18])}  {_esc(sc)}  {_esc(away[:18])}</text>
+  <text x="90" y="360" fill="#ffd166" font-family="Pretendard, sans-serif" font-size="27" font-weight="700">{_esc(vote_ko)}</text>
+  <text x="90" y="422" fill="#d2dae6" font-family="Pretendard, sans-serif" font-size="24">{_esc(fc_line[:58])}</text>
+  <line x1="90" y1="482" x2="1110" y2="482" stroke="#343a46" stroke-width="2"/>
+  <text x="90" y="534" fill="#aeb8c7" font-family="Pretendard, sans-serif" font-size="22">라이브스코어 · 실측 팬 투표 · 3줄 퀵 픽 커뮤니티</text>
+  <text x="1110" y="534" fill="#8ec0ff" font-family="monospace" font-size="21" text-anchor="end">billnojay.com/matches</text>
+</svg>"""
+
+
+@router.api_route("/og/match/{match_slug}.svg", methods=["GET", "HEAD"])
+def serve_match_og_svg(match_slug: str) -> Response:
+    m = resolve_persisted_match_by_slug(match_slug)
+    if not m:
+        raise HTTPException(status_code=404, detail="Match not found")
+    svg = _render_match_og_svg(m)
+    return Response(content=svg, media_type="image/svg+xml; charset=utf-8", headers={"Cache-Control": "public, max-age=180"})
+
+
+@router.api_route("/og/match/{match_slug}.png", methods=["GET", "HEAD"])
+def serve_match_og_png(match_slug: str) -> Response:
+    from app import sportiq_pick_ledger as pl
+    m = resolve_persisted_match_by_slug(match_slug)
+    if not m:
+        raise HTTPException(status_code=404, detail="Match not found")
+    st = str(m.get("state") or "pre").lower()
+    accent = {"in": (239, 68, 68), "post": (34, 197, 94)}.get(st, (83, 155, 245))
+    st_en = {"in": "LIVE IN-PLAY", "post": "FINAL SCORE"}.get(st, "UPCOMING MATCH")
+    sc = f"{m['home_score']}:{m['away_score']}" if (m.get("home_score") != "" and m.get("away_score") != "") else "VS"
+    vs = m.get("votes") or {"home": 0, "draw": 0, "away": 0}
+    tot_v = int(m.get("total_votes") or sum(int(vs.get(k) or 0) for k in ("home", "draw", "away")))
+    if tot_v > 0:
+        h_pct = round(int(vs.get("home") or 0) * 100.0 / tot_v)
+        d_pct = round(int(vs.get("draw") or 0) * 100.0 / tot_v)
+        a_pct = round(int(vs.get("away") or 0) * 100.0 / tot_v)
+        vote_en = f"FAN VOTES {tot_v} | H {h_pct}% D {d_pct}% A {a_pct}%"
+    else:
+        vote_en = "FAN VOTES: WAITING FOR FIRST VOTE"
+    _fc_ko, fc_en = _match_og_forecast_summary(m)
+    lg_en = re.sub(r"[^A-Z0-9 -]", "", str(m.get("league") or "SPORTIQ").upper()).strip() or "SPORTIQ"
+    slug_tok = re.sub(r"[^A-Z0-9 -]", " ", str(m.get("slug") or "").upper())[:36].strip()
+    ko_en = re.sub(r"[^0-9:./ -]", "", str(m.get("kickoff_kst") or m.get("match_date") or "")).strip()
+    png = pl._build_og_png_bytes(
+        [
+            (f"SPORTIQ MATCH HUB | {lg_en}", (83, 155, 245), 6),
+            (f"{st_en} | SCORE {sc}", accent, 7),
+            (f"KST {ko_en} | {slug_tok[:20]}", (246, 248, 251), 4),
+            (vote_en, (255, 209, 102), 5),
+            (fc_en or "BILLNOJAY.COM/MATCHES", (174, 184, 199), 4),
+        ],
+        accent_rgb=accent,
+    )
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "public, max-age=180"})
+
+
+def _vote_dist_bar_html(home: str, away: str, vs: Dict[str, int], has_draw: bool) -> str:
+    _e = seo._e
+    vh = int(vs.get("home") or 0)
+    vd = int(vs.get("draw") or 0) if has_draw else 0
+    va = int(vs.get("away") or 0)
+    tot = vh + vd + va
+    if tot <= 0:
+        inner = '<p class="muted" style="margin:0">첫 번째 실측 투표에 참여해 보세요</p>'
+    else:
+        ph = round(vh * 100.0 / tot, 1)
+        pd = round(vd * 100.0 / tot, 1) if has_draw else 0.0
+        pa = round(va * 100.0 / tot, 1)
+        draw_seg = f'<div style="width:{pd}%;background:#94a3b8" title="무승부 {pd:.1f}%"></div>' if has_draw else ""
+        draw_lbl = f' · 무승부 <strong>{pd:.1f}%</strong>' if has_draw else ""
+        inner = (
+            '<div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:#14171c;margin:0 0 6px">'
+            f'<div style="width:{ph}%;background:#539bf5" title="{_e(home)} {ph:.1f}%"></div>'
+            f'{draw_seg}'
+            f'<div style="width:{pa}%;background:#f97316" title="{_e(away)} {pa:.1f}%"></div>'
+            '</div>'
+            f'<p class="muted" style="margin:0;font-size:.86rem">{_e(home)} <strong>{ph:.1f}%</strong>{draw_lbl} · {_e(away)} <strong>{pa:.1f}%</strong> (총 {tot}표)</p>'
+        )
+    return (
+        f'<div id="voteDistBar" data-has-draw="{"1" if has_draw else "0"}" '
+        f'data-home="{_e(home)}" data-away="{_e(away)}" style="margin-top:12px">{inner}</div>'
+    )
+
+
 @router.api_route("/match/{match_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     m = resolve_match_by_slug(match_slug)
@@ -1488,16 +1633,34 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         ld["startDate"] = _ko_parsed.isoformat(timespec="seconds")
         if _ko_parsed > datetime.now(KST):
             ko_iso = _ko_parsed.isoformat(timespec="seconds")
+    countdown_html = ""
     if str(m.get("state") or "pre").lower() == "pre":
         q_params = {"match": f"{home} vs {away}", "mkey": str(m.get("match_key") or "")}
         if p_lg:
             q_params["league"] = p_lg
         if ko_iso:
             q_params["kickoff"] = ko_iso
-        pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn" href="/picks?{_e(urllib.parse.urlencode(q_params))}">이 경기 3줄 퀵 픽 쓰기 (킥오프 전 스탬프)</a></p>'
+            countdown_html = (
+                f'<div id="matchKickoffCountdown" data-kickoff-iso="{_e(ko_iso)}" '
+                'style="margin-top:12px;padding:8px 12px;border-radius:10px;background:#161920;'
+                'border:1px solid #354156;color:#ffd166;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums">'
+                '⏳ 사전 스탬프 마감까지 남은 시간 계산 중…</div>'
+            )
+        pick_cta_html = f'{countdown_html}<p style="margin-top:10px"><a class="ph-btn" href="/picks?{_e(urllib.parse.urlencode(q_params))}">이 경기 3줄 퀵 픽 쓰기 (킥오프 전 스탬프)</a></p>'
     else:
         lg_q = f"?league={_e(p_lg)}" if p_lg else ""
         pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn sec" href="/picks{lg_q}">3줄 퀵 픽 라운지 보기 (경기 시작 후 사후 등록 마감)</a></p>'
+
+    consensus_html = ""
+    try:
+        from app import sportiq_quick_picks as qp
+        if hasattr(qp, "match_pick_consensus_html"):
+            consensus_html = qp.match_pick_consensus_html(
+                match_label=f"{home} vs {away}",
+                match_key=str(m.get("match_key") or ""),
+            )
+    except Exception:
+        consensus_html = ""
 
     body = (
         _TOOL_CARD_STYLE
@@ -1512,21 +1675,38 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + f'<button type="button" class="ph-btn sec" data-vote="home">{_e(home)} 승 (<span id="vHome">{vs["home"]}</span>표)</button>'
         + draw_btn
         + f'<button type="button" class="ph-btn sec" data-vote="away">{_e(away)} 승 (<span id="vAway">{vs["away"]}</span>표)</button>'
-        + '</div></section>'
+        + '</div>'
+        + _vote_dist_bar_html(home, away, vs, has_draw)
+        + '</section>'
         + _match_model_forecast_html(m)
         + _match_sister_links_html(m)
         + f'<section class="ph-card" style="margin-top:14px"><h2>종목 맞춤 관전 체크포인트 ({_e(focus_term)})</h2><ul>{chk_items}</ul></section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>연관 3줄 퀵 픽</h2>'
+        + consensus_html
         + _related_picks_html(home, away, league)
         + pick_cta_html + '</section>'
-        + "<script>(function(){var w=document.getElementById('voteWrap');if(!w)return;var mk=w.getAttribute('data-mkey');"
-        + "w.querySelectorAll('[data-vote]').forEach(function(b){b.addEventListener('click',function(){"
+        + "<script>(function(){var w=document.getElementById('voteWrap'),bar=document.getElementById('voteDistBar');"
+        + "function paintBar(v){if(!bar||!v)return;var hd=bar.getAttribute('data-has-draw')==='1',hm=bar.getAttribute('data-home')||'홈',aw=bar.getAttribute('data-away')||'원정';"
+        + "var vh=Number(v.home||0),vd=hd?Number(v.draw||0):0,va=Number(v.away||0),tot=vh+vd+va;"
+        + "if(tot<=0){bar.innerHTML='<p class=\"muted\" style=\"margin:0\">첫 번째 실측 투표에 참여해 보세요</p>';return;}"
+        + "var ph=(vh*100/tot).toFixed(1),pd=hd?(vd*100/tot).toFixed(1):'0.0',pa=(va*100/tot).toFixed(1);"
+        + "var ds=hd?'<div style=\"width:'+pd+'%;background:#94a3b8\"></div>':'',dl=hd?' · 무승부 <strong>'+pd+'%</strong>':'';"
+        + "bar.innerHTML='<div style=\"display:flex;height:10px;border-radius:999px;overflow:hidden;background:#14171c;margin:0 0 6px\"><div style=\"width:'+ph+'%;background:#539bf5\"></div>'+ds+'<div style=\"width:'+pa+'%;background:#f97316\"></div></div><p class=\"muted\" style=\"margin:0;font-size:.86rem\">'+hm+' <strong>'+ph+'%</strong>'+dl+' · '+aw+' <strong>'+pa+'%</strong> (총 '+tot+'표)</p>';}"
+        + "if(w){var mk=w.getAttribute('data-mkey');w.querySelectorAll('[data-vote]').forEach(function(b){b.addEventListener('click',function(){"
         + "fetch('/api/pro-hub/match-vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_key:mk,choice:b.getAttribute('data-vote')})})"
         + ".then(function(r){return r.json();}).then(function(d){if(!d||!d.ok)return;"
         + "var h=document.getElementById('vHome');if(h)h.textContent=d.votes.home;"
         + "var dr=document.getElementById('vDraw');if(dr)dr.textContent=d.votes.draw;"
-        + "var a=document.getElementById('vAway');if(a)a.textContent=d.votes.away;});});});})();</script>"
+        + "var a=document.getElementById('vAway');if(a)a.textContent=d.votes.away;paintBar(d.votes);});});});}"
+        + "var cd=document.getElementById('matchKickoffCountdown');"
+        + "if(cd){var targetMs=Date.parse(cd.getAttribute('data-kickoff-iso')||'');"
+        + "function tickCd(){if(isNaN(targetMs))return;var diff=targetMs-Date.now();if(diff<=0){cd.style.color='#8ec0ff';cd.textContent='🔒 킥오프 잠금 완료';return;}"
+        + "var mins=Math.floor(diff/60000),hrs=Math.floor(mins/60),remM=mins%60,days=Math.floor(hrs/24),remH=hrs%24;"
+        + "var txt=days>0?(days+'일 '+remH+'시간 '+remM+'분'):(hrs>0?(hrs+'시간 '+remM+'분'):(Math.max(1,remM)+'분'));"
+        + "cd.textContent='⏳ 사전 스탬프 마감까지 '+txt+' 남음';}tickCd();setInterval(tickCd,30000);}"
+        + "})();</script>"
     )
+    og_img_url = f"{SITE}/og/match/{urllib.parse.quote(m['slug'], safe='')}.png"
     page = seo._page(
         m["canonical_path"],
         f"{home} vs {away} 라이브스코어·승부예측 투표 ({m['match_date']}) | SportIQ",
@@ -1534,6 +1714,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         f"{home} vs {away}",
         body,
         ld=ld,
+        og_image=og_img_url,
     )
     return seo._param_guarded_response(page, request)
 

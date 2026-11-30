@@ -846,19 +846,76 @@ def get_author_verified_stats(author_slug: str) -> Dict[str, Any]:
     ensure_ledger_schema()
     slug = (author_slug or "").strip().lower()
     if not slug:
-        return {"settled_total": 0, "hits": 0, "misses": 0, "pushes": 0, "pending": 0, "hit_rate_pct": None}
+        return {
+            "settled_total": 0,
+            "hits": 0,
+            "misses": 0,
+            "pushes": 0,
+            "pending": 0,
+            "hit_rate_pct": None,
+            "recent_form": [],
+            "win_streak": 0,
+            "by_league": [],
+            "best_league": None,
+        }
     with qp._db_tx() as ctx:
         rows = qp._q_all(
             ctx,
-            "SELECT settlement_status FROM quick_picks WHERE author_slug = :s AND status = 'active'",
+            "SELECT id, league, settlement_status FROM quick_picks WHERE author_slug = :s AND status = 'active' ORDER BY id DESC",
             {"s": slug},
         )
-    hits = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "hit")
-    misses = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "miss")
-    pushes = sum(1 for r in rows if (r.get("settlement_status") or "pending") in ("push", "ungraded"))
-    pending = sum(1 for r in rows if (r.get("settlement_status") or "pending") == "pending")
+    hits = 0
+    misses = 0
+    pushes = 0
+    pending = 0
+    recent_outcomes: List[str] = []
+    lg_buckets: Dict[str, Dict[str, int]] = {}
+    for r in rows:
+        st = str(r.get("settlement_status") or "pending").strip().lower()
+        lg_code = str(r.get("league") or "OTHER").strip().upper() or "OTHER"
+        b = lg_buckets.setdefault(lg_code, {"hits": 0, "misses": 0, "pushes": 0, "pending": 0})
+        if st == "hit":
+            hits += 1
+            b["hits"] += 1
+            recent_outcomes.append("W")
+        elif st == "miss":
+            misses += 1
+            b["misses"] += 1
+            recent_outcomes.append("L")
+        elif st in ("push", "ungraded"):
+            pushes += 1
+            b["pushes"] += 1
+        else:
+            pending += 1
+            b["pending"] += 1
+
     decided = hits + misses
     rate = round((hits * 100.0) / decided, 1) if decided > 0 else None
+    streak = 0
+    for oc in recent_outcomes:
+        if oc == "W":
+            streak += 1
+        else:
+            break
+
+    by_league: List[Dict[str, Any]] = []
+    for lg_code, b in lg_buckets.items():
+        lg_decided = b["hits"] + b["misses"]
+        by_league.append({
+            "league": lg_code,
+            "settled_total": lg_decided,
+            "hits": b["hits"],
+            "misses": b["misses"],
+            "pending": b["pending"],
+            "hit_rate_pct": round((b["hits"] * 100.0) / lg_decided, 1) if lg_decided > 0 else None,
+        })
+    by_league.sort(key=lambda x: (x["settled_total"], x["hits"], x["pending"], x["league"]), reverse=True)
+    settled_leagues = [x for x in by_league if x["settled_total"] >= 1]
+    best_league = (
+        max(settled_leagues, key=lambda x: (x["hit_rate_pct"] or 0.0, x["hits"], x["settled_total"]))
+        if settled_leagues
+        else None
+    )
     return {
         "settled_total": decided,
         "hits": hits,
@@ -866,6 +923,10 @@ def get_author_verified_stats(author_slug: str) -> Dict[str, Any]:
         "pushes": pushes,
         "pending": pending,
         "hit_rate_pct": rate,
+        "recent_form": recent_outcomes[:5],
+        "win_streak": streak,
+        "by_league": by_league,
+        "best_league": best_league,
     }
 
 
@@ -1315,9 +1376,49 @@ def author_summary_banner_html(author_slug: str) -> str:
         )
     else:
         txt = f"실측 정산 완료 0전 · 종료 스코어 자동 채점 대기 {stats['pending']}건 (가짜 시드 적중률 미표시)"
+
+    extra_rows: List[str] = []
+    recent_form = stats.get("recent_form") or []
+    win_streak = int(stats.get("win_streak") or 0)
+    if recent_form or win_streak > 0:
+        form_pills = "".join(
+            f'<span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;padding:2px 6px;border-radius:5px;font-size:.74rem;font-weight:800;'
+            f'background:{"rgba(34,197,94,.2)" if oc == "W" else "rgba(224,82,96,.2)"};color:{"#4ade80" if oc == "W" else "#fda4af"}">{oc}</span>'
+            for oc in recent_form
+        )
+        streak_badge = (
+            f'<span class="badge" style="border-color:rgba(34,197,94,.5);color:#4ade80">🔥 {win_streak}연속 적중</span>'
+            if win_streak > 0
+            else ""
+        )
+        extra_rows.append(
+            f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">'
+            f'<span style="font-size:.8rem;color:#aeb8c7;font-weight:700">최근 5경기 폼</span>{form_pills}{streak_badge}</div>'
+        )
+
+    best_lg = stats.get("best_league")
+    by_league = stats.get("by_league") or []
+    league_chips: List[str] = []
+    if isinstance(best_lg, dict):
+        league_chips.append(
+            f'<span class="badge" style="border-color:#ffd166;color:#ffd166">🏆 주력 리그: '
+            f'{_e(best_lg["league"])} {best_lg["settled_total"]}전 {best_lg["hits"]}적중 ({_e(best_lg["hit_rate_pct"])}%)</span>'
+        )
+    for row in by_league:
+        if row["settled_total"] >= 1:
+            league_chips.append(
+                f'<span class="badge">{_e(row["league"])} {row["settled_total"]}전 {row["hits"]}적중 ({_e(row["hit_rate_pct"])}%)</span>'
+            )
+        elif row.get("pending", 0) >= 1:
+            league_chips.append(f'<span class="badge" style="color:#aeb8c7">{_e(row["league"])} 대기 {row["pending"]}건</span>')
+    if league_chips:
+        extra_rows.append(
+            f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">{"".join(league_chips)}</div>'
+        )
+
     return (
         '<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#161920;border:1px solid #343a46;font-size:.86rem;color:#d2dae6">'
-        f"🛡️ <strong>킥오프 잠금 · 자동 채점 실측 원장</strong>: {txt}</div>"
+        f"🛡️ <strong>킥오프 잠금 · 자동 채점 실측 원장</strong>: {txt}{''.join(extra_rows)}</div>"
     )
 
 
@@ -1387,22 +1488,57 @@ def notify_indexnow_urls_async(urls: List[str]) -> None:
         pass
 
 
-def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
+LEADERBOARD_LEAGUES: Tuple[str, ...] = (
+    "EPL",
+    "KLEAGUE",
+    "LALIGA",
+    "SERIEA",
+    "BUNDESLIGA",
+    "UCL",
+    "NBA",
+    "KBL",
+    "MLB",
+    "VLEAGUE",
+)
+
+
+def _normalize_leaderboard_league(raw: str) -> str:
+    code = (raw or "").strip().upper()
+    if code in qp.ALLOWED_LEAGUES or code in LEADERBOARD_LEAGUES:
+        return code
+    return ""
+
+
+def build_verified_leaderboard(limit: int = 50, league: str = "") -> Dict[str, Any]:
+    active_lg = _normalize_leaderboard_league(league)
     rows: List[Dict[str, Any]] = []
     try:
         ensure_ledger_schema()
         maybe_settle_pending_picks()
         with qp._db_tx() as ctx:
-            rows = qp._q_all(
-                ctx,
-                """
-                SELECT id, author_name, author_slug, settlement_status, created_at
-                FROM quick_picks
-                WHERE status = 'active'
-                ORDER BY id DESC
-                LIMIT 1000
-                """,
-            )
+            if active_lg:
+                rows = qp._q_all(
+                    ctx,
+                    """
+                    SELECT id, league, author_name, author_slug, settlement_status, created_at
+                    FROM quick_picks
+                    WHERE status = 'active' AND UPPER(league) = :lg
+                    ORDER BY id DESC
+                    LIMIT 1000
+                    """,
+                    {"lg": active_lg},
+                )
+            else:
+                rows = qp._q_all(
+                    ctx,
+                    """
+                    SELECT id, league, author_name, author_slug, settlement_status, created_at
+                    FROM quick_picks
+                    WHERE status = 'active'
+                    ORDER BY id DESC
+                    LIMIT 1000
+                    """,
+                )
     except Exception:
         rows = []
 
@@ -1463,6 +1599,7 @@ def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
     emerging.sort(key=lambda x: (x["hits"], x["settled_total"], x["pending"], x["total_picks"]), reverse=True)
     return {
         "ok": True,
+        "league": active_lg or "ALL",
         "min_settled": 3,
         "min_qualified_settled": 3,
         "qualified": qualified[:limit],
@@ -1471,8 +1608,8 @@ def build_verified_leaderboard(limit: int = 50) -> Dict[str, Any]:
 
 
 @router.get("/api/picks/leaderboard")
-def api_verified_leaderboard() -> Dict[str, Any]:
-    return build_verified_leaderboard(limit=30)
+def api_verified_leaderboard(league: str = "") -> Dict[str, Any]:
+    return build_verified_leaderboard(limit=30, league=league)
 
 
 @router.get("/api/picks/settlement-status")
@@ -1524,7 +1661,8 @@ def page_verified_leaderboard(request: Request):
     from app import sportiq_seo as seo
     from fastapi.responses import HTMLResponse
 
-    data = build_verified_leaderboard(limit=40)
+    active_lg = _normalize_leaderboard_league(request.query_params.get("league") or "")
+    data = build_verified_leaderboard(limit=40, league=active_lg)
     _e = seo._e
     qual = data["qualified"]
     emerg = data["emerging"]
@@ -1566,12 +1704,33 @@ def page_verified_leaderboard(request: Request):
             f"<tbody>{''.join(trs)}</tbody></table></div>"
         )
 
+    tab_items = [
+        f'<a class="lb-tab{" active" if not active_lg else ""}" href="/leaderboard">전체 리그</a>'
+    ] + [
+        f'<a class="lb-tab{" active" if active_lg == code else ""}" href="/leaderboard?league={code}">{_e(qp.ALLOWED_LEAGUES.get(code, code))}</a>'
+        for code in LEADERBOARD_LEAGUES
+    ]
+    league_tabs_html = f'<nav id="lbLeagueTabs" aria-label="리그별 실측 리더보드 필터">{"".join(tab_items)}</nav>'
+    active_banner = (
+        f'<p class="muted" style="color:#8ec0ff;font-weight:700">현재 필터: {_e(qp.ALLOWED_LEAGUES.get(active_lg, active_lg))} 실측 전적만 표시 중</p>'
+        if active_lg
+        else ""
+    )
+
     body = (
-        '<style>.qp-lb-follow{min-height:32px!important;display:inline-flex!important;align-items:center;justify-content:center;padding:6px 12px!important;box-sizing:border-box}</style>'
+        '<style>'
+        '.qp-lb-follow{min-height:32px!important;display:inline-flex!important;align-items:center;justify-content:center;padding:6px 12px!important;box-sizing:border-box}'
+        '#lbLeagueTabs{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0 14px}'
+        '#lbLeagueTabs a.lb-tab{min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:5px 12px;border-radius:999px;background:#22262e;border:1px solid #343a46;color:#d2dae6;font-size:.82rem;font-weight:700;text-decoration:none;box-sizing:border-box}'
+        '#lbLeagueTabs a.lb-tab:hover{border-color:#539bf5;color:#8ec0ff}'
+        '#lbLeagueTabs a.lb-tab.active{background:rgba(83,155,245,.18);border-color:#539bf5;color:#8ec0ff}'
+        '</style>'
         '<p class="muted">가짜 시드 적중률을 완전히 배제하고, 경기 시작 전 등록되어 종료 스코어로 자동 채점된 100% 실측 3줄 퀵 픽 기록만 집계합니다. 최소 3경기 이상 정산이 완료되면 공인 리더보드에 등재됩니다.</p>'
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
-        '<a href="/picks" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a>'
-        '<a href="/picks#followed" style="display:inline-block;padding:8px 14px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#ffd166;font-weight:700;text-decoration:none">★ 내 관심 예측가 픽 모아보기</a>'
+        + league_tabs_html
+        + active_banner
+        + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
+        '<a href="/picks" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:8px;background:#539bf5;color:#111318;font-weight:700;text-decoration:none;box-sizing:border-box">⚡ 오늘 경기 3줄 퀵 픽 등록하기</a>'
+        '<a href="/picks#followed" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#ffd166;font-weight:700;text-decoration:none;box-sizing:border-box">★ 내 관심 예측가 픽 모아보기</a>'
         '</div>'
         "<h2>공인 실측 리더보드 (정산 3전 이상)</h2>"
         + _render_table(qual, True)
