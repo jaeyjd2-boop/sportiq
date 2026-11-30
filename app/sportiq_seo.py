@@ -643,8 +643,8 @@ def _param_guarded_response(page: str, request: Request) -> HTMLResponse:
 def seo_robots_txt() -> Response:
     txt = (
         "User-agent: *\nAllow: /\nAllow: /og-cover.png\nAllow: /rss.xml\n"
-        "Allow: /picks\nAllow: /matches\nAllow: /match\nAllow: /leaderboard\nAllow: /tools\n"
-        "Allow: /sitemap.xml\nAllow: /sitemap-pages.xml\nAllow: /sitemap-teams.xml\nAllow: /sitemap-picks.xml\nAllow: /sitemap-matches.xml\n"
+        "Allow: /picks\nAllow: /matches\nAllow: /match\nAllow: /leaderboard\nAllow: /tools\nAllow: /shorts\n"
+        "Allow: /sitemap.xml\nAllow: /sitemap-pages.xml\nAllow: /sitemap-teams.xml\nAllow: /sitemap-picks.xml\nAllow: /sitemap-matches.xml\nAllow: /sitemap-shorts.xml\n"
         "Allow: /pwa-icon-192.png\nAllow: /pwa-icon-512.png\nAllow: /apple-touch-icon.png\n"
         "Allow: /manifest.webmanifest\n"
         # Googlebot rendered the home page and fetched its JSON APIs: 84% of its requests
@@ -654,7 +654,7 @@ def seo_robots_txt() -> Response:
         "Allow: /api/member/p0p1-upgrade-bundle\nAllow: /api/member/p0p1-upgrade.js\n"
         "Allow: /api/datacenter/widget.js\nAllow: /api/pro-hub/enhancer.js\nAllow: /api/autonomous/scorecard.csv\n"
         "Disallow: /api/\n"
-        f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-matches.xml\n"
+        f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-matches.xml\nSitemap: {SITE}/sitemap-shorts.xml\n"
     )
     return Response(content=txt, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
@@ -867,6 +867,12 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
             return sitemap_pick_entries()
         except Exception:
             return [("/picks", hour_iso, "hourly", "0.8")]
+    if kind == "shorts":
+        try:
+            from routers.shorts_router import sitemap_shorts_entries
+            return sitemap_shorts_entries()
+        except Exception:
+            return [("/shorts", hour_iso, "hourly", "0.85")]
     if kind == "results":
         try:
             from app import sportiq_results_pages as rp
@@ -883,7 +889,7 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
 
 # "results" (/livescore/{date}) is left out while those pages are noindex
 # (sportiq_results_pages.INDEX_DATE_PAGES); /sitemap-results.xml stays as an empty set.
-SITEMAP_KINDS = ("pages", "teams", "picks", "matches")
+SITEMAP_KINDS = ("pages", "teams", "picks", "matches", "shorts")
 
 
 def sitemap_url_blocks(now_iso: str) -> List[str]:
@@ -908,13 +914,13 @@ def _xml(body: str) -> Response:
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap_index():
-    """Sitemap index: pages, teams, picks, and matches."""
+    """Sitemap index: pages, teams, picks, matches, and shorts."""
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     now_kst = _dt.now(_tz(_td(hours=9)))
     today = now_kst.date().isoformat()
     hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
     items = "".join(
-        f"  <sitemap>\n    <loc>{SITE}/sitemap-{k}.xml</loc>\n    <lastmod>{hour_iso if k in ('pages', 'picks', 'matches') else today}</lastmod>\n  </sitemap>\n"
+        f"  <sitemap>\n    <loc>{SITE}/sitemap-{k}.xml</loc>\n    <lastmod>{hour_iso if k in ('pages', 'picks', 'matches', 'shorts') else today}</lastmod>\n  </sitemap>\n"
         for k in SITEMAP_KINDS
     )
     return _xml(f'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{items}</sitemapindex>\n')

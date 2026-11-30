@@ -176,7 +176,7 @@ class Stage14GrowthAndSeoTests(unittest.TestCase):
 
         sm_idx = CLIENT.get("/sitemap.xml").text
         self.assertIn("https://billnojay.com/sitemap-matches.xml", sm_idx)
-        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "matches"))
+        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "matches", "shorts"))
 
         # First insert triggers async IndexNow push; repeat upsert of same match_key does not re-ping
         sample_match = {

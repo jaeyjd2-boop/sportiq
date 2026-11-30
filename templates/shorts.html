@@ -1,0 +1,2375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>__OG_TITLE__</title>
+  <meta name="description" content="__OG_DESC__">
+  <link rel="canonical" href="__CANONICAL_URL__">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SportIQ">
+  <meta property="og:title" content="__OG_TITLE__">
+  <meta property="og:description" content="__OG_DESC__">
+  <meta property="og:url" content="__CANONICAL_URL__">
+  <meta property="og:image" content="__OG_IMAGE__">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="__OG_TITLE__">
+  <meta name="twitter:description" content="__OG_DESC__">
+  <meta name="twitter:image" content="__OG_IMAGE__">
+  <script type="application/ld+json">__JSON_LD__</script>
+  <style>
+    :root {
+      --bg-deep: #0b0f17;
+      --bg-panel: #131926;
+      --bg-card: #1a2233;
+      --border: #28354d;
+      --text-main: #f4f7fb;
+      --text-sub: #9fb0c7;
+      --accent: #539bf5;
+      --accent-glow: rgba(83, 155, 245, 0.35);
+      --gold: #ffd166;
+      --gold-glow: rgba(255, 209, 102, 0.48);
+      --danger: #f43f5e;
+      --danger-glow: rgba(244, 63, 94, 0.45);
+      --cyan: #38bdf8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background: radial-gradient(circle at 50% 0%, #152238 0%, #0b0f17 65%);
+      color: var(--text-main);
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    @supports (overflow-x: clip) {
+      html, body { overflow-x: clip; }
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+
+    /* Top Broadcast Header */
+    .sq-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sq-topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sq-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sq-back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #1a2233;
+      border: 1px solid var(--border);
+      color: #cfe0f5;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .sq-back-link:hover {
+      background: #23304a;
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .sq-title-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .sq-new-tag {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #539bf5, #38bdf8);
+      color: #09101c;
+    }
+
+    .sq-filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+    .sq-filter-tabs::-webkit-scrollbar { display: none; }
+
+    .sq-filter-btn {
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #141c2c;
+      color: var(--text-sub);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .sq-filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b101b;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .sq-filter-btn[data-filter="HOLY_LAND"].active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #14161b;
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+    .sq-filter-btn[data-filter="STUFFED"].active {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 0 14px var(--danger-glow);
+    }
+
+    .sq-create-top-btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      color: #14161b;
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    }
+
+    /* Live Score Mini Ticker */
+    .sq-ticker-strip {
+      border-top: 1px solid rgba(40, 53, 77, 0.7);
+      background: #0e1420;
+      overflow: hidden;
+      height: 32px;
+      display: flex;
+      align-items: center;
+    }
+    .sq-ticker-label {
+      flex-shrink: 0;
+      padding: 0 12px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #38bdf8;
+      background: #141d2e;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      border-right: 1px solid var(--border);
+      z-index: 2;
+    }
+    .sq-ticker-track-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      padding-left: 10px;
+    }
+    .sq-ticker-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 20px;
+      padding-left: 4px;
+      white-space: nowrap;
+      animation: sqTickerScroll 34s linear infinite;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .sq-ticker-track:hover { animation-play-state: paused; }
+    .sq-ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sq-ticker-lg {
+      color: #8ec0ff;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .sq-ticker-sc {
+      color: #ffd166;
+      font-weight: 900;
+    }
+    @keyframes sqTickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Main 3-Column Desktop Layout */
+    .sq-layout {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 16px 24px;
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 310px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .sq-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .sq-panel {
+      background: rgba(19, 25, 38, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .sq-panel-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: #ffffff;
+    }
+    .sq-panel-sub {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .sq-match-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+    }
+    .sq-match-row {
+      background: #182235;
+      border: 1px solid #26344f;
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sq-match-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #8ec0ff;
+      font-weight: 800;
+    }
+    .sq-match-teams {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .sq-match-btn {
+      align-self: flex-start;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(83, 155, 245, 0.45);
+      background: rgba(83, 155, 245, 0.14);
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .sq-match-btn:hover {
+      background: var(--accent);
+      color: #0b101b;
+    }
+
+    .sq-pattern-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .sq-pattern-chip {
+      background: #172033;
+      border: 1px solid #27344d;
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #d6e2f2;
+    }
+    .sq-pattern-chip strong {
+      display: block;
+      color: #ffd166;
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+
+    /* Center 9:16 Stage */
+    .sq-stage-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      position: relative;
+    }
+
+    .sq-phone-shell {
+      position: relative;
+      width: min(100%, 428px);
+      height: calc(100vh - 148px);
+      min-height: 580px;
+      max-height: 760px;
+      aspect-ratio: 9 / 16;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #080d16;
+      border: 2px solid #2a3954;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      user-select: none;
+    }
+
+    .sq-phone-shell.status-holy {
+      border: 2.5px solid #ffd166;
+      box-shadow: 0 0 32px rgba(255, 209, 102, 0.42), 0 20px 55px rgba(0, 0, 0, 0.7);
+    }
+    .sq-phone-shell.status-stuffed {
+      border: 2.5px solid #f43f5e;
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.36), 0 20px 55px rgba(0, 0, 0, 0.7);
+    }
+
+    #tacticalCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Danmaku Marquee Overlay */
+    .sq-danmaku-layer {
+      position: absolute;
+      top: 56px;
+      left: 0;
+      right: 0;
+      height: 82px;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 12;
+    }
+    .sq-dm-bubble {
+      position: absolute;
+      left: 100%;
+      white-space: nowrap;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(8, 13, 22, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      animation: sqDmFly linear forwards;
+    }
+    @keyframes sqDmFly {
+      0% { transform: translateX(0); opacity: 0.98; }
+      92% { opacity: 0.98; }
+      100% { transform: translateX(-760px); opacity: 0; }
+    }
+
+    /* Emoji Particle Layer */
+    .sq-particle-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 25;
+    }
+    .sq-emoji-particle {
+      position: absolute;
+      font-size: 26px;
+      will-change: transform, opacity;
+      animation: sqFloatUp 1.15s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+    }
+    @keyframes sqFloatUp {
+      0% { transform: translate(0, 0) scale(0.75); opacity: 1; }
+      65% { opacity: 1; }
+      100% { transform: translate(var(--dx, 0px), -180px) scale(1.38); opacity: 0; }
+    }
+
+    /* Top Inside HUD */
+    .sq-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 16;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .sq-hud-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      pointer-events: auto;
+    }
+    .sq-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      background: rgba(11, 15, 23, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      backdrop-filter: blur(6px);
+    }
+    .sq-badge-live {
+      background: rgba(244, 63, 94, 0.92);
+      border-color: #fda4af;
+      color: #ffffff;
+    }
+    .sq-badge-holy {
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      border-color: #fef08a;
+      color: #14161b;
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.65);
+    }
+    .sq-badge-counter {
+      background: linear-gradient(135deg, #f43f5e, #fb7185);
+      border-color: #fecdd3;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.6);
+    }
+
+    .sq-mode-toggle {
+      pointer-events: auto;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .sq-mode-toggle.is-counter {
+      background: #f43f5e;
+      border-color: #fda4af;
+      color: #ffffff;
+    }
+
+    /* Stuffed Diagonal Stamp */
+    .sq-stuffed-stamp {
+      display: none;
+      position: absolute;
+      top: 78px;
+      right: 16px;
+      z-index: 18;
+      transform: rotate(14deg);
+      padding: 7px 14px;
+      border: 3px solid #f43f5e;
+      border-radius: 10px;
+      background: rgba(127, 29, 29, 0.82);
+      color: #ffe4e6;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
+      pointer-events: none;
+    }
+    .sq-phone-shell.status-stuffed .sq-stuffed-stamp {
+      display: block;
+    }
+
+    /* Right Vertical Reaction Dock */
+    .sq-reaction-dock {
+      position: absolute;
+      right: 10px;
+      bottom: 178px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      align-items: center;
+    }
+    .sq-dock-btn {
+      width: 50px;
+      min-height: 50px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(11, 16, 28, 0.78);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 2px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .sq-dock-btn:active { transform: scale(0.92); }
+    .sq-dock-btn:hover { background: rgba(30, 41, 59, 0.92); }
+    .sq-dock-btn .em { font-size: 19px; line-height: 1; }
+    .sq-dock-btn .cnt { font-size: 10.5px; font-weight: 800; color: #dbeafe; }
+    .sq-dock-btn.counter-cta {
+      border-color: rgba(244, 63, 94, 0.72);
+      background: rgba(159, 18, 57, 0.82);
+    }
+
+    .sq-combo-pill {
+      position: absolute;
+      right: 68px;
+      bottom: 290px;
+      z-index: 26;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffd166;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 900;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: all 0.16s ease;
+      pointer-events: none;
+    }
+    .sq-combo-pill.show {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+
+    /* Bottom Info + Tug-of-War Vote HUD */
+    .sq-hud-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 19;
+      padding: 30px 12px 12px;
+      background: linear-gradient(to top, rgba(6, 10, 18, 0.97) 42%, rgba(6, 10, 18, 0.72) 82%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sq-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #93c5fd;
+      font-weight: 800;
+      padding-right: 54px;
+    }
+
+    .sq-headline {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 900;
+      line-height: 1.3;
+      color: #ffffff;
+      padding-right: 54px;
+      word-break: keep-all;
+    }
+
+    .sq-liner {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #dbe6f5;
+      padding-right: 54px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .sq-counter-box {
+      display: none;
+      padding: 6px 9px;
+      border-radius: 10px;
+      background: rgba(159, 18, 57, 0.32);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #ffe4e6;
+    }
+    .sq-counter-box.show { display: block; }
+
+    /* Tug-of-War Bar */
+    .sq-tug-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sq-tug-bar {
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #1e293b;
+      display: flex;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .sq-tug-agree {
+      background: linear-gradient(90deg, #38bdf8, #539bf5);
+      transition: width 0.3s ease;
+    }
+    .sq-tug-disagree {
+      background: linear-gradient(90deg, #fb7185, #f43f5e);
+      transition: width 0.3s ease;
+    }
+    .sq-tug-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .sq-vote-btn {
+      min-height: 44px;
+      border-radius: 11px;
+      border: 1px solid rgba(83, 155, 245, 0.5);
+      background: rgba(83, 155, 245, 0.18);
+      color: #e0f2fe;
+      font-size: 12.5px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .sq-vote-btn:hover { background: rgba(83, 155, 245, 0.32); }
+    .sq-vote-btn.disagree {
+      border-color: rgba(244, 63, 94, 0.52);
+      background: rgba(244, 63, 94, 0.18);
+      color: #ffe4e6;
+    }
+    .sq-vote-btn.disagree:hover { background: rgba(244, 63, 94, 0.32); }
+
+    /* Feed Nav Controls Below Phone */
+    .sq-stage-nav {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sq-nav-btn {
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #162033;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .sq-nav-btn:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .sq-card-counter {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-sub);
+      min-width: 66px;
+      text-align: center;
+    }
+
+    /* Right Sidebar Ranking + Danmaku Composer */
+    .sq-rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sq-rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #172133;
+      border: 1px solid #26344f;
+      font-size: 12.5px;
+    }
+    .sq-rank-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .sq-rank-no {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #23314d;
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sq-rank-name {
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sq-rank-pts {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #ffd166;
+      white-space: nowrap;
+    }
+
+    .sq-dm-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sq-input, .sq-select, .sq-textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid #2e3e5c;
+      background: #0f1624;
+      color: #f8fafc;
+      font-size: 16px;
+      font-family: inherit;
+    }
+    .sq-textarea { min-height: 76px; resize: vertical; }
+    .sq-input:focus, .sq-select:focus, .sq-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .sq-primary-btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: none;
+      background: linear-gradient(135deg, #539bf5, #38bdf8);
+      color: #09101c;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .sq-danger-btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: none;
+      background: linear-gradient(135deg, #f43f5e, #fb7185);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    /* Floating Create CTA (Mobile only — Desktop uses header button) */
+    .sq-fab-create {
+      display: none;
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 45;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 226, 138, 0.7);
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      color: #14161b;
+      font-size: 13.5px;
+      font-weight: 900;
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.42);
+    }
+
+    /* Modals */
+    .sq-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(4, 8, 16, 0.78);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .sq-modal-backdrop.open { display: flex; }
+    .sq-modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #131b2b;
+      border: 1px solid #304263;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    }
+    .sq-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .sq-modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .sq-close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2539;
+      color: #e2e8f0;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .sq-form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sq-field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      color: #9fb0c7;
+      margin-bottom: 4px;
+    }
+    .sq-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .sq-pick-radios {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .sq-pick-pill {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid #2e3e5c;
+      background: #0f1624;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .sq-pick-pill.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b101b;
+    }
+    .sq-form-msg {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fda4af;
+      min-height: 18px;
+    }
+
+    /* Toast */
+    .sq-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 80;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sq-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive Mobile (390x844 Fullscreen Snap) */
+    @media (max-width: 1080px) {
+      .sq-layout {
+        grid-template-columns: 1fr;
+        padding: 0;
+        gap: 0;
+      }
+      .sq-sidebar {
+        display: none;
+      }
+      .sq-create-top-btn {
+        display: none;
+      }
+      .sq-topbar-inner {
+        padding: 7px 10px;
+        gap: 7px;
+      }
+      .sq-back-link {
+        min-height: 40px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .sq-title-pill {
+        font-size: 13.5px;
+      }
+      .sq-filter-tabs {
+        width: 100%;
+      }
+      .sq-filter-btn {
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        flex: 1 0 auto;
+      }
+      .sq-phone-shell {
+        width: 100%;
+        max-width: 100%;
+        height: calc(100dvh - 196px);
+        min-height: 460px;
+        max-height: 648px;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+      }
+      .sq-stage-nav {
+        width: 100%;
+        padding: 6px 10px 66px;
+        margin-top: 0;
+        background: #0b0f17;
+      }
+      .sq-nav-btn {
+        min-height: 44px;
+        flex: 1;
+      }
+      .sq-fab-create {
+        display: block;
+        left: 10px;
+        right: 10px;
+        bottom: 8px;
+        width: calc(100% - 20px);
+        min-height: 44px;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sq-topbar">
+    <div class="sq-topbar-inner">
+      <div class="sq-brand-row">
+        <a href="/" class="sq-back-link">← SportIQ 라운지</a>
+        <div class="sq-title-pill">
+          <span>⚡ 9:16 AI 전술 숏츠</span>
+          <span class="sq-new-tag">3D LIVE</span>
+        </div>
+      </div>
+
+      <nav class="sq-filter-tabs" aria-label="전술 숏츠 필터">
+        <button type="button" class="sq-filter-btn active" data-filter="ALL">전체 LIVE</button>
+        <button type="button" class="sq-filter-btn" data-filter="HOLY_LAND">👑 성지 등극</button>
+        <button type="button" class="sq-filter-btn" data-filter="STUFFED">🤡 박제 놀이터</button>
+      </nav>
+
+      <button type="button" class="sq-create-top-btn" id="openCreateTopBtn">+ 한줄로 전술 숏츠 생성</button>
+    </div>
+
+    <div class="sq-ticker-strip" aria-label="실시간 스코어 미니 티커">
+      <div class="sq-ticker-label">● LIVE 스코어</div>
+      <div class="sq-ticker-track-wrap">
+        <div class="sq-ticker-track" id="shortsLiveTicker"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="sq-layout">
+    <!-- Left Sidebar (Desktop 1440x900) -->
+    <aside class="sq-sidebar" aria-label="오늘의 빅매치 선택">
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>🏟️ 오늘의 빅매치 원클릭</span>
+          <span class="sq-panel-sub">킥오프 전 등록</span>
+        </h2>
+        <div class="sq-match-list" id="leftMatchList"></div>
+      </section>
+
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>🎬 0.01초 AI 전술 엔진</span>
+          <span class="sq-panel-sub">4대 패턴</span>
+        </h2>
+        <div class="sq-pattern-grid">
+          <div class="sq-pattern-chip"><strong>윙 크로스</strong>측면 오버래핑 → 고공 크로스 헤더</div>
+          <div class="sq-pattern-chip"><strong>고속 역습</strong>원터치 스루 → 뒷공간 1대1 피니시</div>
+          <div class="sq-pattern-chip"><strong>전방 압박</strong>빌드업 차단 → 5초 내 슈팅</div>
+          <div class="sq-pattern-chip"><strong>컷백 피니시</strong>하프스페이스 침투 → 2선 논스톱</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center 9:16 3D Broadcast Frame -->
+    <section class="sq-stage-col" aria-label="9:16 3D 브로드캐스트 뷰어">
+      <div class="sq-phone-shell" id="phoneShell">
+        <canvas id="tacticalCanvas" aria-label="38도 3D 중계 카메라 전술 시뮬레이션"></canvas>
+
+        <!-- Top HUD Badges -->
+        <div class="sq-hud-top">
+          <div class="sq-hud-badges" id="hudBadges"></div>
+          <button type="button" class="sq-mode-toggle" id="modeToggleBtn" style="display:none;">⚡ VS COUNTER</button>
+        </div>
+
+        <!-- Live Danmaku Marquee -->
+        <div class="sq-danmaku-layer" id="danmakuLayer" aria-hidden="true"></div>
+
+        <!-- STUFFED Diagonal Stamp -->
+        <div class="sq-stuffed-stamp" id="stuffedStamp">❌ 전술 파훼 박제</div>
+
+        <!-- Emoji Particle Layer & Combo -->
+        <div class="sq-particle-layer" id="particleLayer" aria-hidden="true"></div>
+        <div class="sq-combo-pill" id="comboPill">🔥 x2 COMBO!</div>
+
+        <!-- Right Vertical Reaction Dock -->
+        <div class="sq-reaction-dock">
+          <button type="button" class="sq-dock-btn" id="btnFire" aria-label="불꽃 리액션">
+            <span class="em">🔥</span>
+            <span class="cnt" id="cntFire">0</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnClown" aria-label="박제 광대 리액션">
+            <span class="em">🤡</span>
+            <span class="cnt" id="cntClown">0</span>
+          </button>
+          <button type="button" class="sq-dock-btn counter-cta" id="btnCounter" aria-label="반박하기 VS COUNTER">
+            <span class="em">⚡</span>
+            <span class="cnt">반박</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnDanmakuModal" aria-label="한줄 탄막 입력">
+            <span class="em">💬</span>
+            <span class="cnt">탄막</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnShare" aria-label="링크 공유">
+            <span class="em">📤</span>
+            <span class="cnt">공유</span>
+          </button>
+        </div>
+
+        <!-- Bottom Info & Tug-of-War Vote HUD -->
+        <div class="sq-hud-bottom">
+          <div class="sq-meta-line">
+            <span id="metaAuthor">@전술가</span>
+            <span id="metaMatch">EPL · 아스널 vs 첼시</span>
+          </div>
+          <h1 class="sq-headline" id="shortHeadline">로딩 중...</h1>
+          <p class="sq-liner" id="shortOneLiner"></p>
+          <div class="sq-counter-box" id="counterBox"></div>
+
+          <div class="sq-tug-wrap">
+            <div class="sq-tug-bar">
+              <div class="sq-tug-agree" id="tugAgreeBar" style="width:50%;"></div>
+              <div class="sq-tug-disagree" id="tugDisagreeBar" style="width:50%;"></div>
+            </div>
+            <div class="sq-tug-actions">
+              <button type="button" class="sq-vote-btn" id="btnAgree">
+                <span>👍 동의</span>
+                <span id="pctAgree">50%</span>
+              </button>
+              <button type="button" class="sq-vote-btn disagree" id="btnDisagree">
+                <span>⚡ 반박</span>
+                <span id="pctDisagree">50%</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feed Navigation Controls -->
+      <div class="sq-stage-nav">
+        <button type="button" class="sq-nav-btn" id="prevShortBtn">↑ 이전 숏츠</button>
+        <span class="sq-card-counter" id="cardCounter">1 / 1</span>
+        <button type="button" class="sq-nav-btn" id="nextShortBtn">↓ 다음 숏츠</button>
+        <button type="button" class="sq-nav-btn" id="pauseBtn">⏸ 일시정지</button>
+      </div>
+    </section>
+
+    <!-- Right Sidebar (Desktop 1440x900) -->
+    <aside class="sq-sidebar" aria-label="성지 랭킹 및 탄막 전송">
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>👑 성지 등극 랭킹 TOP</span>
+          <span class="sq-panel-sub">적중 +100P</span>
+        </h2>
+        <div class="sq-rank-list" id="rankingList"></div>
+      </section>
+
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>💬 실시간 관중 탄막 쏘기</span>
+          <span class="sq-panel-sub">화면에 즉시 흐릅니다</span>
+        </h2>
+        <form class="sq-dm-form" id="desktopDanmakuForm">
+          <input type="text" class="sq-input" id="dmAuthor" placeholder="닉네임 (예: 북런던팬)" maxlength="20">
+          <input type="text" class="sq-input" id="dmMessage" placeholder="전술 한줄평 탄막 입력..." maxlength="80" required>
+          <button type="submit" class="sq-primary-btn">🚀 실시간 탄막 발사</button>
+        </form>
+      </section>
+    </aside>
+  </main>
+
+  <button type="button" class="sq-fab-create" id="fabCreateBtn">+ 한줄로 전술 숏츠 생성</button>
+
+  <!-- Create Short Modal -->
+  <div class="sq-modal-backdrop" id="createModal" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="createModalTitle">⚡ 한줄로 9:16 3D 전술 숏츠 생성</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="createModal">✕</button>
+      </div>
+      <form class="sq-form-grid" id="createShortForm">
+        <div>
+          <label class="sq-field-label" for="cMatchSelect">오늘의 빅매치 빠른 선택</label>
+          <select class="sq-select" id="cMatchSelect"></select>
+        </div>
+        <div class="sq-two-col">
+          <div>
+            <label class="sq-field-label" for="cHomeTeam">홈 팀</label>
+            <input type="text" class="sq-input" id="cHomeTeam" required maxlength="40" placeholder="예: 아스널">
+          </div>
+          <div>
+            <label class="sq-field-label" for="cAwayTeam">원정 팀</label>
+            <input type="text" class="sq-input" id="cAwayTeam" required maxlength="40" placeholder="예: 첼시">
+          </div>
+        </div>
+        <div class="sq-two-col">
+          <div>
+            <label class="sq-field-label" for="cLeague">리그</label>
+            <input type="text" class="sq-input" id="cLeague" value="EPL" maxlength="24">
+          </div>
+          <div>
+            <label class="sq-field-label" for="cAuthor">작성자 닉네임</label>
+            <input type="text" class="sq-input" id="cAuthor" required maxlength="24" placeholder="2자 이상">
+          </div>
+        </div>
+        <div>
+          <span class="sq-field-label">승부 픽 방향</span>
+          <div class="sq-pick-radios" id="cPickRadios">
+            <button type="button" class="sq-pick-pill selected" data-pick="HOME">홈 승</button>
+            <button type="button" class="sq-pick-pill" data-pick="DRAW">무승부</button>
+            <button type="button" class="sq-pick-pill" data-pick="AWAY">원정 승</button>
+          </div>
+        </div>
+        <div>
+          <label class="sq-field-label" for="cPattern">전술 패턴 (비우면 키워드 자동 감지)</label>
+          <select class="sq-select" id="cPattern">
+            <option value="">✨ 한줄평 키워드 자동 감지</option>
+            <option value="wing_cross">측면 돌파 · 고공 크로스</option>
+            <option value="counter_through">원터치 스루 · 고속 역습</option>
+            <option value="high_press">전방 압박 · 빌드업 차단</option>
+            <option value="halfspace_cutback">하프스페이스 · 컷백 피니시</option>
+          </select>
+        </div>
+        <div>
+          <label class="sq-field-label" for="cOneLiner">한줄 전술 코멘트 (0.01초 내 3D 키프레임 변환)</label>
+          <textarea class="sq-textarea" id="cOneLiner" required maxlength="180" placeholder="예: 우측 윙어 오버래핑 후 파포스트 크로스로 선제골 공략한다"></textarea>
+        </div>
+        <input type="hidden" id="cMatchId" value="">
+        <input type="hidden" id="cKickoffAt" value="">
+        <div class="sq-form-msg" id="createFormMsg"></div>
+        <button type="submit" class="sq-primary-btn">🎬 3D 전술 숏츠 즉시 생성</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Counter (VS COUNTER) Modal -->
+  <div class="sq-modal-backdrop" id="counterModal" role="dialog" aria-modal="true" aria-labelledby="counterModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="counterModalTitle">⚡ 반박하기 (VS COUNTER 인터셉트)</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="counterModal">✕</button>
+      </div>
+      <p style="margin:0 0 10px;font-size:12.5px;color:#cbd5e1;line-height:1.45;">
+        등록 즉시 <strong>t = 1.80초 지점</strong>에서 수비수가 패스를 가로채 반대편 골문으로 역습 골을 꽂는 3D 반박 모드가 활성화됩니다.
+      </p>
+      <form class="sq-form-grid" id="counterForm">
+        <div>
+          <label class="sq-field-label" for="ctAuthor">반박러 닉네임</label>
+          <input type="text" class="sq-input" id="ctAuthor" required maxlength="24" placeholder="예: 역습장인">
+        </div>
+        <div>
+          <label class="sq-field-label" for="ctLiner">반박 전술 한줄평</label>
+          <textarea class="sq-textarea" id="ctLiner" required maxlength="180" placeholder="예: 중원 인터셉트 직후 원터치 롱패스로 뒷공간 역습 골!"></textarea>
+        </div>
+        <div class="sq-form-msg" id="counterFormMsg"></div>
+        <button type="submit" class="sq-danger-btn">⚡ VS COUNTER 반박 꽂기</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Mobile Danmaku Modal -->
+  <div class="sq-modal-backdrop" id="danmakuModal" role="dialog" aria-modal="true" aria-labelledby="danmakuModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="danmakuModalTitle">💬 실시간 한줄 탄막 발사</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="danmakuModal">✕</button>
+      </div>
+      <form class="sq-form-grid" id="mobileDanmakuForm">
+        <div>
+          <label class="sq-field-label" for="mDmAuthor">닉네임</label>
+          <input type="text" class="sq-input" id="mDmAuthor" maxlength="20" placeholder="관중">
+        </div>
+        <div>
+          <label class="sq-field-label" for="mDmMessage">탄막 메시지</label>
+          <input type="text" class="sq-input" id="mDmMessage" required maxlength="80" placeholder="실시간 화면 위로 날아갑니다!">
+        </div>
+        <div class="sq-form-msg" id="mDmMsg"></div>
+        <button type="submit" class="sq-primary-btn">🚀 탄막 발사</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="sq-toast" id="sqToast" role="status" aria-live="polite"></div>
+
+  <script>window.__SHORTS_INIT__ = __INIT_DATA_JSON__;</script>
+  <script>
+  (function () {
+    "use strict";
+
+    var INIT = window.__SHORTS_INIT__ || { items: [], matches: [], ticker: [], ranking: [], active_short_id: null };
+    var state = {
+      allItems: Array.isArray(INIT.items) ? INIT.items.slice() : [],
+      filteredItems: [],
+      matches: Array.isArray(INIT.matches) ? INIT.matches.slice() : [],
+      ticker: Array.isArray(INIT.ticker) ? INIT.ticker.slice() : [],
+      ranking: Array.isArray(INIT.ranking) ? INIT.ranking.slice() : [],
+      filter: "ALL",
+      idx: 0,
+      counterView: false,
+      paused: false,
+      simTime: 0,
+      lastFrameTs: 0,
+      comboCount: 0,
+      comboTimer: null,
+      danmakuTimer: null,
+      danmakuCursor: 0,
+      trailPoints: [],
+      selectedPick: "HOME"
+    };
+
+    var canvas = document.getElementById("tacticalCanvas");
+    var ctx = canvas.getContext("2d");
+    var phoneShell = document.getElementById("phoneShell");
+    var toastTimer = null;
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    function showToast(msg) {
+      var el = document.getElementById("sqToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2300);
+    }
+
+    function currentShort() {
+      return state.filteredItems[state.idx] || null;
+    }
+
+    function applyFilter(filterKey, keepId) {
+      state.filter = filterKey || "ALL";
+      document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-filter") === state.filter);
+      });
+      if (state.filter === "ALL") {
+        state.filteredItems = state.allItems.slice();
+      } else {
+        state.filteredItems = state.allItems.filter(function (it) {
+          return String(it.status || "").toUpperCase() === state.filter;
+        });
+      }
+      if (!state.filteredItems.length && state.allItems.length) {
+        showToast("해당 분류의 숏츠가 아직 없어 전체 목록을 표시합니다.");
+        state.filter = "ALL";
+        document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-filter") === "ALL");
+        });
+        state.filteredItems = state.allItems.slice();
+      }
+      var targetIdx = 0;
+      if (keepId) {
+        var found = state.filteredItems.findIndex(function (it) { return Number(it.id) === Number(keepId); });
+        if (found >= 0) targetIdx = found;
+      }
+      selectIndex(targetIdx);
+    }
+
+    function selectIndex(nextIdx) {
+      if (!state.filteredItems.length) return;
+      var len = state.filteredItems.length;
+      state.idx = ((nextIdx % len) + len) % len;
+      var item = currentShort();
+      state.counterView = Boolean(item && item.has_counter);
+      state.simTime = 0;
+      state.trailPoints = [];
+      state.danmakuCursor = 0;
+      renderCardHUD();
+      restartDanmakuLoop();
+      if (item && window.history && window.history.replaceState) {
+        try {
+          window.history.replaceState(null, "", "/shorts/" + item.id);
+        } catch (e) {}
+      }
+    }
+
+    function renderTicker() {
+      var el = document.getElementById("shortsLiveTicker");
+      if (!el) return;
+      var list = state.ticker.length ? state.ticker : state.matches;
+      if (!list.length) {
+        el.innerHTML = '<span class="sq-ticker-item">실시간 스포츠 매치 허브 연동 중</span>';
+        return;
+      }
+      var htmlOnce = list.map(function (m) {
+        return '<span class="sq-ticker-item">'
+          + '<span class="sq-ticker-lg">[' + esc(m.league) + ']</span>'
+          + '<span>' + esc(m.home_team) + '</span>'
+          + '<span class="sq-ticker-sc">' + esc(m.score || "vs") + '</span>'
+          + '<span>' + esc(m.away_team) + '</span>'
+          + '<span style="color:#64748b;">(' + esc(m.status_text || "예정") + ')</span>'
+          + '</span>';
+      }).join("");
+      el.innerHTML = htmlOnce + htmlOnce;
+    }
+
+    function renderLeftMatches() {
+      var listEl = document.getElementById("leftMatchList");
+      var selEl = document.getElementById("cMatchSelect");
+      if (listEl) {
+        listEl.innerHTML = state.matches.map(function (m, i) {
+          return '<div class="sq-match-row">'
+            + '<div class="sq-match-top"><span>' + esc(m.league) + '</span><span>' + esc(m.status_text || "예정") + '</span></div>'
+            + '<div class="sq-match-teams">' + esc(m.home_team) + ' ' + esc(m.score || "vs") + ' ' + esc(m.away_team) + '</div>'
+            + '<button type="button" class="sq-match-btn" data-match-idx="' + i + '">⚡ 이 경기 숏츠 만들기</button>'
+            + '</div>';
+        }).join("");
+        listEl.querySelectorAll(".sq-match-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var m = state.matches[Number(btn.getAttribute("data-match-idx"))];
+            openCreateModalWithMatch(m);
+          });
+        });
+      }
+      if (selEl) {
+        selEl.innerHTML = '<option value="">직접 입력 / 아래 경기 선택</option>' + state.matches.map(function (m, i) {
+          return '<option value="' + i + '">[' + esc(m.league) + '] ' + esc(m.home_team) + ' vs ' + esc(m.away_team) + '</option>';
+        }).join("");
+      }
+    }
+
+    function renderRanking() {
+      var el = document.getElementById("rankingList");
+      if (!el) return;
+      if (!state.ranking.length) {
+        el.innerHTML = '<div style="font-size:12px;color:#94a3b8;">첫 성지 등극 예측가를 기다리고 있습니다.</div>';
+        return;
+      }
+      el.innerHTML = state.ranking.slice(0, 6).map(function (r, idx) {
+        return '<div class="sq-rank-row">'
+          + '<div class="sq-rank-left"><span class="sq-rank-no">' + (idx + 1) + '</span>'
+          + '<span class="sq-rank-name">' + esc(r.author) + '</span></div>'
+          + '<span class="sq-rank-pts">👑 ' + Number(r.holy_count || 0) + ' · +' + Number(r.points_earned || 0) + 'P</span>'
+          + '</div>';
+      }).join("");
+    }
+
+    function renderCardHUD() {
+      var item = currentShort();
+      if (!item) return;
+
+      var st = String(item.status || "LIVE").toUpperCase();
+      phoneShell.classList.toggle("status-holy", st === "HOLY_LAND");
+      phoneShell.classList.toggle("status-stuffed", st === "STUFFED");
+
+      var badges = [];
+      if (st === "HOLY_LAND") {
+        badges.push('<span class="sq-badge sq-badge-holy">👑 성지 등극 +100P</span>');
+        if (item.final_score) badges.push('<span class="sq-badge">FT ' + esc(item.final_score) + '</span>');
+      } else if (st === "STUFFED") {
+        badges.push('<span class="sq-badge sq-badge-live">🤡 전술 파훼</span>');
+        if (item.final_score) badges.push('<span class="sq-badge">FT ' + esc(item.final_score) + '</span>');
+      } else {
+        badges.push('<span class="sq-badge sq-badge-live">● LIVE 3D</span>');
+      }
+      badges.push('<span class="sq-badge">' + esc(item.pattern_label || item.tactic_pattern) + '</span>');
+      badges.push('<span class="sq-badge">' + esc(item.pick_label || item.pick_direction) + '</span>');
+      if (item.has_counter && state.counterView) {
+        badges.push('<span class="sq-badge sq-badge-counter">⚡ VS COUNTER</span>');
+      }
+      document.getElementById("hudBadges").innerHTML = badges.join("");
+
+      var modeBtn = document.getElementById("modeToggleBtn");
+      if (item.has_counter) {
+        modeBtn.style.display = "inline-flex";
+        modeBtn.classList.toggle("is-counter", state.counterView);
+        modeBtn.textContent = state.counterView ? "⚡ 반박 재생 중 (원본 보기)" : "🎬 원본 재생 중 (반박 보기)";
+      } else {
+        modeBtn.style.display = "none";
+      }
+
+      document.getElementById("metaAuthor").textContent = "@" + item.author;
+      document.getElementById("metaMatch").textContent = item.league + " · " + item.home_team + " vs " + item.away_team;
+      document.getElementById("shortHeadline").textContent = item.headline;
+      document.getElementById("shortOneLiner").textContent = item.one_liner;
+
+      var cBox = document.getElementById("counterBox");
+      if (item.has_counter) {
+        cBox.classList.add("show");
+        cBox.innerHTML = '<strong>⚡ VS COUNTER (@' + esc(item.counter_author) + '):</strong> ' + esc(item.counter_liner);
+      } else {
+        cBox.classList.remove("show");
+        cBox.innerHTML = "";
+      }
+
+      document.getElementById("cntFire").textContent = Number(item.fire_count || 0);
+      document.getElementById("cntClown").textContent = Number(item.clown_count || 0);
+      updateTugBar(item.agree_pct, item.disagree_pct);
+      document.getElementById("cardCounter").textContent = (state.idx + 1) + " / " + state.filteredItems.length;
+    }
+
+    function updateTugBar(agreePct, disagreePct) {
+      var rawA = Number(agreePct == null ? 50 : agreePct);
+      var a = Math.max(8, Math.min(92, rawA));
+      var aDisp = Math.round(rawA);
+      var dDisp = 100 - aDisp;
+      document.getElementById("tugAgreeBar").style.width = a + "%";
+      document.getElementById("tugDisagreeBar").style.width = (100 - a) + "%";
+      document.getElementById("pctAgree").textContent = aDisp + "%";
+      document.getElementById("pctDisagree").textContent = dDisp + "%";
+    }
+
+    /* Live Danmaku Engine */
+    function spawnDanmaku(author, message, color) {
+      var layer = document.getElementById("danmakuLayer");
+      if (!layer) return;
+      var el = document.createElement("div");
+      el.className = "sq-dm-bubble";
+      var lane = (state.danmakuCursor++ % 3);
+      el.style.top = (lane * 26 + 4) + "px";
+      el.style.color = color || "#8ec0ff";
+      el.style.animationDuration = (5.4 + Math.random() * 2.2).toFixed(2) + "s";
+      el.textContent = (author ? author + ": " : "") + message;
+      layer.appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 8200);
+    }
+
+    function restartDanmakuLoop() {
+      clearInterval(state.danmakuTimer);
+      var layer = document.getElementById("danmakuLayer");
+      if (layer) layer.innerHTML = "";
+      var item = currentShort();
+      if (!item || !Array.isArray(item.danmaku) || !item.danmaku.length) return;
+      var idx = 0;
+      spawnDanmaku(item.danmaku[0].author, item.danmaku[0].message, item.danmaku[0].color);
+      idx = 1;
+      state.danmakuTimer = setInterval(function () {
+        var cur = currentShort();
+        if (!cur || !cur.danmaku || !cur.danmaku.length) return;
+        var dm = cur.danmaku[idx % cur.danmaku.length];
+        idx++;
+        spawnDanmaku(dm.author, dm.message, dm.color);
+      }, 2400);
+    }
+
+    function spawnReactionParticles(emoji) {
+      var layer = document.getElementById("particleLayer");
+      if (!layer) return;
+      for (var i = 0; i < 6; i++) {
+        var p = document.createElement("span");
+        p.className = "sq-emoji-particle";
+        p.textContent = emoji;
+        p.style.right = (18 + Math.random() * 38) + "px";
+        p.style.bottom = (210 + Math.random() * 50) + "px";
+        p.style.setProperty("--dx", ((Math.random() - 0.5) * 90).toFixed(0) + "px");
+        layer.appendChild(p);
+        setTimeout(function (node) {
+          return function () { if (node.parentNode) node.parentNode.removeChild(node); };
+        }(p), 1200);
+      }
+      state.comboCount += 1;
+      var pill = document.getElementById("comboPill");
+      if (state.comboCount >= 2) {
+        pill.textContent = emoji + " x" + state.comboCount + " COMBO!";
+        pill.classList.add("show");
+      }
+      clearTimeout(state.comboTimer);
+      state.comboTimer = setTimeout(function () {
+        state.comboCount = 0;
+        pill.classList.remove("show");
+      }, 1400);
+    }
+
+    /* =====================================================================
+       60fps 38° Broadcast Camera 3D Stadium & Tactical Physics Engine
+       ===================================================================== */
+    function resizeCanvas() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var rect = phoneShell.getBoundingClientRect();
+      var w = Math.max(300, Math.round(rect.width));
+      var h = Math.max(480, Math.round(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: w, h: h };
+    }
+
+    function project3D(wx, wy, wz, W, H) {
+      var tiltRad = (38 * Math.PI) / 180;
+      var ny = (wy + 34) / 68;
+      var depthScale = 0.64 + ny * 0.50;
+      var horizonY = H * 0.27;
+      var pitchH = H * 0.43;
+      var perspY = Math.pow(ny, 0.88);
+      var syGround = horizonY + perspY * pitchH;
+      var halfPitchW = (W * 0.445) * depthScale;
+      var sx = W * 0.5 + (wx / 52) * halfPitchW;
+      var zLift = wz * Math.cos(tiltRad) * 6.8 * depthScale;
+      return { x: sx, y: syGround - zLift, gy: syGround, scale: depthScale };
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function smoothStep(t) { return t * t * (3 - 2 * t); }
+
+    function samplePath(path, t) {
+      if (!path || !path.length) return [0, 0];
+      if (t <= path[0][0]) return [path[0][1], path[0][2]];
+      for (var i = 0; i < path.length - 1; i++) {
+        var k0 = path[i], k1 = path[i + 1];
+        if (t >= k0[0] && t <= k1[0]) {
+          var span = Math.max(0.001, k1[0] - k0[0]);
+          var u = smoothStep((t - k0[0]) / span);
+          return [lerp(k0[1], k1[1], u), lerp(k0[2], k1[2], u)];
+        }
+      }
+      var last = path[path.length - 1];
+      return [last[1], last[2]];
+    }
+
+    function sampleBall(segments, t) {
+      if (!segments || !segments.length) return { x: 0, y: 0, z: 0, type: "pass" };
+      for (var i = 0; i < segments.length; i++) {
+        var s = segments[i];
+        if (t >= s.t0 && t <= s.t1) {
+          var u = (t - s.t0) / Math.max(0.001, s.t1 - s.t0);
+          var x = lerp(s.from[0], s.to[0], u);
+          var y = lerp(s.from[1], s.to[1], u);
+          var z = 4 * (s.peak || 0) * u * (1 - u);
+          return { x: x, y: y, z: z, type: s.type || "pass" };
+        }
+      }
+      var last = segments[segments.length - 1];
+      return { x: last.to[0], y: last.to[1], z: 0.4, type: "goal" };
+    }
+
+    function drawStadiumAndPitch(W, H, t, impactAge, goalSide) {
+      var skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, "#050914");
+      skyGrad.addColorStop(0.26, "#0d1b32");
+      skyGrad.addColorStop(0.65, "#08141c");
+      skyGrad.addColorStop(1, "#05080f");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(14, 24, 42, 0.9)";
+      ctx.fillRect(0, H * 0.14, W, H * 0.15);
+      for (var b = 0; b < 36; b++) {
+        var bx = ((b * 41.7) % W);
+        var by = H * 0.165 + ((b * 19.3) % (H * 0.095));
+        var pulse = 0.25 + 0.2 * Math.sin(t * 2.5 + b);
+        ctx.fillStyle = (b % 5 === 0) ? ("rgba(255, 209, 102," + pulse + ")") : ("rgba(148, 197, 255," + (pulse * 0.7) + ")");
+        ctx.beginPath();
+        ctx.arc(bx, by, (b % 3 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      var lights = [
+        { x: W * 0.14, y: H * 0.10 },
+        { x: W * 0.36, y: H * 0.07 },
+        { x: W * 0.64, y: H * 0.07 },
+        { x: W * 0.86, y: H * 0.10 }
+      ];
+      lights.forEach(function (lt, idx) {
+        var rGrad = ctx.createRadialGradient(lt.x, lt.y, 2, lt.x, lt.y, 74);
+        rGrad.addColorStop(0, "rgba(255, 252, 235, 0.92)");
+        rGrad.addColorStop(0.25, "rgba(186, 224, 255, 0.34)");
+        rGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = rGrad;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, 74, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.fillStyle = "rgba(186, 230, 253, 0.032)";
+        ctx.beginPath();
+        ctx.moveTo(lt.x - 6, lt.y);
+        ctx.lineTo(lt.x + 6, lt.y);
+        ctx.lineTo(lt.x + (idx < 2 ? 95 : -95), H * 0.56);
+        ctx.lineTo(lt.x + (idx < 2 ? 15 : -15), H * 0.56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      var pTL = project3D(-56, -37, 0, W, H);
+      var pTR = project3D(56, -37, 0, W, H);
+      var pBR = project3D(56, 37, 0, W, H);
+      var pBL = project3D(-56, 37, 0, W, H);
+      ctx.fillStyle = "#0e3120";
+      ctx.beginPath();
+      ctx.moveTo(pTL.x, pTL.y);
+      ctx.lineTo(pTR.x, pTR.y);
+      ctx.lineTo(pBR.x, pBR.y);
+      ctx.lineTo(pBL.x, pBL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      var stripeCount = 12;
+      var sw = 104 / stripeCount;
+      for (var s = 0; s < stripeCount; s++) {
+        var x0 = -52 + s * sw;
+        var x1 = x0 + sw;
+        var a = project3D(x0, -34, 0, W, H);
+        var b2 = project3D(x1, -34, 0, W, H);
+        var c = project3D(x1, 34, 0, W, H);
+        var d = project3D(x0, 34, 0, W, H);
+        ctx.fillStyle = (s % 2 === 0) ? "#165232" : "#1d663f";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b2.x, b2.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.lineTo(d.x, d.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      var sheen = ctx.createRadialGradient(W * 0.5, H * 0.45, 10, W * 0.5, H * 0.46, W * 0.56);
+      sheen.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+      sheen.addColorStop(1, "rgba(0, 0, 0, 0.26)");
+      ctx.fillStyle = sheen;
+      ctx.beginPath();
+      ctx.moveTo(pTL.x, pTL.y);
+      ctx.lineTo(pTR.x, pTR.y);
+      ctx.lineTo(pBR.x, pBR.y);
+      ctx.lineTo(pBL.x, pBL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(241, 248, 255, 0.78)";
+      ctx.lineWidth = 1.5;
+
+      function drawPoly(pts, close) {
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        if (close) ctx.closePath();
+        ctx.stroke();
+      }
+
+      drawPoly([[-52, -34], [52, -34], [52, 34], [-52, 34]], true);
+      drawPoly([[0, -34], [0, 34]], false);
+
+      ctx.beginPath();
+      for (var deg = 0; deg <= 360; deg += 10) {
+        var rad = (deg * Math.PI) / 180;
+        var cp = project3D(Math.cos(rad) * 9.15, Math.sin(rad) * 9.15, 0, W, H);
+        if (deg === 0) ctx.moveTo(cp.x, cp.y);
+        else ctx.lineTo(cp.x, cp.y);
+      }
+      ctx.stroke();
+
+      drawPoly([[-52, -20.1], [-35.5, -20.1], [-35.5, 20.1], [-52, 20.1]], false);
+      drawPoly([[52, -20.1], [35.5, -20.1], [35.5, 20.1], [52, 20.1]], false);
+      drawPoly([[-52, -9.2], [-46.5, -9.2], [-46.5, 9.2], [-52, 9.2]], false);
+      drawPoly([[52, -9.2], [46.5, -9.2], [46.5, 9.2], [52, 9.2]], false);
+
+      drawGoal3D("left", W, H, goalSide === "left" ? impactAge : -1);
+      drawGoal3D("right", W, H, goalSide === "right" ? impactAge : -1);
+    }
+
+    function drawGoal3D(side, W, H, impactAge) {
+      var xLine = side === "right" ? 52 : -52;
+      var xBack = side === "right" ? 56.2 : -56.2;
+      var yTop = -4.6;
+      var yBot = 4.6;
+      var gH = 3.2;
+
+      var ripple = 0;
+      if (impactAge >= 0 && impactAge < 1.1) {
+        ripple = Math.sin(impactAge * 32) * Math.exp(-impactAge * 3.4) * 2.4;
+      }
+      var dir = side === "right" ? 1 : -1;
+
+      var fTL = project3D(xLine, yTop, gH, W, H);
+      var fTR = project3D(xLine, yBot, gH, W, H);
+      var fBL = project3D(xLine, yTop, 0, W, H);
+      var fBR = project3D(xLine, yBot, 0, W, H);
+
+      var bTL = project3D(xBack + ripple * dir, yTop, gH * 0.85, W, H);
+      var bTR = project3D(xBack + ripple * dir, yBot, gH * 0.85, W, H);
+      var bBL = project3D(xBack + ripple * 0.7 * dir, yTop, 0, W, H);
+      var bBR = project3D(xBack + ripple * 0.7 * dir, yBot, 0, W, H);
+
+      ctx.fillStyle = impactAge >= 0 && impactAge < 0.75
+        ? "rgba(255, 209, 102, 0.24)"
+        : "rgba(226, 232, 240, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(fTL.x, fTL.y);
+      ctx.lineTo(bTL.x, bTL.y);
+      ctx.lineTo(bBL.x, bBL.y);
+      ctx.lineTo(bBR.x, bBR.y);
+      ctx.lineTo(bTR.x, bTR.y);
+      ctx.lineTo(fTR.x, fTR.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = impactAge >= 0 && impactAge < 0.75
+        ? "rgba(255, 226, 130, 0.72)"
+        : "rgba(226, 232, 240, 0.36)";
+      ctx.lineWidth = 0.85;
+      for (var i = 1; i <= 4; i++) {
+        var u = i / 5;
+        var wave = ripple * Math.sin(u * Math.PI) * dir;
+        var p1 = project3D(xBack + wave, lerp(yTop, yBot, u), gH * 0.85, W, H);
+        var p2 = project3D(xBack + wave * 0.7, lerp(yTop, yBot, u), 0, W, H);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        var h1 = project3D(xBack + wave, yTop, gH * 0.85 * u, W, H);
+        var h2 = project3D(xBack + wave, yBot, gH * 0.85 * u, W, H);
+        ctx.beginPath();
+        ctx.moveTo(h1.x, h1.y);
+        ctx.lineTo(h2.x, h2.y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(fBL.x, fBL.y);
+      ctx.lineTo(fTL.x, fTL.y);
+      ctx.lineTo(fTR.x, fTR.y);
+      ctx.lineTo(fBR.x, fBR.y);
+      ctx.stroke();
+    }
+
+    function drawPlayerToken(wx, wy, label, role, jerseyColors, isHighlight, t, W, H) {
+      var pr = project3D(wx, wy, 0, W, H);
+      var r = 9.5 * pr.scale;
+      var primary = (jerseyColors && jerseyColors[0]) || "#539bf5";
+      var secondary = (jerseyColors && jerseyColors[1]) || "#ffffff";
+
+      var pulsePhase = ((t * 1.4) % 1);
+      var ringR = r * (1.15 + pulsePhase * (isHighlight ? 1.55 : 0.95));
+      ctx.save();
+      ctx.strokeStyle = isHighlight ? "rgba(255, 209, 102, " + (0.85 * (1 - pulsePhase)) + ")" : "rgba(56, 189, 248, " + (0.55 * (1 - pulsePhase)) + ")";
+      ctx.lineWidth = isHighlight ? 2.2 : 1.3;
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y + 2, ringR, ringR * 0.45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y + 2.5, r * 0.95, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      var cy = pr.y - r * 0.95;
+      ctx.fillStyle = primary;
+      ctx.strokeStyle = isHighlight ? "#ffd166" : "#ffffff";
+      ctx.lineWidth = isHighlight ? 2.3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(pr.x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = secondary;
+      ctx.font = "900 " + Math.max(8, Math.round(8.5 * pr.scale)) + "px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(role || "").slice(0, 2), pr.x, cy + 0.5);
+
+      if (label) {
+        var txt = String(label).slice(0, 10);
+        ctx.font = "800 10px Pretendard, sans-serif";
+        var tw = ctx.measureText(txt).width + 10;
+        var py = cy - r - 13;
+        ctx.fillStyle = "rgba(8, 13, 24, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(pr.x - tw / 2, py - 7, tw, 14, 7);
+        ctx.fill();
+        ctx.fillStyle = isHighlight ? "#ffd166" : "#f1f5f9";
+        ctx.fillText(txt, pr.x, py + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawBallAndTrail(ballState, isCounter, W, H) {
+      var pr = project3D(ballState.x, ballState.y, ballState.z, W, H);
+      state.trailPoints.push({ x: pr.x, y: pr.y, gx: pr.x, gy: pr.gy });
+      if (state.trailPoints.length > 22) state.trailPoints.shift();
+
+      if (state.trailPoints.length > 2) {
+        for (var i = 1; i < state.trailPoints.length; i++) {
+          var p0 = state.trailPoints[i - 1];
+          var p1 = state.trailPoints[i];
+          var alpha = (i / state.trailPoints.length) * 0.82;
+          ctx.strokeStyle = isCounter
+            ? ("rgba(251, 113, 133, " + alpha + ")")
+            : ("rgba(56, 189, 248, " + alpha + ")");
+          ctx.lineWidth = (i / state.trailPoints.length) * 5.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      var heightFactor = Math.max(0.38, 1 - ballState.z / 14);
+      var shR = 6.2 * pr.scale * heightFactor;
+      ctx.fillStyle = "rgba(0, 0, 0, " + (0.55 * heightFactor) + ")";
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.gy + 1, shR, shR * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (ballState.z > 1.2) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.gy);
+        ctx.lineTo(pr.x, pr.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      var br = 5.4 * pr.scale * (1 + ballState.z * 0.035);
+      var glow = ctx.createRadialGradient(pr.x, pr.y, 1, pr.x, pr.y, br * 2.5);
+      glow.addColorStop(0, isCounter ? "rgba(255, 209, 102, 0.9)" : "rgba(56, 189, 248, 0.85)");
+      glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, br * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT) {
+      var barW = W - 28;
+      var barX = 14;
+      var barY = H * 0.72;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 5, 3);
+      ctx.fill();
+
+      var pct = Math.min(1, t / dur);
+      ctx.fillStyle = isCounter ? "#f43f5e" : "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW * pct, 5, 3);
+      ctx.fill();
+
+      if (isCounter) {
+        var ix = barX + (interceptT / dur) * barW;
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(ix, barY + 2.5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      var gx = barX + (impactT / dur) * barW;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(gx, barY + 2.5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isCounter && t >= interceptT && t <= interceptT + 0.65) {
+        var flashAlpha = 1 - (t - interceptT) / 0.65;
+        ctx.save();
+        ctx.fillStyle = "rgba(244, 63, 94, " + (0.88 * flashAlpha) + ")";
+        ctx.beginPath();
+        ctx.roundRect(W * 0.5 - 92, H * 0.29, 184, 30, 15);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 13px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⚡ 1.8초 인터셉트 역습!", W * 0.5, H * 0.29 + 15);
+        ctx.restore();
+      }
+
+      if (t >= impactT && t <= impactT + 0.75) {
+        var gAlpha = 1 - (t - impactT) / 0.75;
+        ctx.save();
+        ctx.fillStyle = isCounter
+          ? ("rgba(244, 63, 94, " + (0.92 * gAlpha) + ")")
+          : ("rgba(255, 209, 102, " + (0.94 * gAlpha) + ")");
+        ctx.beginPath();
+        ctx.roundRect(W * 0.5 - 88, H * 0.35, 176, 34, 17);
+        ctx.fill();
+        ctx.fillStyle = isCounter ? "#ffffff" : "#111827";
+        ctx.font = "900 15px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isCounter ? "⚡ COUNTER GOAL!" : "⚽ TACTICAL GOAL!", W * 0.5, H * 0.35 + 17);
+        ctx.restore();
+      }
+    }
+
+    function renderFrame(ts) {
+      if (!state.lastFrameTs) state.lastFrameTs = ts;
+      var dt = Math.min(0.05, (ts - state.lastFrameTs) / 1000);
+      state.lastFrameTs = ts;
+
+      var size = resizeCanvas();
+      var W = size.w, H = size.h;
+      var item = currentShort();
+      if (!item || !item.keyframes) {
+        requestAnimationFrame(renderFrame);
+        return;
+      }
+
+      var kf = item.keyframes;
+      var dur = Number(kf.duration || 4.2);
+      if (!state.paused) {
+        state.simTime += dt;
+        if (state.simTime >= dur) {
+          state.simTime = state.simTime % dur;
+          state.trailPoints = [];
+        }
+      }
+      var t = state.simTime;
+      var isCounter = Boolean(state.counterView && item.has_counter && kf.counter);
+      var counterObj = kf.counter || {};
+      var interceptT = Number(counterObj.intercept_t || 1.80);
+      var impactT = isCounter ? Number(counterObj.impact_t || 3.55) : Number(kf.impact_t || 3.40);
+      var goalSide = isCounter ? (counterObj.goal_side || "left") : (kf.goal_side || "right");
+      var impactAge = t - impactT;
+
+      ctx.save();
+      if (impactAge >= 0 && impactAge <= 0.18) {
+        var mag = (1 - impactAge / 0.18) * 7.5;
+        ctx.translate(Math.sin(impactAge * 130) * mag, Math.cos(impactAge * 165) * mag);
+      }
+
+      drawStadiumAndPitch(W, H, t, impactAge, goalSide);
+
+      var drawables = [];
+      (kf.attackers || []).forEach(function (pl, i) {
+        var pos = samplePath(pl.path, t);
+        drawables.push({
+          x: pos[0], y: pos[1], label: pl.label, role: pl.role,
+          colors: kf.atk_color, hi: !isCounter && i === 2
+        });
+      });
+      (kf.defenders || []).forEach(function (pl) {
+        var pos = samplePath(pl.path, t);
+        drawables.push({
+          x: pos[0], y: pos[1], label: pl.label, role: pl.role,
+          colors: kf.def_color, hi: false
+        });
+      });
+      if (isCounter) {
+        if (counterObj.interceptor) {
+          var ip = samplePath(counterObj.interceptor.path, t);
+          drawables.push({
+            x: ip[0], y: ip[1], label: counterObj.interceptor.label, role: counterObj.interceptor.role,
+            colors: ["#f43f5e", "#ffffff"], hi: t >= interceptT - 0.15 && t <= interceptT + 0.7
+          });
+        }
+        if (counterObj.counter_runner) {
+          var cp = samplePath(counterObj.counter_runner.path, t);
+          drawables.push({
+            x: cp[0], y: cp[1], label: counterObj.counter_runner.label, role: counterObj.counter_runner.role,
+            colors: ["#f43f5e", "#ffffff"], hi: t >= interceptT
+          });
+        }
+      }
+      drawables.sort(function (a, b) { return a.y - b.y; });
+      drawables.forEach(function (d) {
+        drawPlayerToken(d.x, d.y, d.label, d.role, d.colors, d.hi, t, W, H);
+      });
+
+      if (isCounter && t >= interceptT && t <= interceptT + 0.55) {
+        var iu = (t - interceptT) / 0.55;
+        var intPos = samplePath(counterObj.interceptor ? counterObj.interceptor.path : [[0, 0, 0]], interceptT);
+        var ipr = project3D(intPos[0], intPos[1], 0, W, H);
+        ctx.strokeStyle = "rgba(255, 209, 102, " + (1 - iu) + ")";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(ipr.x, ipr.y, 12 + iu * 44, (12 + iu * 44) * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      var ballSegs = isCounter ? (counterObj.ball || kf.ball) : kf.ball;
+      var ballState = sampleBall(ballSegs, t);
+      drawBallAndTrail(ballState, isCounter, W, H);
+
+      drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT);
+      ctx.restore();
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    async function sendVote(action, emoji) {
+      var item = currentShort();
+      if (!item) return;
+      if (emoji) spawnReactionParticles(emoji);
+      try {
+        var resp = await fetch("/api/shorts/" + item.id + "/vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: action })
+        });
+        var data = await resp.json();
+        if (resp.ok && data.ok) {
+          item.agree_votes = data.agree_votes;
+          item.disagree_votes = data.disagree_votes;
+          item.agree_pct = data.agree_pct;
+          item.disagree_pct = data.disagree_pct;
+          item.fire_count = data.fire_count;
+          item.clown_count = data.clown_count;
+          renderCardHUD();
+        }
+      } catch (e) {
+        showToast("네트워크 상태를 확인해 주세요.");
+      }
+    }
+
+    async function submitDanmaku(author, message) {
+      var item = currentShort();
+      if (!item) return false;
+      var colors = ["#8ec0ff", "#ffd166", "#fda4af", "#38bdf8", "#f8fafc"];
+      var col = colors[Math.floor(Math.random() * colors.length)];
+      var resp = await fetch("/api/shorts/" + item.id + "/danmaku", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ author: author || "관중", message: message, color: col })
+      });
+      var data = await resp.json();
+      if (!resp.ok) {
+        showToast(data.detail || "탄막 등록에 실패했습니다.");
+        return false;
+      }
+      if (!Array.isArray(item.danmaku)) item.danmaku = [];
+      item.danmaku.unshift(data.item);
+      spawnDanmaku(data.item.author, data.item.message, data.item.color);
+      showToast("🚀 실시간 탄막이 화면에 발사되었습니다!");
+      return true;
+    }
+
+    function openModal(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.add("open");
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+    }
+
+    function openCreateModalWithMatch(m) {
+      if (m) {
+        document.getElementById("cHomeTeam").value = m.home_team || "";
+        document.getElementById("cAwayTeam").value = m.away_team || "";
+        document.getElementById("cLeague").value = m.league || "EPL";
+        document.getElementById("cMatchId").value = m.match_id || "";
+        document.getElementById("cKickoffAt").value = m.kickoff_at || "";
+      }
+      document.getElementById("createFormMsg").textContent = "";
+      openModal("createModal");
+    }
+
+    document.querySelectorAll(".sq-filter-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyFilter(btn.getAttribute("data-filter"));
+      });
+    });
+
+    document.getElementById("modeToggleBtn").addEventListener("click", function () {
+      state.counterView = !state.counterView;
+      state.simTime = 0;
+      state.trailPoints = [];
+      renderCardHUD();
+    });
+
+    document.getElementById("btnFire").addEventListener("click", function () { sendVote("fire", "🔥"); });
+    document.getElementById("btnClown").addEventListener("click", function () { sendVote("clown", "🤡"); });
+    document.getElementById("btnAgree").addEventListener("click", function () { sendVote("agree", "👍"); });
+    document.getElementById("btnDisagree").addEventListener("click", function () { sendVote("disagree", "⚡"); });
+    document.getElementById("btnCounter").addEventListener("click", function () {
+      document.getElementById("counterFormMsg").textContent = "";
+      openModal("counterModal");
+    });
+    document.getElementById("btnDanmakuModal").addEventListener("click", function () {
+      document.getElementById("mDmMsg").textContent = "";
+      openModal("danmakuModal");
+    });
+    document.getElementById("btnShare").addEventListener("click", function () {
+      var item = currentShort();
+      if (!item) return;
+      var shareUrl = window.location.origin + "/shorts/" + item.id;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function () {
+          showToast("🔗 전술 숏츠 링크가 복사되었습니다! " + shareUrl);
+        }).catch(function () {
+          showToast("🔗 공유 주소: " + shareUrl);
+        });
+      } else {
+        showToast("🔗 공유 주소: " + shareUrl);
+      }
+    });
+
+    document.getElementById("prevShortBtn").addEventListener("click", function () { selectIndex(state.idx - 1); });
+    document.getElementById("nextShortBtn").addEventListener("click", function () { selectIndex(state.idx + 1); });
+    document.getElementById("pauseBtn").addEventListener("click", function (e) {
+      state.paused = !state.paused;
+      e.currentTarget.textContent = state.paused ? "▶ 재생" : "⏸ 일시정지";
+    });
+
+    document.getElementById("openCreateTopBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
+    document.getElementById("fabCreateBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
+
+    document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+      btn.addEventListener("click", function () { closeModal(btn.getAttribute("data-close-modal")); });
+    });
+    document.querySelectorAll(".sq-modal-backdrop").forEach(function (bd) {
+      bd.addEventListener("click", function (e) {
+        if (e.target === bd) bd.classList.remove("open");
+      });
+    });
+
+    document.getElementById("cMatchSelect").addEventListener("change", function (e) {
+      var v = e.target.value;
+      if (v === "") {
+        document.getElementById("cMatchId").value = "";
+        document.getElementById("cKickoffAt").value = "";
+        return;
+      }
+      var m = state.matches[Number(v)];
+      if (m) {
+        document.getElementById("cHomeTeam").value = m.home_team || "";
+        document.getElementById("cAwayTeam").value = m.away_team || "";
+        document.getElementById("cLeague").value = m.league || "EPL";
+        document.getElementById("cMatchId").value = m.match_id || "";
+        document.getElementById("cKickoffAt").value = m.kickoff_at || "";
+      }
+    });
+
+    document.querySelectorAll("#cPickRadios .sq-pick-pill").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.selectedPick = btn.getAttribute("data-pick");
+        document.querySelectorAll("#cPickRadios .sq-pick-pill").forEach(function (b) {
+          b.classList.toggle("selected", b === btn);
+        });
+      });
+    });
+
+    document.getElementById("createShortForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var msgEl = document.getElementById("createFormMsg");
+      msgEl.textContent = "";
+      var payload = {
+        match_id: document.getElementById("cMatchId").value.trim(),
+        kickoff_at: document.getElementById("cKickoffAt").value.trim(),
+        league: document.getElementById("cLeague").value.trim() || "EPL",
+        home_team: document.getElementById("cHomeTeam").value.trim(),
+        away_team: document.getElementById("cAwayTeam").value.trim(),
+        author: document.getElementById("cAuthor").value.trim(),
+        pick_direction: state.selectedPick,
+        tactic_pattern: document.getElementById("cPattern").value,
+        one_liner: document.getElementById("cOneLiner").value.trim()
+      };
+      try {
+        var resp = await fetch("/api/shorts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        var data = await resp.json();
+        if (!resp.ok) {
+          msgEl.textContent = data.detail || "생성에 실패했습니다.";
+          return;
+        }
+        state.allItems.unshift(data.item);
+        closeModal("createModal");
+        document.getElementById("cOneLiner").value = "";
+        applyFilter("ALL", data.item.id);
+        showToast("🎬 3D 전술 숏츠가 즉시 생성되었습니다!");
+      } catch (err) {
+        msgEl.textContent = "서버 통신 중 오류가 발생했습니다.";
+      }
+    });
+
+    document.getElementById("counterForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var item = currentShort();
+      if (!item) return;
+      var msgEl = document.getElementById("counterFormMsg");
+      msgEl.textContent = "";
+      try {
+        var resp = await fetch("/api/shorts/" + item.id + "/counter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            counter_author: document.getElementById("ctAuthor").value.trim(),
+            counter_liner: document.getElementById("ctLiner").value.trim()
+          })
+        });
+        var data = await resp.json();
+        if (!resp.ok) {
+          msgEl.textContent = data.detail || "반박 등록에 실패했습니다.";
+          return;
+        }
+        var updated = data.item;
+        var allPos = state.allItems.findIndex(function (x) { return Number(x.id) === Number(updated.id); });
+        if (allPos >= 0) state.allItems[allPos] = updated;
+        state.filteredItems[state.idx] = updated;
+        state.counterView = true;
+        state.simTime = 0;
+        state.trailPoints = [];
+        closeModal("counterModal");
+        document.getElementById("ctLiner").value = "";
+        renderCardHUD();
+        restartDanmakuLoop();
+        showToast("⚡ VS COUNTER 인터셉트 역습 모드가 활성화되었습니다!");
+      } catch (err) {
+        msgEl.textContent = "서버 통신 중 오류가 발생했습니다.";
+      }
+    });
+
+    document.getElementById("desktopDanmakuForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var author = document.getElementById("dmAuthor").value.trim() || "관중";
+      var msg = document.getElementById("dmMessage").value.trim();
+      if (!msg) return;
+      if (await submitDanmaku(author, msg)) {
+        document.getElementById("dmMessage").value = "";
+      }
+    });
+
+    document.getElementById("mobileDanmakuForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var author = document.getElementById("mDmAuthor").value.trim() || "관중";
+      var msg = document.getElementById("mDmMessage").value.trim();
+      if (!msg) return;
+      if (await submitDanmaku(author, msg)) {
+        document.getElementById("mDmMessage").value = "";
+        closeModal("danmakuModal");
+      }
+    });
+
+    var touchStartY = null;
+    phoneShell.addEventListener("touchstart", function (e) {
+      if (e.touches && e.touches.length === 1) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    phoneShell.addEventListener("touchend", function (e) {
+      if (touchStartY === null || !e.changedTouches || !e.changedTouches.length) return;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = null;
+      if (Math.abs(dy) > 58) {
+        selectIndex(dy < 0 ? state.idx + 1 : state.idx - 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", function (e) {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); selectIndex(state.idx + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selectIndex(state.idx - 1); }
+      else if (e.key === " ") {
+        e.preventDefault();
+        state.paused = !state.paused;
+        document.getElementById("pauseBtn").textContent = state.paused ? "▶ 재생" : "⏸ 일시정지";
+      }
+    });
+
+    renderTicker();
+    renderLeftMatches();
+    renderRanking();
+    applyFilter("ALL", INIT.active_short_id);
+    requestAnimationFrame(renderFrame);
+  })();
+  </script>
+</body>
+</html>

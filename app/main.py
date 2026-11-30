@@ -31,8 +31,10 @@ from app.sportiq_datacenter import router as datacenter_router
 from app.sportiq_quick_picks import router as quick_picks_router
 from app.sportiq_pro_hub import router as pro_hub_router
 from app.sportiq_pick_ledger import router as pick_ledger_router
+from routers.shorts_router import init_shorts_tables, router as tactical_shorts_router
 app=FastAPI(title="SportIQ API",version="1.0.0",lifespan=web_backfill_lifespan)
 app.include_router(brand_router)
+app.include_router(tactical_shorts_router)
 app.include_router(details_router)
 app.include_router(diagnostics_router)
 app.include_router(wp_bridge_router)
