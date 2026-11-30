@@ -182,15 +182,21 @@ class TacticalShorts3DTests(unittest.TestCase):
                 """
                 CREATE TABLE IF NOT EXISTS member_accounts (
                     nickname TEXT PRIMARY KEY,
-                    points INTEGER DEFAULT 0,
-                    role_tier TEXT DEFAULT 'GUEST',
-                    updated_at REAL DEFAULT 0
+                    pin_hash TEXT NOT NULL DEFAULT 'test',
+                    points INTEGER NOT NULL DEFAULT 120,
+                    role_tier TEXT NOT NULL DEFAULT 'GUEST',
+                    streak_days INTEGER NOT NULL DEFAULT 0,
+                    last_checkin_date TEXT NOT NULL DEFAULT '',
+                    active_badge TEXT NOT NULL DEFAULT '',
+                    owned_items_json TEXT NOT NULL DEFAULT '[]',
+                    my_teams_json TEXT NOT NULL DEFAULT '[]',
+                    updated_at REAL NOT NULL DEFAULT 0
                 )
                 """
             )
             conn.execute(
-                "INSERT OR REPLACE INTO member_accounts (nickname, points, role_tier, updated_at) VALUES (?, ?, ?, ?)",
-                ("성지후보", 120, "GUEST", 0.0),
+                "INSERT OR REPLACE INTO member_accounts (nickname, pin_hash, points, role_tier, updated_at) VALUES (?, ?, ?, ?, ?)",
+                ("성지후보", "sha256:test", 120, "GUEST", 0.0),
             )
 
         future_ko = (datetime.now(KST) + timedelta(hours=3)).isoformat(timespec="seconds")

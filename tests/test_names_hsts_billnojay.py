@@ -67,13 +67,16 @@ class SitemapScopeTests(unittest.TestCase):
         from app import sportiq_pro_hub as ph      # match URLs: isolated in tests
         from app import sportiq_team_pages as tp   # team URLs: tests/test_team_pages.py
         from app import sportiq_quick_picks as qp  # no DB in tests: empty picks list
+        from routers import shorts_router as sr    # shorts URLs: tests/test_tactical_shorts_3d.py
         with patch.object(tp, "sitemap_team_urls", return_value=[]), \
              patch.object(qp, "list_recent_picks", return_value=[]), \
-             patch.object(ph, "harvest_live_matches", return_value=[]):
+             patch.object(ph, "harvest_live_matches", return_value=[]), \
+             patch.object(sr, "list_tactical_shorts", return_value=[]):
             locs = all_locs(CLIENT)
         self.assertEqual(len(locs), len(set(locs)))
         allowed = {seo.SITE + "/"} | {seo.SITE + p for p, _f, _pr in seo.PUBLIC_PATHS}
         allowed.add(seo.SITE + "/picks")   # quick-picks hub (sitemap-picks.xml)
+        allowed.add(seo.SITE + "/shorts")  # tactical shorts hub (sitemap-shorts.xml)
         self.assertTrue(set(locs) <= allowed, set(locs) - allowed)
         # Standings pages without a real table are left out (tests/test_standings_noindex.py).
         for p, _f, _pr in seo.PUBLIC_PATHS:

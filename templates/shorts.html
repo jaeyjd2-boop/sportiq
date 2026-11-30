@@ -1498,12 +1498,14 @@
     }
 
     function updateTugBar(agreePct, disagreePct) {
-      var a = Math.max(8, Math.min(92, Number(agreePct || 50)));
-      var d = Math.round((100 - Number(agreePct || 50)) * 10) / 10;
+      var rawA = Number(agreePct == null ? 50 : agreePct);
+      var a = Math.max(8, Math.min(92, rawA));
+      var aDisp = Math.round(rawA);
+      var dDisp = 100 - aDisp;
       document.getElementById("tugAgreeBar").style.width = a + "%";
       document.getElementById("tugDisagreeBar").style.width = (100 - a) + "%";
-      document.getElementById("pctAgree").textContent = Number(agreePct || 50).toFixed(0) + "%";
-      document.getElementById("pctDisagree").textContent = d.toFixed(0) + "%";
+      document.getElementById("pctAgree").textContent = aDisp + "%";
+      document.getElementById("pctDisagree").textContent = dDisp + "%";
     }
 
     /* Live Danmaku Engine */
