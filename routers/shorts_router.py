@@ -1153,6 +1153,16 @@ def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, A
     }
 
 
+def _battle_heat_score(item: Dict[str, Any]) -> float:
+    agree = int(item.get("agree_votes") or 0)
+    disagree = int(item.get("disagree_votes") or 0)
+    total = agree + disagree
+    agree_pct = float(item.get("agree_pct") if item.get("agree_pct") is not None else 50.0)
+    closeness = max(0.25, 1.25 - abs(agree_pct - 50.0) / 50.0)
+    counter_bonus = 35.0 if item.get("has_counter") else 0.0
+    return total * closeness + counter_bonus
+
+
 def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str, Any]]:
     _ensure_ready()
     st = (status or "ALL").strip().upper()
@@ -1162,6 +1172,10 @@ def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str,
             rows = conn.execute(
                 "SELECT * FROM tactical_shorts WHERE status = ? ORDER BY id DESC LIMIT ?",
                 (st, lim),
+            ).fetchall()
+        elif st == "BATTLE":
+            rows = conn.execute(
+                "SELECT * FROM tactical_shorts WHERE status = 'LIVE' ORDER BY id DESC LIMIT 60",
             ).fetchall()
         else:
             rows = conn.execute(
@@ -1189,7 +1203,11 @@ def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str,
                             "created_at": str(dr["created_at"] or ""),
                         }
                     )
-    return [_row_to_short_dict(r, dm_map.get(int(r["id"]), [])) for r in rows]
+    items = [_row_to_short_dict(r, dm_map.get(int(r["id"]), [])) for r in rows]
+    if st == "BATTLE":
+        items.sort(key=_battle_heat_score, reverse=True)
+        items = items[:lim]
+    return items
 
 
 def get_tactical_short(short_id: int) -> Optional[Dict[str, Any]]:
@@ -1603,6 +1621,84 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
         "ticker": ticker,
         "ranking": _holy_land_ranking(limit=8),
     }
+
+
+@router.get("/api/shorts/highlights")
+def api_shorts_highlights() -> JSONResponse:
+    """Lightweight homepage widget payload: top 3 hot LIVE battles + top 3 recent HOLY_LAND (+100P) hall of fame."""
+    _ensure_ready()
+    live_items = list_tactical_shorts(status="BATTLE", limit=3)
+    holy_items = list_tactical_shorts(status="HOLY_LAND", limit=3)
+
+    hot_battles: List[Dict[str, Any]] = []
+    for it in live_items[:3]:
+        a_pct = int(round(float(it.get("agree_pct") if it.get("agree_pct") is not None else 50.0)))
+        d_pct = 100 - a_pct
+        hot_battles.append(
+            {
+                "id": int(it["id"]),
+                "league": str(it["league"]),
+                "sport_skin": str(it.get("sport_skin") or detect_sport_skin(it["league"])),
+                "home_team": str(it["home_team"]),
+                "away_team": str(it["away_team"]),
+                "headline": str(it["headline"]),
+                "author": str(it["author"]),
+                "agree_votes": int(it["agree_votes"]),
+                "disagree_votes": int(it["disagree_votes"]),
+                "total_votes": int(it["agree_votes"]) + int(it["disagree_votes"]),
+                "agree_pct": a_pct,
+                "disagree_pct": d_pct,
+                "has_counter": bool(it.get("has_counter")),
+                "counter_author": str(it.get("counter_author") or ""),
+                "url": f"/shorts/{int(it['id'])}",
+            }
+        )
+
+    holy_lands: List[Dict[str, Any]] = []
+    for it in holy_items[:3]:
+        holy_lands.append(
+            {
+                "id": int(it["id"]),
+                "league": str(it["league"]),
+                "sport_skin": str(it.get("sport_skin") or detect_sport_skin(it["league"])),
+                "home_team": str(it["home_team"]),
+                "away_team": str(it["away_team"]),
+                "headline": str(it["headline"]),
+                "author": str(it["author"]),
+                "final_score": str(it.get("final_score") or "FT"),
+                "points_badge": "+100P",
+                "fire_count": int(it.get("fire_count") or 0),
+                "is_sample": False,
+                "url": f"/shorts/{int(it['id'])}",
+            }
+        )
+
+    if not holy_lands:
+        holy_lands.append(
+            {
+                "id": 0,
+                "league": "EPL",
+                "sport_skin": "soccer",
+                "home_team": "맨체스터 시티",
+                "away_team": "토트넘",
+                "headline": "[EPL] 맨체스터 시티 vs 토트넘 · 하프스페이스 컷백 성지 등극 (예시)",
+                "author": "에티하드마에스트로",
+                "final_score": "2 : 1",
+                "points_badge": "+100P",
+                "fire_count": 184,
+                "is_sample": True,
+                "url": "/shorts?filter=HOLY_LAND",
+            }
+        )
+
+    return JSONResponse(
+        content={
+            "ok": True,
+            "hot_battles": hot_battles,
+            "holy_lands": holy_lands,
+        },
+        headers={"Cache-Control": "public, max-age=20"},
+    )
 
 
 def build_shorts_deeplink_url(
