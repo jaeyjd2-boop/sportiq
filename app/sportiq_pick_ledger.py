@@ -610,6 +610,8 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
         return {"ok": True, "settled_count": 0, "finished_pool": 0}
 
     settled_ids: List[int] = []
+    settled_match_scores: List[Tuple[str, int, int, str, str]] = []
+    seen_match_keys: set = set()
     now_iso = qp._now_kst_iso()
 
     with qp._db_tx() as ctx:
@@ -676,14 +678,26 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
                 },
             )
             settled_ids.append(int(row["id"]))
+            mk_str = str(hit_game["match_key"])[:96]
+            if mk_str not in seen_match_keys:
+                seen_match_keys.add(mk_str)
+                settled_match_scores.append(
+                    (mk_str, hs, as_, str(hit_game.get("home") or ""), str(hit_game.get("away") or ""))
+                )
 
     if settled_ids:
         notify_indexnow_urls_async([f"{SITE}/picks/{pid}" for pid in settled_ids] + [f"{SITE}/picks", f"{SITE}/leaderboard"])
     shorts_settled = 0
     try:
-        from routers.shorts_router import settle_live_tactical_shorts
+        from routers.shorts_router import settle_shorts_for_match, settle_live_tactical_shorts
+        for mk_s, hs_v, as_v, h_nm, a_nm in settled_match_scores:
+            try:
+                res_one = settle_shorts_for_match(mk_s, hs_v, as_v, home_team=h_nm, away_team=a_nm)
+                shorts_settled += int(res_one.get("settled_count") or 0)
+            except Exception:
+                pass
         sr = settle_live_tactical_shorts(finished)
-        shorts_settled = int(sr.get("settled_count") or 0)
+        shorts_settled += int(sr.get("settled_count") or 0)
     except Exception:
         pass
     return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids, "shorts_settled_count": shorts_settled}

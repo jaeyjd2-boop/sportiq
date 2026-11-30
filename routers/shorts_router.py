@@ -105,7 +105,11 @@ def _connect_sqlite() -> sqlite3.Connection:
     path = _db_path()
     parent = os.path.dirname(path)
     if parent:
-        os.makedirs(parent, exist_ok=True)
+        try:
+            os.makedirs(parent, exist_ok=True)
+        except OSError:
+            path = os.path.join(tempfile.gettempdir(), "sportiq_lounge.db")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
     conn = sqlite3.connect(path, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
@@ -831,7 +835,11 @@ def _award_holy_land_points(conn: sqlite3.Connection, author_name: str, bonus: i
         if not row:
             return False
         new_pts = int(row["points"] or 0) + int(bonus)
-        new_tier = "PRO" if new_pts >= 500 else ("MEMBER" if new_pts >= 200 else "GUEST")
+        try:
+            from app import sportiq_member_upgrade as mu
+            new_tier = mu._tier_for_points(new_pts)
+        except Exception:
+            new_tier = "PRO" if new_pts >= 500 else ("MEMBER" if new_pts >= 200 else "GUEST")
         conn.execute(
             "UPDATE member_accounts SET points = ?, role_tier = ?, updated_at = ? WHERE nickname = ?",
             (new_pts, new_tier, datetime.now(timezone.utc).timestamp(), row["nickname"]),
@@ -839,6 +847,96 @@ def _award_holy_land_points(conn: sqlite3.Connection, author_name: str, bonus: i
         return True
     except Exception:
         return False
+
+
+def settle_shorts_for_match(
+    match_id: str,
+    home_score: int,
+    away_score: int,
+    *,
+    home_team: str = "",
+    away_team: str = "",
+) -> Dict[str, Any]:
+    """Settles all LIVE tactical shorts for a single finished (FT) match:
+    hit -> HOLY_LAND (+100P to member_accounts if registered), miss -> STUFFED."""
+    _ensure_ready()
+    mid = (match_id or "").strip()
+    try:
+        hs = int(home_score)
+        as_ = int(away_score)
+    except (ValueError, TypeError):
+        return {"ok": False, "settled_count": 0, "holy_ids": [], "stuffed_ids": []}
+
+    teams_match_fn = None
+    if home_team and away_team:
+        try:
+            from app import sportiq_pick_ledger as pl
+            teams_match_fn = pl._teams_match
+        except Exception:
+            teams_match_fn = None
+
+    now_iso = _now_kst_iso()
+    f_score = f"{hs} : {as_}"
+    holy_ids: List[int] = []
+    stuffed_ids: List[int] = []
+
+    with _db_conn(write=True) as conn:
+        live_rows = conn.execute(
+            "SELECT * FROM tactical_shorts WHERE status = 'LIVE' ORDER BY id DESC LIMIT 200"
+        ).fetchall()
+        for r in live_rows:
+            r_mid = str(r["match_id"] or "").strip()
+            matched = bool(mid and r_mid and r_mid == mid)
+            if not matched and teams_match_fn is not None:
+                r_h = str(r["home_team"] or "").strip()
+                r_a = str(r["away_team"] or "").strip()
+                if r_h and r_a and teams_match_fn(r_h, r_a, home_team, away_team):
+                    matched = True
+            if not matched:
+                continue
+
+            pick_dir = str(r["pick_direction"] or "HOME").upper()
+            if pick_dir == "HOME":
+                is_hit = hs > as_
+            elif pick_dir == "AWAY":
+                is_hit = as_ > hs
+            elif pick_dir == "DRAW":
+                is_hit = hs == as_
+            else:
+                is_hit = False
+
+            new_status = "HOLY_LAND" if is_hit else "STUFFED"
+            pts_flag = int(r["points_awarded"] or 0)
+            if is_hit and pts_flag == 0:
+                _award_holy_land_points(conn, str(r["author"] or ""), 100)
+                pts_flag = 1
+
+            conn.execute(
+                """
+                UPDATE tactical_shorts
+                SET status = ?, final_score = ?, points_awarded = ?, settled_at = ?
+                WHERE id = ?
+                """,
+                (new_status, f_score, pts_flag, now_iso, int(r["id"])),
+            )
+            if is_hit:
+                holy_ids.append(int(r["id"]))
+            else:
+                stuffed_ids.append(int(r["id"]))
+
+    if holy_ids or stuffed_ids:
+        _notify_indexnow_async(
+            [f"{SITE}/shorts/{sid}" for sid in (holy_ids + stuffed_ids)]
+            + [f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"]
+        )
+
+    return {
+        "ok": True,
+        "match_id": mid,
+        "settled_count": len(holy_ids) + len(stuffed_ids),
+        "holy_ids": holy_ids,
+        "stuffed_ids": stuffed_ids,
+    }
 
 
 def settle_live_tactical_shorts(finished_matches: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -926,7 +1024,10 @@ def settle_live_tactical_shorts(finished_matches: Optional[List[Dict[str, Any]]]
                 stuffed_ids.append(int(r["id"]))
 
     if holy_ids or stuffed_ids:
-        _notify_indexnow_async([f"{SITE}/shorts/{sid}" for sid in (holy_ids + stuffed_ids)] + [f"{SITE}/shorts"])
+        _notify_indexnow_async(
+            [f"{SITE}/shorts/{sid}" for sid in (holy_ids + stuffed_ids)]
+            + [f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"]
+        )
 
     return {
         "ok": True,
@@ -1095,7 +1196,7 @@ def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
         )
         new_id = int(cur.lastrowid)
 
-    _notify_indexnow_async([f"{SITE}/shorts/{new_id}", f"{SITE}/shorts"])
+    _notify_indexnow_async([f"{SITE}/shorts/{new_id}", f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"])
     created = get_tactical_short(new_id)
     return JSONResponse(status_code=201, content={"ok": True, "id": new_id, "item": created})
 
