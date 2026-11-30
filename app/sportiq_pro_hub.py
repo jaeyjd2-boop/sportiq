@@ -382,6 +382,72 @@ def api_real_metrics() -> Dict[str, Any]:
     return collect_honest_real_metrics()
 
 
+@router.get("/api/pro-hub/system-ready")
+def api_system_ready() -> Dict[str, Any]:
+    """Zero-network local subsystem readiness summary (<20ms)."""
+    now_k = datetime.now(KST)
+    hub_matches_cached = 0
+    try:
+        _init_tables()
+        with _hub_conn(write=False) as conn:
+            hub_matches_cached = _safe_count(conn, "pro_hub_matches")
+    except Exception:
+        hub_matches_cached = 0
+
+    daemon_enabled = False
+    daemon_running = False
+    active_total = 0
+    settled_total = 0
+    pending_total = 0
+    stalled_locked_count = 0
+    verified_predictors_count = 0
+    try:
+        from app import sportiq_quick_picks as qp
+        from app import sportiq_pick_ledger as pl
+        pl.ensure_ledger_schema()
+        daemon_enabled = bool(pl._ledger_daemon_enabled())
+        daemon_running = bool(pl._DAEMON_STARTED[0])
+        stalled_cutoff = now_k - timedelta(hours=6)
+        with qp._db_tx() as ctx:
+            rows = qp._q_all(
+                ctx,
+                "SELECT author_slug, kickoff_at, settlement_status FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 1000",
+            )
+        active_total = len(rows)
+        decided_by_author: Dict[str, int] = {}
+        for r in rows:
+            st = str(r.get("settlement_status") or "pending").strip().lower()
+            if st in ("hit", "miss", "push"):
+                settled_total += 1
+                if st in ("hit", "miss"):
+                    slug = str(r.get("author_slug") or "").strip().lower()
+                    if slug:
+                        decided_by_author[slug] = decided_by_author.get(slug, 0) + 1
+            elif st == "pending":
+                pending_total += 1
+                ko = pl._parse_iso_kst(r.get("kickoff_at"))
+                if ko and ko <= stalled_cutoff:
+                    stalled_locked_count += 1
+        verified_predictors_count = sum(1 for cnt in decided_by_author.values() if cnt >= 3)
+    except Exception:
+        pass
+
+    return {
+        "ok": True,
+        "checked_at": now_k.isoformat(timespec="seconds"),
+        "hub_matches_cached": hub_matches_cached,
+        "settlement": {
+            "daemon_enabled": daemon_enabled,
+            "daemon_running": daemon_running,
+            "active_total": active_total,
+            "settled_total": settled_total,
+            "pending_total": pending_total,
+            "stalled_locked_count": stalled_locked_count,
+        },
+        "verified_predictors_count": verified_predictors_count,
+    }
+
+
 # ---------------------------------------------------------------------------
 # 3. Stage 3 — Match Harvesting, Persistence & Bowling-Pin Top 3
 # ---------------------------------------------------------------------------
