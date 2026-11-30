@@ -105,7 +105,12 @@ async def sportiq_security_and_ratelimit_middleware(request: Request, call_next)
     if response.headers.get("content-type") == "application/json":
         response.headers["content-type"] = "application/json; charset=utf-8"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    if request.url.path.startswith("/embed/"):
+        if "x-frame-options" in response.headers:
+            del response.headers["x-frame-options"]
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors *;")
+    else:
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"

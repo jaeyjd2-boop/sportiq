@@ -22,12 +22,14 @@ import re
 import sqlite3
 import tempfile
 import threading
+import time
+from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
@@ -41,6 +43,65 @@ shorts_router = router
 
 _WRITE_LOCK = threading.Lock()
 _INITIALIZED_DBS: set = set()
+
+_SHORTS_RL_LOCK = threading.Lock()
+_SHORTS_RL_BUCKETS: Dict[str, deque] = defaultdict(deque)
+_SHORTS_RATE_LIMIT_WINDOW_SEC = 60.0
+_SHORTS_RATE_LIMIT_MAX = 12
+
+
+def _reset_shorts_rate_limit() -> None:
+    with _SHORTS_RL_LOCK:
+        _SHORTS_RL_BUCKETS.clear()
+
+
+def _extract_client_ip(request: Optional[Request]) -> str:
+    if request is None:
+        return "local"
+    try:
+        from app.sportiq_client_ip import client_ip as _cip
+        return str(_cip(request) or "local")
+    except Exception:
+        fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if fwd:
+            return fwd
+        return str(request.client.host if request.client else "local")
+
+
+def _enforce_shorts_rate_limit(request: Optional[Request], bucket_kind: str = "write") -> None:
+    if _SHORTS_RATE_LIMIT_MAX <= 0:
+        return
+    ip = _extract_client_ip(request)
+    key = f"{bucket_kind}:{ip}"
+    now_m = time.monotonic()
+    with _SHORTS_RL_LOCK:
+        dq = _SHORTS_RL_BUCKETS[key]
+        while dq and (now_m - dq[0]) > _SHORTS_RATE_LIMIT_WINDOW_SEC:
+            dq.popleft()
+        if len(dq) >= _SHORTS_RATE_LIMIT_MAX:
+            raise HTTPException(
+                status_code=429,
+                detail="짧은 시간에 너무 많은 전술 숏츠를 연속 등록하셨습니다. 잠시 후 다시 시도해 주세요.",
+            )
+        dq.append(now_m)
+
+
+def _enforce_lounge_moderation(
+    texts: List[Optional[str]],
+    *,
+    kind_label: str = "3D 전술 숏츠",
+    actor: str = "",
+    check_flood: bool = True,
+) -> None:
+    """Connects to SportIQ's existing v4.6.13 banned-word & anti-flood moderation engine."""
+    try:
+        from app import sportiq_lounge_router as lr
+        validator = getattr(lr, "_validate_clean_content_v4613", None)
+    except Exception:
+        validator = None
+    if validator is None:
+        return
+    validator(texts, kind_label=kind_label, actor=actor, check_flood=check_flood)
 
 ALLOWED_PATTERNS: Dict[str, str] = {
     # Soccer
@@ -1934,8 +1995,9 @@ def api_wp_embed_snippet(
 
 
 @router.post("/api/shorts")
-def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
+def api_create_tactical_short(payload: TacticalShortCreateIn, request: Request) -> JSONResponse:
     _ensure_ready()
+    _enforce_shorts_rate_limit(request, bucket_kind="create")
     home = _assert_clean_text(payload.home_team, "홈팀명")[:40]
     away = _assert_clean_text(payload.away_team, "원정팀명")[:40]
     author = _assert_clean_text(payload.author, "닉네임")[:24]
@@ -1946,6 +2008,12 @@ def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
         raise HTTPException(status_code=400, detail="유효하지 않은 승부 픽 방향입니다 (HOME/DRAW/AWAY).")
     if len(home) < 1 or len(away) < 1 or len(author) < 2 or len(one_liner) < 4:
         raise HTTPException(status_code=400, detail="홈/원정 팀명, 닉네임(2자+), 한줄 전술평(4자+)을 입력해 주세요.")
+    _enforce_lounge_moderation(
+        [author, payload.headline, one_liner],
+        kind_label="3D 전술 숏츠",
+        actor=author,
+        check_flood=True,
+    )
 
     match_id = (payload.match_id or "").strip()[:80]
     kickoff_at = (payload.kickoff_at or "").strip()[:48]
@@ -2000,12 +2068,19 @@ def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
 
 
 @router.post("/api/shorts/{short_id}/counter")
-def api_counter_tactical_short(short_id: int, payload: TacticalCounterIn) -> Dict[str, Any]:
+def api_counter_tactical_short(short_id: int, payload: TacticalCounterIn, request: Request) -> Dict[str, Any]:
     _ensure_ready()
+    _enforce_shorts_rate_limit(request, bucket_kind="counter")
     c_author = _assert_clean_text(payload.counter_author, "반박 닉네임")[:24]
     c_liner = _assert_clean_text(payload.counter_liner, "반박 한줄평")[:180]
     if len(c_author) < 2 or len(c_liner) < 4:
         raise HTTPException(status_code=400, detail="반박 닉네임(2자+)과 반박 한줄평(4자+)을 입력해 주세요.")
+    _enforce_lounge_moderation(
+        [c_author, c_liner],
+        kind_label="3D 전술 숏츠 반박",
+        actor=c_author,
+        check_flood=True,
+    )
 
     with _db_conn(write=True) as conn:
         row = conn.execute("SELECT * FROM tactical_shorts WHERE id = ? LIMIT 1", (int(short_id),)).fetchone()
@@ -2316,3 +2391,195 @@ def page_tactical_shorts_hub(
 @router.api_route("/shorts/{short_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_tactical_short_detail(short_id: int, request: Request) -> HTMLResponse:
     return _render_shorts_page(active_short_id=short_id)
+
+
+# ---------------------------------------------------------------------------
+# Admin Moderation Delete (DELETE /api/shorts/{short_id})
+# ---------------------------------------------------------------------------
+@router.delete("/api/shorts/{short_id}")
+def api_admin_delete_tactical_short(
+    short_id: int,
+    x_sportiq_admin_key: Optional[str] = Header(default=None, alias="X-SportIQ-Admin-Key"),
+    x_admin_token: Optional[str] = Header(default=None, alias="X-Admin-Token"),
+) -> Dict[str, Any]:
+    """Deletes an offending tactical short under SportIQ's standard admin key verification."""
+    _ensure_ready()
+    eff_key = (x_sportiq_admin_key or x_admin_token or "").strip()
+    from app import sportiq_member_upgrade as mu
+    mu._require_admin_auth(eff_key)
+
+    with _db_conn(write=True) as conn:
+        row = conn.execute("SELECT id, headline FROM tactical_shorts WHERE id = ? LIMIT 1", (int(short_id),)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="삭제할 전술 숏츠를 찾을 수 없습니다.")
+        conn.execute("DELETE FROM tactical_short_danmaku WHERE short_id = ?", (int(short_id),))
+        conn.execute("DELETE FROM tactical_shorts WHERE id = ?", (int(short_id),))
+
+    return {
+        "ok": True,
+        "deleted_id": int(short_id),
+        "message": "불량 전술 숏츠가 관리자 권한으로 삭제되었습니다.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Lightweight External Iframe Live Embed Card (GET /embed/shorts)
+# ---------------------------------------------------------------------------
+@router.api_route("/embed/shorts", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def page_embed_tactical_short_card(
+    id: Optional[int] = None,
+    match_id: str = "",
+) -> HTMLResponse:
+    """Ultra-lightweight (~220px) responsive iframe widget for WordPress & gyeonggipan.com."""
+    _ensure_ready()
+    item: Optional[Dict[str, Any]] = None
+    if id is not None:
+        item = get_tactical_short(int(id))
+    if item is None and (match_id or "").strip():
+        mid = match_id.strip()
+        with _db_conn(write=False) as conn:
+            row = conn.execute(
+                "SELECT * FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                (mid,),
+            ).fetchone()
+        if row:
+            item = _row_to_short_dict(row, [])
+    if item is None:
+        hot = list_tactical_shorts(status="BATTLE", limit=1) or list_tactical_shorts(status="ALL", limit=1)
+        item = hot[0] if hot else None
+
+    if item is None:
+        target_url = f"{SITE}/shorts"
+        skin_icon = "⚽"
+        lg = "SPORTIQ"
+        matchup = "오늘의 빅매치 3D 전술 배틀"
+        headline = "한 줄 승부예측을 3D 브로드캐스트 시뮬레이션으로 바로 확인하세요"
+        agree_int, disagree_int, total_votes = 50, 50, 0
+        status_badge = "● LIVE 3D"
+        status_cls = "live"
+    else:
+        target_url = f"{SITE}/shorts/{int(item['id'])}"
+        skin = str(item.get("sport_skin") or detect_sport_skin(item.get("league", "")))
+        skin_icon = {"basketball": "🏀", "baseball": "⚾"}.get(skin, "⚽")
+        lg = str(item.get("league") or "EPL")
+        matchup = f"{item['home_team']} vs {item['away_team']}"
+        headline = str(item.get("headline") or item.get("one_liner") or "")
+        agree_int = int(round(float(item.get("agree_pct") if item.get("agree_pct") is not None else 50.0)))
+        disagree_int = 100 - agree_int
+        total_votes = int(item.get("agree_votes") or 0) + int(item.get("disagree_votes") or 0)
+        st = str(item.get("status") or "LIVE").upper()
+        if st == "HOLY_LAND":
+            status_badge = f"👑 성지 +100P ({item.get('final_score') or 'FT'})"
+            status_cls = "holy"
+        elif st == "STUFFED":
+            status_badge = f"🤡 파훼 박제 ({item.get('final_score') or 'FT'})"
+            status_cls = "counter"
+        elif item.get("has_counter"):
+            status_badge = "⚡ VS COUNTER"
+            status_cls = "counter"
+        else:
+            status_badge = "● LIVE 3D"
+            status_cls = "live"
+
+    bar_w = max(8, min(92, agree_int))
+    _e = lambda s: html.escape(str(s or ""), quote=True)  # noqa: E731
+    embed_html = f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, follow">
+  <title>{_e(matchup)} · SportIQ 3D 전술 숏츠 임베드</title>
+  <style>
+    *, *::before, *::after {{ box-sizing: border-box; }}
+    html, body {{
+      margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden;
+      background: transparent;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    }}
+    .sq-em-card {{
+      width: 100%; min-height: 198px; max-height: 220px;
+      padding: 13px 15px; border-radius: 16px;
+      background: linear-gradient(135deg, #0d1424 0%, #15223b 58%, #0f172a 100%);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+      overflow: hidden;
+    }}
+    .sq-em-top {{
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0;
+    }}
+    .sq-em-tags {{
+      display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden;
+    }}
+    .sq-em-pill {{
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
+    }}
+    .sq-em-pill.lg {{ background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; }}
+    .sq-em-pill.live {{ background: rgba(244, 63, 94, 0.9); color: #ffffff; }}
+    .sq-em-pill.counter {{ background: linear-gradient(135deg, #f43f5e, #fb7185); color: #ffffff; }}
+    .sq-em-pill.holy {{ background: linear-gradient(135deg, #ffd166, #f59e0b); color: #111827; }}
+    .sq-em-brand {{ font-size: 11px; font-weight: 900; color: #94a3b8; white-space: nowrap; flex-shrink: 0; }}
+    .sq-em-title {{
+      margin: 0; font-size: 15px; font-weight: 900; line-height: 1.28; color: #ffffff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }}
+    .sq-em-sub {{
+      margin: 2px 0 0; font-size: 12.5px; color: #cbd5e1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }}
+    .sq-em-gauge-row {{
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11.5px; font-weight: 800; margin-bottom: 4px;
+    }}
+    .sq-em-bar {{
+      height: 8px; border-radius: 999px; overflow: hidden; background: #1e293b;
+      display: flex; width: 100%; border: 1px solid rgba(255,255,255,0.12);
+    }}
+    .sq-em-cta {{
+      display: flex; align-items: center; justify-content: center;
+      width: 100%; min-height: 40px; padding: 8px 14px; border-radius: 11px;
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      color: #111827; font-size: 13px; font-weight: 900; text-decoration: none;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }}
+    .sq-em-cta:hover {{ filter: brightness(1.06); }}
+  </style>
+</head>
+<body>
+  <article class="sq-em-card" id="sqEmbedShortCard">
+    <div class="sq-em-top">
+      <div class="sq-em-tags">
+        <span class="sq-em-pill lg">{skin_icon} {_e(lg)}</span>
+        <span class="sq-em-pill {status_cls}">{_e(status_badge)}</span>
+      </div>
+      <span class="sq-em-brand">SportIQ 3D</span>
+    </div>
+    <div style="min-width:0;">
+      <h1 class="sq-em-title">{_e(matchup)}</h1>
+      <p class="sq-em-sub">{_e(headline)}</p>
+    </div>
+    <div>
+      <div class="sq-em-gauge-row">
+        <span style="color:#7dd3fc;">👍 찬성 {agree_int}%</span>
+        <span style="color:#94a3b8;font-size:11px;">{total_votes:,}표 참여</span>
+        <span style="color:#fda4af;">⚡ 반박 {disagree_int}%</span>
+      </div>
+      <div class="sq-em-bar">
+        <div style="width:{bar_w}%;background:linear-gradient(90deg,#38bdf8,#539bf5);"></div>
+        <div style="width:{100 - bar_w}%;background:linear-gradient(90deg,#fb7185,#f43f5e);"></div>
+      </div>
+    </div>
+    <a class="sq-em-cta" href="{_e(target_url)}" target="_blank" rel="noopener noreferrer">⚡ 3D 구장에서 직접 반박하기 →</a>
+  </article>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=embed_html,
+        status_code=200,
+        headers={
+            "Cache-Control": "public, max-age=20",
+            "Content-Security-Policy": "frame-ancestors *;",
+        },
+    )
