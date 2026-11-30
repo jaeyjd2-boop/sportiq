@@ -269,15 +269,141 @@ class TacticalShorts3DTests(unittest.TestCase):
         r_home = CLIENT.get("/")
         self.assertEqual(r_home.status_code, 200)
         self.assertIn('href="/shorts"', r_home.text)
-        self.assertIn("9:16 AI 전술숏츠", r_home.text)
+        self.assertIn("9:16 3D 전술숏츠", r_home.text)
 
         r_enh = CLIENT.get("/api/pro-hub/enhancer.js")
         self.assertEqual(r_enh.status_code, 200)
         self.assertIn('href="/shorts"', r_enh.text)
+        self.assertIn("9:16 3D 전술숏츠", r_enh.text)
 
         # Existing auto-analyst YouTube shorts hub remains intact
         r_old = CLIENT.get("/api/shorts/hub")
         self.assertEqual(r_old.status_code, 200)
+
+    def test_07_settle_shorts_for_match_points_idempotency_and_indexnow_ping(self) -> None:
+        from unittest.mock import patch
+        from app import sportiq_indexnow as ix
+
+        with sr._db_conn(write=True) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO member_accounts (nickname, pin_hash, points, role_tier, updated_at) VALUES (?, ?, ?, ?, ?)",
+                ("성지스테이지2", "sha256:s2", 150, "GUEST", 0.0),
+            )
+
+        future_ko = (datetime.now(KST) + timedelta(hours=2)).isoformat(timespec="seconds")
+        pinged_urls = []
+
+        class _SyncThread:
+            def __init__(self, target, args=(), daemon=True, name=""):
+                self._target = target
+                self._args = args
+                self.daemon = daemon
+
+            def start(self):
+                self._target(*self._args)
+
+        with patch.object(ix, "enabled", return_value=True), \
+             patch.object(ix, "submit", side_effect=lambda urls: pinged_urls.extend(urls)), \
+             patch.object(sr.threading, "Thread", side_effect=_SyncThread):
+            r_new = CLIENT.post(
+                "/api/shorts",
+                json={
+                    "match_id": "stage2:ucl:barca-psg",
+                    "league": "UCL",
+                    "home_team": "바르셀로나",
+                    "away_team": "PSG",
+                    "kickoff_at": future_ko,
+                    "author": "성지스테이지2",
+                    "pick_direction": "HOME",
+                    "one_liner": "하프스페이스 2선 침투 컷백으로 홈 승리 확정",
+                },
+            )
+        self.assertEqual(r_new.status_code, 201)
+        new_id = int(r_new.json()["id"])
+        self.assertIn(f"https://billnojay.com/shorts/{new_id}", pinged_urls)
+        self.assertIn("https://billnojay.com/sitemap-shorts.xml", pinged_urls)
+
+        # Direct FT settlement via settle_shorts_for_match awards +100P once and upgrades role_tier cleanly
+        res1 = sr.settle_shorts_for_match("stage2:ucl:barca-psg", 2, 0)
+        self.assertIn(new_id, res1["holy_ids"])
+        res2 = sr.settle_shorts_for_match("stage2:ucl:barca-psg", 2, 0)
+        self.assertEqual(res2["settled_count"], 0)  # idempotent: already settled
+
+        with sr._db_conn(write=False) as conn:
+            acc = conn.execute(
+                "SELECT points, role_tier FROM member_accounts WHERE nickname = '성지스테이지2'"
+            ).fetchone()
+        self.assertEqual(int(acc["points"]), 250)
+        self.assertEqual(str(acc["role_tier"]), "MEMBER")
+
+    def test_08_pick_ledger_settle_triggers_shorts_settlement_with_isolation(self) -> None:
+        from unittest.mock import patch
+        from app import sportiq_pick_ledger as pl
+        from app import sportiq_quick_picks as qp
+
+        past_created = (datetime.now(KST) - timedelta(hours=5)).isoformat(timespec="seconds")
+        past_ko = (datetime.now(KST) - timedelta(hours=3)).isoformat(timespec="seconds")
+        mk = "stage2:epl:ledger-hook-ft"
+
+        # Seed a LIVE tactical short for the exact match_id
+        with sr._db_conn(write=True) as conn:
+            kf = sr.generate_tactical_keyframes("리버풀", "브라이튼", "HOME", "high_press")
+            cur = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES (?, 'EPL', '리버풀', '브라이튼', ?, '안필드후크', 'HOME',
+                          '전방 압박으로 홈승 확정', '[EPL] 리버풀 vs 브라이튼', 'high_press',
+                          ?, '', '', '', 1, 0, 1, 0, 'LIVE', '', 0, 0, ?)
+                """,
+                (mk, past_ko, json.dumps(kf, ensure_ascii=False), past_created),
+            )
+            short_id = int(cur.lastrowid)
+
+        # Seed a pending quick pick for the same FT match
+        pl.ensure_ledger_schema()
+        with qp._db_tx() as ctx:
+            qp._q_exec(
+                ctx,
+                """
+                INSERT INTO quick_picks (
+                    author_name, author_slug, pin_hash, league, match_label, headline,
+                    line1_reason, line2_factor, line3_pick, pick_code,
+                    match_key, kickoff_at, status, settlement_status, created_at
+                ) VALUES (
+                    '리더보드테스터', 'leaderboard-tester', 'sha256:qp', 'EPL', '리버풀 vs 브라이튼',
+                    '리버풀 홈승 테스트 픽', '전방 압박 우위', '홈 득점력 강세', '리버풀 승', 'HOME',
+                    :mk, :ko, 'active', 'pending', :ca
+                )
+                """,
+                {"mk": mk, "ko": past_ko, "ca": past_created},
+            )
+
+        ft_pool = [
+            {
+                "match_key": mk,
+                "league": "EPL",
+                "home": "리버풀",
+                "away": "브라이튼",
+                "state": "post",
+                "home_score": 2,
+                "away_score": 1,
+                "kickoff_at": past_ko,
+            }
+        ]
+        with patch.object(pl, "_collect_candidate_matches", return_value=ft_pool):
+            out = pl.settle_pending_picks(force=True)
+        self.assertTrue(out["ok"])
+        self.assertGreaterEqual(int(out.get("settled_count") or 0), 1)
+        self.assertGreaterEqual(int(out.get("shorts_settled_count") or 0), 1)
+
+        settled_short = sr.get_tactical_short(short_id)
+        self.assertEqual(settled_short["status"], "HOLY_LAND")
+        self.assertEqual(settled_short["final_score"], "2 : 1")
 
 
 if __name__ == "__main__":
