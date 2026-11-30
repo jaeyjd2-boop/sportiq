@@ -157,12 +157,12 @@ if __name__ == "__main__":
 
 
 class SitemapIndexTests(unittest.TestCase):
-    def test_index_lists_three_sitemaps(self):
+    def test_index_lists_four_sitemaps(self):
         r = CLIENT.get("/sitemap.xml")
         self.assertEqual(r.status_code, 200)
         self.assertIn("application/xml", r.headers["content-type"])
         subs = re.findall(r"<loc>(.*?)</loc>", r.text)
-        self.assertEqual(subs, [f"https://billnojay.com/sitemap-{k}.xml" for k in ("pages", "teams", "picks")])
+        self.assertEqual(subs, [f"https://billnojay.com/sitemap-{k}.xml" for k in ("pages", "teams", "picks", "matches")])
         self.assertIn("<sitemapindex", r.text)
 
     def test_sub_sitemaps_split_by_kind(self):
@@ -183,6 +183,6 @@ class SitemapIndexTests(unittest.TestCase):
         self.assertIn("Sitemap: https://billnojay.com/sitemap.xml", robots)
         # Crawl budget goes to pages, not the JSON the home page fetches; page scripts stay open.
         self.assertIn("Disallow: /api/\n", robots)
-        for path in ("/api/member/p0p1-upgrade-bundle", "/api/member/p0p1-upgrade.js", "/api/datacenter/widget.js"):
+        for path in ("/api/member/p0p1-upgrade-bundle", "/api/member/p0p1-upgrade.js", "/api/datacenter/widget.js", "/api/pro-hub/enhancer.js"):
             self.assertIn(f"Allow: {path}\n", robots)
         self.assertNotIn("Disallow: /picks", robots)

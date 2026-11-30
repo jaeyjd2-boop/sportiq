@@ -64,9 +64,12 @@ class TeamNameTests(unittest.TestCase):
 
 class SitemapScopeTests(unittest.TestCase):
     def test_sitemap_lists_only_real_public_pages(self):
+        from app import sportiq_pro_hub as ph      # match URLs: isolated in tests
         from app import sportiq_team_pages as tp   # team URLs: tests/test_team_pages.py
         from app import sportiq_quick_picks as qp  # no DB in tests: empty picks list
-        with patch.object(tp, "sitemap_team_urls", return_value=[]),              patch.object(qp, "list_recent_picks", return_value=[]):
+        with patch.object(tp, "sitemap_team_urls", return_value=[]), \
+             patch.object(qp, "list_recent_picks", return_value=[]), \
+             patch.object(ph, "harvest_live_matches", return_value=[]):
             locs = all_locs(CLIENT)
         self.assertEqual(len(locs), len(set(locs)))
         allowed = {seo.SITE + "/"} | {seo.SITE + p for p, _f, _pr in seo.PUBLIC_PATHS}

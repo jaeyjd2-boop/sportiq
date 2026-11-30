@@ -7073,19 +7073,21 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  padding: 3px 6px !important;",
     "  border-radius: 999px !important;",
     "}",
-    "/* Minimize / Expand toggle button (shown on mobile so user can tuck dock away anytime) */",
+    "/* Single unified Minimize / Expand toggle controller (32px+ touch target on mobile & desktop) */",
     "#sqDockMinToggleBtn {",
-    "  display: none;",
+    "  display: inline-flex;",
     "  pointer-events: auto !important;",
     "  align-items: center;",
     "  justify-content: center;",
+    "  min-height: 32px;",
+    "  box-sizing: border-box;",
     "  gap: 4px;",
     "  background: rgba(15, 23, 42, .92);",
     "  color: #93c5fd;",
     "  border: 1px solid rgba(56, 189, 248, .45);",
     "  border-radius: 999px;",
-    "  padding: 3px 9px;",
-    "  font-size: 10.5px;",
+    "  padding: 5px 11px;",
+    "  font-size: 11px;",
     "  font-weight: 800;",
     "  cursor: pointer;",
     "  box-shadow: 0 4px 12px rgba(0, 0, 0, .45);",
@@ -7096,7 +7098,9 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  align-items: center;",
     "  justify-content: center;",
     "  gap: 4px;",
+    "  min-height: 36px;",
     "  height: 36px;",
+    "  box-sizing: border-box;",
     "  padding: 0 12px;",
     "  border-radius: 999px;",
     "  background: linear-gradient(135deg, #0ea5e9, #10b981);",
@@ -7106,6 +7110,16 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  font-weight: 900;",
     "  cursor: pointer;",
     "  box-shadow: 0 6px 18px rgba(6, 182, 212, .45);",
+    "}",
+    "#sqDualFloatingDock.sq-dock-minimized .sq-dock-items-wrap,",
+    "#sqDualFloatingDock.sq-dock-minimized #sqDockMinToggleBtn {",
+    "  display: none !important;",
+    "}",
+    "#sqDualFloatingDock.sq-dock-minimized #sqDockRestoreFab {",
+    "  display: inline-flex !important;",
+    "}",
+    "#sqFloatingDockMinBtnV382 {",
+    "  display: none !important;",
     "}",
     "",
     "/* Desktop comfortable bottom cushion */",
@@ -7267,6 +7281,8 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     if (!document.body) return;
     hideStandaloneLegacyFabs();
     measureBottomNavBarHeight();
+    var legacyMinBtn = document.getElementById("sqFloatingDockMinBtnV382");
+    if (legacyMinBtn) legacyMinBtn.style.setProperty("display", "none", "important");
 
     var dock = document.getElementById("sqDualFloatingDock");
     if (!dock) {

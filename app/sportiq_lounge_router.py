@@ -3444,8 +3444,19 @@ _FRONTEND_V22_JS = r'''
 
   function syncFloatingDockMinimizeToggleV382(dockWrapper, tvFixedEl, aiFixedEl, isMobile, banner, mobNavH) {
     if (!document.body) return;
-    var targets = dockWrapper ? [dockWrapper] : [tvFixedEl, aiFixedEl].filter(Boolean);
     var minBtn = document.getElementById("sqFloatingDockMinBtnV382");
+    var unifiedDock = document.getElementById("sqDualFloatingDock");
+    if (unifiedDock) {
+      // #sqDualFloatingDock provides its own unified 32px+ minimize/restore toggle (#sqDockMinToggleBtn / #sqDockRestoreFab);
+      // retire the legacy V382 toggle so dual-toggle conflicts never occur.
+      if (minBtn) minBtn.style.setProperty("display", "none", "important");
+      if (unifiedDock.getAttribute("data-sq-dock-min-hidden") === "1") {
+        unifiedDock.removeAttribute("data-sq-dock-min-hidden");
+        unifiedDock.style.removeProperty("display");
+      }
+      return;
+    }
+    var targets = dockWrapper ? [dockWrapper] : [tvFixedEl, aiFixedEl].filter(Boolean);
     if (!targets.length) {
       if (minBtn) minBtn.style.display = "none";
       return;
