@@ -1895,7 +1895,9 @@ def page_verified_leaderboard(request: Request):
         ld=ld,
         og_image=lb_og,
     )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 _DAEMON_STARTED = [False]

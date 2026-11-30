@@ -1159,7 +1159,10 @@ def ssr_picks_hub(request: Request):
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks")])
     col_ld = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "SportIQ 승부예측 3줄 퀵 픽 라운지", "url": f"{SITE}/picks", "inLanguage": "ko-KR", "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "url": f"{SITE}/picks/{p['id']}", "name": p["headline"]} for i, p in enumerate(picks[:15], start=1)]}}
     html_out = _render_ssr_shell(canonical_path="/picks", title="승부예측 3줄 퀵 픽 라운지 · 경기별 한줄 근거 커뮤니티 | SportIQ", description="EPL·K리그1·NBA·MLB 오늘 경기의 핵심 근거, 결장 변수, 최종 승부픽을 3줄로 공유하는 실시간 스포츠 토론 포럼입니다.", robots=NOINDEX if has_query else INDEX_ROBOTS, ld_blocks=[crumbs, col_ld], body_html=body)
-    return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=30"})
+    if has_query:
+        return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX})
+    from app import sportiq_seo as _seo_qp
+    return _seo_qp._weak_etag_response(html_out, request, cache_control="public, max-age=30")
 
 
 @router.api_route("/picks/author/{author_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -1323,6 +1326,23 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
             'style="min-height:32px;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box">'
             f'{_e(pick["author_name"])}님 전체 프로필 보기 →</a></p></section>'
         )
+    st_share_map = {"hit": "실측 적중", "miss": "실측 미적중", "push": "무효(Push)", "pending": "진행/대기"}
+    st_share_lbl = st_share_map.get(str(pick.get("settlement_status") or "pending").strip().lower(), "진행/대기")
+    share_canon_url = f"{SITE}{canon_path}"
+    share_summary_txt = (
+        f"[SportIQ 실측 기록] {pick['match_label']} · {pick_label} ({st_share_lbl})\n"
+        f"{pick['headline']}\n"
+        f"{share_canon_url}"
+    )
+    viral_share_bar = (
+        f'<div class="sq-viral-share-bar" data-share-title="{_e(pick["headline"])}" '
+        f'data-share-url="{_e(share_canon_url)}" data-share-summary-text="{_e(share_summary_txt)}" '
+        'style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #343a46">'
+        '<button type="button" class="btn-ghost" data-share-native="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box">📤 공유하기</button>'
+        '<button type="button" class="btn-ghost" data-share-summary="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box">📋 요약+링크 복사</button>'
+        '<span class="sq-share-msg" role="status" aria-live="polite" style="font-size:.82rem;color:#aeb8c7"></span>'
+        '</div>'
+    )
     detail_body = (
         f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick, live_match=det_live_m)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
@@ -1330,7 +1350,7 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         f'{consensus_bar_html}'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(pick["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(pick["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(pick["line3_pick"])}</li></ul>'
         f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>{reply_cta_html}</div>'
-        f'{owner_controls}</div>{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
+        f'{owner_controls}</div>{viral_share_bar}{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
         + model_fc_html
         + _pl_mod.pick_certification_card_section_html(pick) + _pick_sister_html(pick) + author_more_html +
         f'<section class="card" aria-labelledby="qpCommentsHeading"><h2 id="qpCommentsHeading">💬 매치업 토론 댓글 ({len(comments)})</h2><div id="qpCommentList">{comments_html}</div>'
@@ -1340,7 +1360,10 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         'var edTog=document.getElementById("qpEditToggleBtn"),edPan=document.getElementById("qpEditPanel"),edSave=document.getElementById("qpEdSaveBtn");if(edTog&&edPan){edTog.addEventListener("click",function(){edPan.style.display=(edPan.style.display==="none"?"block":"none");});}'
         'if(edSave){edSave.addEventListener("click",function(){var pin=(document.getElementById("qpEdPin").value||"").trim();if(!/^\\d{4}$/.test(pin)){actMsg.style.color="#ff6372";actMsg.textContent="4자리 숫자 PIN을 입력해 주세요.";return;}fetch("/api/picks/"+pid,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({pick_code:document.getElementById("qpEdCode").value,confidence:parseInt(document.getElementById("qpEdConf").value||"4",10),headline:document.getElementById("qpEdHead").value.trim(),line1_reason:document.getElementById("qpEdL1").value.trim(),line2_factor:document.getElementById("qpEdL2").value.trim(),line3_pick:document.getElementById("qpEdL3").value.trim(),pin:pin})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){actMsg.style.color="#ff6372";actMsg.textContent=res.d.detail||"수정 실패";return;}window.location.reload();});});}'
         'var delBtn=document.getElementById("qpDelBtn");if(delBtn){delBtn.addEventListener("click",function(){var pin=(document.getElementById("qpDelPin").value||"").trim();if(!/^\\d{4}$/.test(pin)){actMsg.style.color="#ff6372";actMsg.textContent="4자리 숫자 PIN을 입력해 주세요.";return;}fetch("/api/picks/"+pid,{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:pin})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){actMsg.style.color="#ff6372";actMsg.textContent=res.d.detail||"삭제 실패";return;}window.location.href="/picks";});});}'
-        'try{var sn=localStorage.getItem("sportiq_saved_author_v1"),ca=document.getElementById("qpCmtAuthor");if(sn&&ca&&!ca.value)ca.value=sn;}catch(e){}var cForm=document.getElementById("qpCommentForm"),cMsg=document.getElementById("qpCmtMsg");if(cForm){cForm.addEventListener("submit",function(e){e.preventDefault();fetch("/api/picks/"+pid+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({author_name:document.getElementById("qpCmtAuthor").value.trim(),pin:document.getElementById("qpCmtPin").value.trim(),body:document.getElementById("qpCmtBody").value.trim(),website:cForm.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){cMsg.style.color="#ff6372";cMsg.textContent=res.d.detail||"댓글 등록 실패";return;}window.location.reload();});});}})();</script>'
+        'try{var sn=localStorage.getItem("sportiq_saved_author_v1"),ca=document.getElementById("qpCmtAuthor");if(sn&&ca&&!ca.value)ca.value=sn;}catch(e){}var cForm=document.getElementById("qpCommentForm"),cMsg=document.getElementById("qpCmtMsg");if(cForm){cForm.addEventListener("submit",function(e){e.preventDefault();fetch("/api/picks/"+pid+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({author_name:document.getElementById("qpCmtAuthor").value.trim(),pin:document.getElementById("qpCmtPin").value.trim(),body:document.getElementById("qpCmtBody").value.trim(),website:cForm.querySelector("input[name=website]").value})}).then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});}).then(function(res){if(!res.ok){cMsg.style.color="#ff6372";cMsg.textContent=res.d.detail||"댓글 등록 실패";return;}window.location.reload();});});}'
+        'document.querySelectorAll(".sq-viral-share-bar").forEach(function(bar){var msgEl=bar.querySelector(".sq-share-msg"),sUrl=bar.getAttribute("data-share-url")||location.href,sTitle=bar.getAttribute("data-share-title")||document.title,sSum=bar.getAttribute("data-share-summary-text")||sUrl;'
+        'function copyTxt(t,okTxt){function done(){if(msgEl){msgEl.style.color="#4ade80";msgEl.textContent=okTxt;}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){if(msgEl){msgEl.style.color="#ffd166";msgEl.textContent=sUrl;}});}else{try{var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);done();}catch(err){if(msgEl){msgEl.style.color="#ffd166";msgEl.textContent=sUrl;}}}}'
+        'var nb=bar.querySelector("[data-share-native]");if(nb){nb.addEventListener("click",function(){if(navigator.share){navigator.share({title:sTitle,text:sSum,url:sUrl}).catch(function(){});}else{copyTxt(sUrl,"✓ 정규 링크를 클립보드에 복사했습니다.");}});}var sb=bar.querySelector("[data-share-summary]");if(sb){sb.addEventListener("click",function(){copyTxt(sSum,"✓ 3줄 요약과 링크를 클립보드에 복사했습니다.");});}});})();</script>'
     )
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (pick["headline"], f"{SITE}{canon_path}")])
     forum_ld = build_discussion_forum_jsonld(pick, comments, author_post_count=author_total)

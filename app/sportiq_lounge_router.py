@@ -32746,6 +32746,36 @@ def serve_pwa_manifest_v4637():
             {"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
             {"src": "/pwa-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
         ],
+        "shortcuts": [
+            {
+                "name": "매치 허브",
+                "short_name": "매치 허브",
+                "description": "오늘의 정규 매치 허브와 실측 팬 투표 열기",
+                "url": "/matches",
+                "icons": [{"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "3줄 퀵 픽",
+                "short_name": "3줄 퀵 픽",
+                "description": "경기별 핵심 근거·변수·최종 픽 라운지 열기",
+                "url": "/picks",
+                "icons": [{"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "실측 리더보드",
+                "short_name": "리더보드",
+                "description": "킥오프 잠금 및 종료 스코어 자동 채점 순위 보기",
+                "url": "/leaderboard",
+                "icons": [{"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+            {
+                "name": "기대승률 계산기",
+                "short_name": "기대승률",
+                "description": "피타고리안 기대승률 및 축구 포아송 스코어 매트릭스 계산기",
+                "url": "/tools/win-expectancy",
+                "icons": [{"src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png"}],
+            },
+        ],
     }
     body_txt = json.dumps(manifest_obj, ensure_ascii=False, indent=2)
     return Response(content=body_txt, media_type="application/manifest+json; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})

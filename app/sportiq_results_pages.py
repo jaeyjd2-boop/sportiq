@@ -538,20 +538,43 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     if not blocks:
         blocks.append('<p class="note">이 날짜에 끝난 주요 리그 경기가 없습니다.</p>')
     nav = []
+    today_d = today_kst()
     prev_d, next_d = day - timedelta(days=1), day + timedelta(days=1)
-    if prev_d in window():
+    if prev_d in window(today_d):
         nav.append(f'<a href="/livescore/{prev_d.isoformat()}">← {_e(date_ko(prev_d))} 결과</a>')
-    if next_d < today_kst():
+    if next_d < today_d:
         nav.append(f'<a href="/livescore/{next_d.isoformat()}">{_e(date_ko(next_d))} 결과 →</a>')
     nav.append('<a href="/livescore">오늘 라이브스코어</a>')
     nav.append('<a href="/matches">매치 허브</a>')
     nav.append('<a href="/leaderboard">리더보드</a>')
+    nav_btn_style = (
+        "min-height:32px;display:inline-flex;align-items:center;justify-content:center;"
+        "padding:5px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;"
+        "color:#d2dae6;font-size:.84rem;font-weight:700;text-decoration:none;box-sizing:border-box"
+    )
+    top_date_btns: List[str] = []
+    if prev_d in window(today_d):
+        top_date_btns.append(
+            f'<a href="/livescore/{prev_d.isoformat()}" style="{nav_btn_style}">← 전날 ({prev_d.isoformat()})</a>'
+        )
+    top_date_btns.append(
+        f'<a href="/livescore" style="{nav_btn_style};border-color:#539bf5;color:#8ec0ff">오늘 실시간 스코어</a>'
+    )
+    if next_d < today_d:
+        top_date_btns.append(
+            f'<a href="/livescore/{next_d.isoformat()}" style="{nav_btn_style}">다음날 ({next_d.isoformat()}) →</a>'
+        )
+    date_nav_bar = (
+        '<nav id="resDateNavBar" aria-label="결과 날짜 이동" '
+        'style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 14px">'
+        f'{"".join(top_date_btns)}</nav>'
+    )
     wd = WD_KO[day.weekday()]
     title = f"{date_ko(day)} 스포츠 경기 결과·최종 스코어 | SportIQ"
     desc = f"{date_ko(day)}({wd}) 끝난 {finished}경기 결과" + (f": {', '.join(samples)} 등." if samples else ".")
     intro = (f'<p class="muted">{_e(date_ko(day))}({wd}) 한국 시간 기준 · 끝난 경기 {finished}개 · '
              "축구·농구·야구·하키·미식축구 주요 리그 최종 스코어</p>")
-    body = intro + f'<p>{" · ".join(nav)}</p>' + "".join(blocks) + zynktv_note(day) + f'<p>{" · ".join(nav)}</p>'
+    body = intro + date_nav_bar + f'<p>{" · ".join(nav)}</p>' + "".join(blocks) + zynktv_note(day) + f'<p>{" · ".join(nav)}</p>'
     day_ld = {
         "@context": "https://schema.org",
         "@type": "CollectionPage",
