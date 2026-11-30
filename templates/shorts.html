@@ -151,6 +151,12 @@
       color: #0b101b;
       box-shadow: 0 0 14px var(--accent-glow);
     }
+    .sq-filter-btn[data-filter="BATTLE"].active {
+      background: linear-gradient(135deg, #f97316, #fb7185);
+      border-color: #fb923c;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(249, 115, 22, 0.45);
+    }
     .sq-filter-btn[data-filter="HOLY_LAND"].active {
       background: var(--gold);
       border-color: var(--gold);
@@ -1027,8 +1033,9 @@
 
       <nav class="sq-filter-tabs" aria-label="전술 숏츠 필터">
         <button type="button" class="sq-filter-btn active" data-filter="ALL">전체 LIVE</button>
-        <button type="button" class="sq-filter-btn" data-filter="HOLY_LAND">👑 성지 등극</button>
-        <button type="button" class="sq-filter-btn" data-filter="STUFFED">🤡 박제 놀이터</button>
+        <button type="button" class="sq-filter-btn" data-filter="BATTLE">🔥 치열한 반박전</button>
+        <button type="button" class="sq-filter-btn" data-filter="HOLY_LAND">👑 성지 전당(+100P)</button>
+        <button type="button" class="sq-filter-btn" data-filter="STUFFED">🤡 박제관</button>
       </nav>
 
       <button type="button" class="sq-create-top-btn" id="openCreateTopBtn">+ 한줄로 전술 숏츠 생성</button>
@@ -1353,6 +1360,15 @@
       return state.filteredItems[state.idx] || null;
     }
 
+    function battleHeatScore(it) {
+      var ag = Number(it.agree_votes || 0);
+      var dg = Number(it.disagree_votes || 0);
+      var tot = ag + dg;
+      var pct = Number(it.agree_pct == null ? 50 : it.agree_pct);
+      var close = Math.max(0.25, 1.25 - Math.abs(pct - 50) / 50);
+      return tot * close + (it.has_counter ? 35 : 0);
+    }
+
     function applyFilter(filterKey, keepId) {
       state.filter = filterKey || "ALL";
       document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
@@ -1360,6 +1376,14 @@
       });
       if (state.filter === "ALL") {
         state.filteredItems = state.allItems.slice();
+      } else if (state.filter === "BATTLE") {
+        state.filteredItems = state.allItems
+          .filter(function (it) {
+            return String(it.status || "").toUpperCase() === "LIVE";
+          })
+          .sort(function (a, b) {
+            return battleHeatScore(b) - battleHeatScore(a);
+          });
       } else {
         state.filteredItems = state.allItems.filter(function (it) {
           return String(it.status || "").toUpperCase() === state.filter;
@@ -2758,7 +2782,9 @@
     renderTicker();
     renderLeftMatches();
     renderRanking();
-    applyFilter("ALL", INIT.active_short_id);
+    var initFilter = (new URLSearchParams(window.location.search || "").get("filter") || "ALL").toUpperCase();
+    if (["ALL", "BATTLE", "HOLY_LAND", "STUFFED"].indexOf(initFilter) === -1) initFilter = "ALL";
+    applyFilter(initFilter, initFilter === "ALL" ? INIT.active_short_id : null);
     handleIncomingDeepLink();
     requestAnimationFrame(renderFrame);
   })();
