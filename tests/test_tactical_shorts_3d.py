@@ -694,6 +694,111 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertIn("sqHotBattlesList", r_home.text)
         self.assertIn("sqHolyLandsList", r_home.text)
 
+    def test_16_moderation_ratelimit_admin_delete_and_embed_iframe(self) -> None:
+        from unittest.mock import patch
+
+        future_ko = (datetime.now(KST) + timedelta(hours=4)).isoformat(timespec="seconds")
+
+        # 1. Excessive repeated-character flood blocked by lounge moderation -> HTTP 400
+        sr._reset_shorts_rate_limit()
+        r_flood = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "EPL",
+                "home_team": "아스널",
+                "away_team": "첼시",
+                "kickoff_at": future_ko,
+                "author": "도배러",
+                "pick_direction": "HOME",
+                "one_liner": "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 도배 테스트",
+            },
+            headers={"X-Forwarded-For": "198.51.100.11"},
+        )
+        self.assertEqual(r_flood.status_code, 400)
+
+        # 2. Per-IP burst rate limit -> HTTP 429
+        sr._reset_shorts_rate_limit()
+        with patch.object(sr, "_SHORTS_RATE_LIMIT_MAX", 2):
+            for idx in range(2):
+                r_ok = CLIENT.post(
+                    "/api/shorts",
+                    json={
+                        "league": "EPL",
+                        "home_team": "리버풀",
+                        "away_team": "첼시",
+                        "kickoff_at": future_ko,
+                        "author": f"정상유저{idx}",
+                        "pick_direction": "HOME",
+                        "one_liner": f"측면 크로스 전술 정상 등록 테스트 번호 {idx}번",
+                    },
+                    headers={"X-Forwarded-For": "198.51.100.22"},
+                )
+                self.assertEqual(r_ok.status_code, 201)
+            r_429 = CLIENT.post(
+                "/api/shorts",
+                json={
+                    "league": "EPL",
+                    "home_team": "리버풀",
+                    "away_team": "첼시",
+                    "kickoff_at": future_ko,
+                    "author": "정상유저3",
+                    "pick_direction": "HOME",
+                    "one_liner": "세 번째 연속 등록은 레이트리밋으로 차단되어야 한다",
+                },
+                headers={"X-Forwarded-For": "198.51.100.22"},
+            )
+            self.assertEqual(r_429.status_code, 429)
+        sr._reset_shorts_rate_limit()
+
+        # 3. Admin DELETE /api/shorts/{short_id}: 401 missing, 403 wrong key, 200 valid key
+        r_target = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "EPL",
+                "home_team": "토트넘",
+                "away_team": "풀럼",
+                "kickoff_at": future_ko,
+                "author": "삭제대상",
+                "pick_direction": "HOME",
+                "one_liner": "관리자 삭제 권한 검증용 테스트 전술 숏츠입니다",
+            },
+            headers={"X-Forwarded-For": "198.51.100.33"},
+        )
+        self.assertEqual(r_target.status_code, 201)
+        del_id = int(r_target.json()["id"])
+
+        with patch.dict(os.environ, {"SPORTIQ_ADMIN_KEY": "stage6-secret-key"}):
+            self.assertEqual(CLIENT.delete(f"/api/shorts/{del_id}").status_code, 401)
+            self.assertEqual(
+                CLIENT.delete(f"/api/shorts/{del_id}", headers={"X-SportIQ-Admin-Key": "wrong-key"}).status_code,
+                403,
+            )
+            r_del = CLIENT.delete(
+                f"/api/shorts/{del_id}",
+                headers={"X-SportIQ-Admin-Key": "stage6-secret-key"},
+            )
+            self.assertEqual(r_del.status_code, 200)
+            self.assertTrue(r_del.json()["ok"])
+            self.assertEqual(r_del.json()["deleted_id"], del_id)
+            self.assertIsNone(sr.get_tactical_short(del_id))
+
+        # 4. External iframe embed widget GET /embed/shorts: HTTP 200, NO X-Frame-Options, CSP frame-ancestors *
+        r_em = CLIENT.get("/embed/shorts", params={"match_id": "seed:nba:celtics-lakers"})
+        self.assertEqual(r_em.status_code, 200)
+        self.assertNotIn("x-frame-options", {k.lower() for k in r_em.headers.keys()})
+        self.assertIn("frame-ancestors *", r_em.headers.get("content-security-policy", ""))
+        self.assertIn("⚡ 3D 구장에서 직접 반박하기 →", r_em.text)
+        self.assertIn('target="_blank"', r_em.text)
+        self.assertIn("https://billnojay.com/shorts/", r_em.text)
+        self.assertIn("찬성 ", r_em.text)
+        self.assertIn("반박 ", r_em.text)
+        for bad in _FORBIDDEN_CHECK:
+            self.assertNotIn(bad, r_em.text.lower())
+
+        # Non-embed routes keep X-Frame-Options: SAMEORIGIN intact
+        r_norm = CLIENT.get("/shorts")
+        self.assertEqual(r_norm.headers.get("x-frame-options"), "SAMEORIGIN")
+
 
 if __name__ == "__main__":
     unittest.main()
