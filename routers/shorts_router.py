@@ -25,6 +25,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator, List, Optional, Tuple
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -1604,6 +1605,33 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
     }
 
 
+def build_shorts_deeplink_url(
+    match_id: str = "",
+    league: str = "",
+    home_team: str = "",
+    away_team: str = "",
+    short_id: Optional[int] = None,
+    *,
+    absolute: bool = True,
+) -> str:
+    """Builds a 1-click /shorts deep-link URL preserving match_id, league, home, and away params."""
+    base = f"{SITE}/shorts/{int(short_id)}" if short_id else f"{SITE}/shorts"
+    if not absolute:
+        base = f"/shorts/{int(short_id)}" if short_id else "/shorts"
+    params: Dict[str, str] = {}
+    if (match_id or "").strip():
+        params["match_id"] = match_id.strip()[:80]
+    if (league or "").strip():
+        params["league"] = league.strip().upper()[:24]
+    if (home_team or "").strip():
+        params["home"] = home_team.strip()[:40]
+    if (away_team or "").strip():
+        params["away"] = away_team.strip()[:40]
+    if not params:
+        return base
+    return f"{base}?{urlencode(params)}"
+
+
 def build_wp_shorts_cta_html(
     match_id: str,
     home_team: str,
@@ -1614,7 +1642,14 @@ def build_wp_shorts_cta_html(
     headline: str = "",
 ) -> str:
     """Self-contained inline-styled HTML CTA card for WordPress (sport-iq.blog / ergrow.com) preview posts."""
-    target_url = f"{SITE}/shorts/{int(short_id)}" if short_id else f"{SITE}/shorts"
+    target_url = build_shorts_deeplink_url(
+        match_id=match_id,
+        league=league,
+        home_team=home_team,
+        away_team=away_team,
+        short_id=short_id,
+        absolute=True,
+    )
     skin = detect_sport_skin(league)
     sport_badge = {"basketball": "🏀 3D 하드우드 전술숏츠", "baseball": "⚾ 3D 다이아몬드 전술숏츠"}.get(
         skin, "⚽ 3D 브로드캐스트 전술숏츠"
@@ -1649,6 +1684,87 @@ def build_wp_shorts_cta_html(
         'box-shadow:0 6px 18px rgba(245,158,11,0.32);">🎬 3D 전술 숏츠 보기 &amp; 반박하기 →</a>'
         '</div></section>'
     )
+
+
+def append_wp_shorts_cta_to_body(
+    body_html: str,
+    match_id: str,
+    home_team: str,
+    away_team: str,
+    *,
+    league: str = "",
+    short_id: Optional[int] = None,
+    headline: str = "",
+    enabled: bool = True,
+) -> str:
+    """Safely appends the 3D Tactical Shorts CTA banner once at the end of a WordPress HTML preview body."""
+    raw = str(body_html or "")
+    if not enabled or "sportiq-wp-shorts-cta" in raw:
+        return raw
+    try:
+        resolved_sid = short_id
+        resolved_hl = headline
+        if resolved_sid is None:
+            _ensure_ready()
+            mid = (match_id or "").strip()
+            h_in = (home_team or "").strip()
+            a_in = (away_team or "").strip()
+            with _db_conn(write=False) as conn:
+                found = None
+                if mid:
+                    found = conn.execute(
+                        "SELECT id, headline FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                        (mid,),
+                    ).fetchone()
+                if not found and h_in and a_in:
+                    found = conn.execute(
+                        "SELECT id, headline FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) ORDER BY id DESC LIMIT 1",
+                        (h_in, a_in),
+                    ).fetchone()
+                if found:
+                    resolved_sid = int(found["id"])
+                    if not resolved_hl:
+                        resolved_hl = str(found["headline"] or "")
+        cta = build_wp_shorts_cta_html(
+            match_id,
+            home_team,
+            away_team,
+            short_id=resolved_sid,
+            league=league,
+            headline=resolved_hl,
+        )
+        return (raw.rstrip() + "\n" + cta) if raw.strip() else cta
+    except Exception:
+        return raw
+
+
+class WpEnrichPostIn(BaseModel):
+    body_html: str
+    match_id: str = ""
+    home_team: str
+    away_team: str
+    league: str = "EPL"
+    headline: str = ""
+    include_shorts_cta: bool = True
+
+
+@router.post("/api/shorts/wp-enrich")
+def api_wp_enrich_post_body(payload: WpEnrichPostIn) -> Dict[str, Any]:
+    """Enriches WordPress preview HTML with a deduplicated 3D Tactical Shorts deep-link CTA banner."""
+    enriched = append_wp_shorts_cta_to_body(
+        payload.body_html,
+        payload.match_id,
+        payload.home_team,
+        payload.away_team,
+        league=payload.league,
+        headline=payload.headline,
+        enabled=payload.include_shorts_cta,
+    )
+    return {
+        "ok": True,
+        "cta_appended": "sportiq-wp-shorts-cta" in enriched and "sportiq-wp-shorts-cta" not in (payload.body_html or ""),
+        "body_html": enriched,
+    }
 
 
 @router.get("/api/shorts/embed-snippet")
@@ -1701,7 +1817,14 @@ def api_wp_embed_snippet(
         league=lg_out,
         headline=hl_out,
     )
-    target_url = f"{SITE}/shorts/{sid}" if sid else f"{SITE}/shorts"
+    target_url = build_shorts_deeplink_url(
+        match_id=mid_out,
+        league=lg_out,
+        home_team=h_out,
+        away_team=a_out,
+        short_id=sid,
+        absolute=True,
+    )
     return {
         "ok": True,
         "matched": bool(found_row),
@@ -1985,10 +2108,16 @@ def _build_short_jsonld(active: Optional[Dict[str, Any]], all_items: List[Dict[s
     return json.dumps(ld, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
-def _render_shorts_page(active_short_id: Optional[int] = None) -> HTMLResponse:
+def _render_shorts_page(
+    active_short_id: Optional[int] = None,
+    deeplink: Optional[Dict[str, str]] = None,
+) -> HTMLResponse:
     _ensure_ready()
     items = list_tactical_shorts(status="ALL", limit=30)
     active: Optional[Dict[str, Any]] = None
+    dl = {k: str(v or "").strip() for k, v in (deeplink or {}).items() if str(v or "").strip()}
+    deeplink_matched = False
+
     if active_short_id is not None:
         active = next((it for it in items if int(it["id"]) == int(active_short_id)), None)
         if active is None:
@@ -1998,25 +2127,56 @@ def _render_shorts_page(active_short_id: Optional[int] = None) -> HTMLResponse:
             items = [active] + items
         else:
             items = [active] + [it for it in items if int(it["id"]) != int(active_short_id)]
+    elif dl:
+        dl_mid = dl.get("match_id", "")
+        dl_h = dl.get("home", "").lower()
+        dl_a = dl.get("away", "").lower()
+        for it in items:
+            if dl_mid and str(it.get("match_id") or "").strip() == dl_mid:
+                active = it
+                deeplink_matched = True
+                break
+            if dl_h and dl_a:
+                ih = str(it.get("home_team") or "").strip().lower()
+                ia = str(it.get("away_team") or "").strip().lower()
+                if (dl_h in ih or ih in dl_h) and (dl_a in ia or ia in dl_a):
+                    active = it
+                    deeplink_matched = True
+                    break
+        if active is not None:
+            items = [active] + [it for it in items if int(it["id"]) != int(active["id"])]
 
     matches, ticker = _sidebar_matches_and_ticker()
     ranking = _holy_land_ranking(limit=8)
 
     if active is not None:
         canonical_url = f"{SITE}/shorts/{active['id']}"
-        og_title = f"{active['headline']} | SportIQ 3D 전술 숏츠"
+        skin = str(active.get("sport_skin") or detect_sport_skin(active.get("league", "")))
+        sport_icon = {"basketball": "🏀", "baseball": "⚾"}.get(skin, "⚽")
+        st_u = str(active.get("status") or "LIVE").upper()
+        st_tag = {
+            "HOLY_LAND": "[👑성지 등극 +100P]",
+            "STUFFED": "[🤡전술 파훼 박제]",
+        }.get(st_u, "[🔴LIVE 3D]")
+        agree_int = int(round(float(active.get("agree_pct") if active.get("agree_pct") is not None else 50.0)))
+        disagree_int = 100 - agree_int
+        vote_tag = f"찬성 {agree_int}% vs 반박 {disagree_int}%"
+        og_title = f"{sport_icon} {st_tag} {active['headline']} · {vote_tag} | SportIQ 3D 전술 숏츠"
+        counter_snip = f" / ⚡반박: {active['counter_liner']}" if active.get("counter_liner") else ""
         og_desc = (
+            f"{sport_icon} {st_tag} {vote_tag} | "
             f"[{active['league']}] {active['home_team']} vs {active['away_team']} "
-            f"({active['pick_label']}) — {active['one_liner']}"
-        )[:155]
+            f"({active['pick_label']}) — {active['one_liner']}{counter_snip}"
+        )[:185]
     else:
         canonical_url = f"{SITE}/shorts"
-        og_title = "9:16 AI 전술 숏츠 커뮤니티 · 3D 브로드캐스트 | SportIQ"
+        og_title = "⚡ 9:16 AI 전술 숏츠 커뮤니티 · ⚽🏀⚾ 3D 브로드캐스트 | SportIQ"
         og_desc = "한 줄 승부예측을 38도 3D 중계 카메라 전술 시뮬레이션으로 자동 변환! 반박 역습(VS COUNTER)과 실시간 탄막·성지 등극 랭킹을 즐기세요."
 
     jsonld_str = _build_short_jsonld(active or (items[0] if items else None), items, canonical_url)
     init_payload = {
         "active_short_id": int(active["id"]) if active else (int(items[0]["id"]) if items else None),
+        "deeplink": {**dl, "matched": deeplink_matched} if dl else None,
         "items": items,
         "matches": matches,
         "ticker": ticker,
@@ -2041,8 +2201,20 @@ def _render_shorts_page(active_short_id: Optional[int] = None) -> HTMLResponse:
 
 
 @router.api_route("/shorts", methods=["GET", "HEAD"], response_class=HTMLResponse)
-def page_tactical_shorts_hub(request: Request) -> HTMLResponse:
-    return _render_shorts_page(active_short_id=None)
+def page_tactical_shorts_hub(
+    request: Request,
+    match_id: str = "",
+    league: str = "",
+    home: str = "",
+    away: str = "",
+) -> HTMLResponse:
+    dl = {
+        "match_id": match_id,
+        "league": league,
+        "home": home,
+        "away": away,
+    }
+    return _render_shorts_page(active_short_id=None, deeplink=dl)
 
 
 @router.api_route("/shorts/{short_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)

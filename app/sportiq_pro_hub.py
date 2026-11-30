@@ -2801,11 +2801,20 @@ _ENHANCER_JS = r"""
         if (bp && bp.ok && Array.isArray(bp.items) && bp.items.length) {
           cEl.innerHTML = bp.items.map(function (it) {
             var sc = (it.home_score !== '' && it.away_score !== '') ? (esc(it.home_score) + ' : ' + esc(it.away_score)) : 'vs';
-            return '<a href="' + esc(it.canonical_path) + '" style="display:block;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;text-decoration:none;">'
+            var shQs = '/shorts?match_id=' + encodeURIComponent(it.match_key || it.slug || '')
+              + '&league=' + encodeURIComponent(it.league || 'EPL')
+              + '&home=' + encodeURIComponent(it.home_team || '')
+              + '&away=' + encodeURIComponent(it.away_team || '');
+            return '<div style="display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;">'
+              + '<a href="' + esc(it.canonical_path) + '" style="color:#f6f8fb;text-decoration:none;display:block;">'
               + '<div style="font-size:11.5px;color:#6cb2ff;font-weight:700;margin-bottom:3px;">' + esc(it.league) + ' · ' + esc(it.status_text) + '</div>'
               + '<div style="font-size:14.5px;font-weight:800;">' + esc(it.home_team) + ' <span style="color:#539bf5;">' + sc + '</span> ' + esc(it.away_team) + '</div>'
-              + '<div style="font-size:12px;color:#aeb8c7;margin-top:4px;">고유 매치 허브 · 실측 투표 ' + Number(it.total_votes || 0) + '표 →</div>'
-              + '</a>';
+              + '</a>'
+              + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">'
+              + '<a href="' + esc(it.canonical_path) + '" style="font-size:12px;color:#aeb8c7;text-decoration:none;">실측 투표 ' + Number(it.total_votes || 0) + '표 →</a>'
+              + '<a href="' + shQs + '" class="sq-card-shorts-btn" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 9px;border-radius:8px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.52);color:#bae6fd;font-size:11.5px;font-weight:800;text-decoration:none;white-space:nowrap;box-sizing:border-box;">⚡ 3D 전술 반박</a>'
+              + '</div>'
+              + '</div>';
           }).join('');
         } else {
           cEl.innerHTML = '<div style="font-size:13px;color:#aeb8c7;">실시간 경기가 수집되면 K리그1·EPL·NBA 대표 매치룸 3선이 이곳에 자동 배치됩니다.</div>';
@@ -2862,21 +2871,27 @@ _ENHANCER_JS = r"""
       if (!top) {
         top = document.createElement('div');
         top.className = 'sq-modal-hub-bridge';
-        top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;';
-        top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 매치 허브</span><a class="sq-modal-exact-link" href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">이 경기 정규 페이지 열기 →</a>';
+        top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;';
+        top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 매치 허브</span><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><a class="sq-modal-shorts-link" href="/shorts" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.55);color:#bae6fd;font-weight:800;text-decoration:none;box-sizing:border-box;">⚡ 3D 전술 반박</a><a class="sq-modal-exact-link" href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">이 경기 정규 페이지 열기 →</a></div>';
         md.insertBefore(top, md.firstChild);
       }
       var mTxt = (md.textContent || '').slice(0, 260);
       var vsM = mTxt.match(/([가-힣A-Za-z0-9 ._-]{2,24})\s+(?:vs|VS|\d+\s*:\s*\d+)\s+([가-힣A-Za-z0-9 ._-]{2,24})/);
       if (vsM) {
-        var sig = vsM[1].trim() + '|' + vsM[2].trim();
+        var hTrim = vsM[1].trim(), aTrim = vsM[2].trim();
+        var sig = hTrim + '|' + aTrim;
         if (top.getAttribute('data-sig') !== sig) {
           top.setAttribute('data-sig', sig);
-          fetch('/api/pro-hub/match-lookup?home=' + encodeURIComponent(vsM[1].trim()) + '&away=' + encodeURIComponent(vsM[2].trim()))
+          var shA = top.querySelector('.sq-modal-shorts-link');
+          if (shA) shA.href = '/shorts?home=' + encodeURIComponent(hTrim) + '&away=' + encodeURIComponent(aTrim);
+          fetch('/api/pro-hub/match-lookup?home=' + encodeURIComponent(hTrim) + '&away=' + encodeURIComponent(aTrim))
             .then(function (r) { return r.json(); })
             .then(function (d) {
               var a = top.querySelector('.sq-modal-exact-link');
               if (a && d && d.url) a.href = d.url;
+              if (shA && d && d.ok) {
+                shA.href = '/shorts?match_id=' + encodeURIComponent(d.slug || '') + '&league=' + encodeURIComponent(d.league || 'EPL') + '&home=' + encodeURIComponent(hTrim) + '&away=' + encodeURIComponent(aTrim);
+              }
             }).catch(function () {});
         }
       }

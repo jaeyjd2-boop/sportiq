@@ -1509,6 +1509,24 @@ setRole(state.role); lockQuickChallengeUI();
     renderGlobalTop10();
   }
 
+  function buildShortsDeepLink(matchId, league, matchupOrHome, awayOpt) {
+    let home = String(matchupOrHome || '').trim();
+    let away = String(awayOpt || '').trim();
+    if (!away && home) {
+      const parts = home.split(/\s+(?:vs|VS|v)\s+/);
+      if (parts.length >= 2) {
+        home = parts[0].trim();
+        away = parts[1].trim();
+      }
+    }
+    const qs = new URLSearchParams();
+    if (matchId) qs.set('match_id', String(matchId).trim());
+    if (league) qs.set('league', String(league).trim());
+    if (home) qs.set('home', home);
+    if (away) qs.set('away', away);
+    return '/shorts' + (qs.toString() ? ('?' + qs.toString()) : '');
+  }
+
   function renderGlobalTop10() {
     const grid = document.getElementById('globalTop10Grid');
     if (!grid) return;
@@ -1523,6 +1541,7 @@ setRole(state.role); lockQuickChallengeUI();
       const topHighlight = m.rank === 1
         ? 'border-amber-400/50 bg-amber-500/5'
         : (m.rank <= 3 ? 'border-slate-600/80 bg-slate-800/60' : 'border-slate-800 bg-slate-900/70');
+      const shortsHref = buildShortsDeepLink(m.match_key || ('top20-' + m.id), m.league || 'EPL', m.matchup || '');
       return '<div class="rounded-2xl border p-3.5 transition hover:border-amber-400/50 ' + topHighlight + '">'
         + '<div class="flex items-start justify-between gap-2">'
         +   '<div class="flex flex-wrap items-center gap-1.5">'
@@ -1530,7 +1549,10 @@ setRole(state.role); lockQuickChallengeUI();
         +     '<span class="rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white" style="background-color:' + m.league_color + '">' + m.league + '</span>'
         +     formatRankChange(m.rank_change)
         +   '</div>'
-        +   '<button type="button" onclick="voteGlobalMatch(' + m.id + ')" class="shrink-0 rounded-xl border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-extrabold text-orange-300 hover:bg-orange-500/30 active:scale-95 transition">🔥 관심 +1</button>'
+        +   '<div class="flex items-center gap-1.5 shrink-0">'
+        +     '<a href="' + shortsHref + '" class="sq-card-shorts-btn inline-flex items-center justify-center rounded-xl border border-sky-400/50 bg-sky-500/15 px-2.5 py-1 text-xs font-extrabold text-sky-200 hover:bg-sky-400 hover:text-slate-950 transition" style="min-height:32px;">⚡ 3D 전술 반박</a>'
+        +     '<button type="button" onclick="voteGlobalMatch(' + m.id + ')" class="shrink-0 rounded-xl border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-extrabold text-orange-300 hover:bg-orange-500/30 active:scale-95 transition" style="min-height:32px;">🔥 관심 +1</button>'
+        +   '</div>'
         + '</div>'
         + '<div class="mt-2">'
         +   '<div class="text-sm font-extrabold text-white leading-snug">' + m.matchup + '</div>'

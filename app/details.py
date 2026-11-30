@@ -185,6 +185,21 @@ def upcoming_forecasts(league_provider_id: str = "fd:2013", limit: int = 10):
     items = []
     for fixture in fixtures:
         result = forecast(fixture["id"])
-        items.append({"match":dict(fixture), "forecast":result})
+        f_dict = dict(fixture)
+        entry = {"match": f_dict, "forecast": result}
+        try:
+            from routers.shorts_router import build_wp_shorts_cta_html, build_shorts_deeplink_url
+            mid_wp = f"fd:{f_dict['id']}"
+            h_wp = str(f_dict.get("home_team") or "")
+            a_wp = str(f_dict.get("away_team") or "")
+            entry["shorts_deeplink"] = build_shorts_deeplink_url(
+                match_id=mid_wp, league=league_provider_id, home_team=h_wp, away_team=a_wp
+            )
+            entry["shorts_cta_html"] = build_wp_shorts_cta_html(
+                mid_wp, h_wp, a_wp, league=league_provider_id
+            )
+        except Exception:
+            pass
+        items.append(entry)
     return {"league_provider_id":league_provider_id, "items":items,
             "total":len(items), "note":"Experimental predictions; not validated or calibrated."}

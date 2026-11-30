@@ -1106,9 +1106,9 @@
             <span class="em">💬</span>
             <span class="cnt">탄막</span>
           </button>
-          <button type="button" class="sq-dock-btn" id="btnShare" aria-label="링크 공유">
-            <span class="em">📤</span>
-            <span class="cnt">공유</span>
+          <button type="button" class="sq-dock-btn" id="btnShare" aria-label="링크 복사 및 공유">
+            <span class="em">🔗</span>
+            <span class="cnt">링크복사</span>
           </button>
         </div>
 
@@ -2507,16 +2507,48 @@
       document.getElementById("mDmMsg").textContent = "";
       openModal("danmakuModal");
     });
-    document.getElementById("btnShare").addEventListener("click", function () {
+    function copyTextFallback(text) {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    document.getElementById("btnShare").addEventListener("click", async function () {
       var item = currentShort();
       if (!item) return;
       var shareUrl = window.location.origin + "/shorts/" + item.id;
+      var aDisp = Math.round(Number(item.agree_pct == null ? 50 : item.agree_pct));
+      var dDisp = 100 - aDisp;
+      var shareText = item.headline + " (찬성 " + aDisp + "% vs 반박 " + dDisp + "%)";
+
+      if (navigator.share && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+        try {
+          await navigator.share({ title: item.headline, text: shareText, url: shareUrl });
+          showToast("🔗 전술 숏츠가 공유되었습니다!");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(shareUrl).then(function () {
-          showToast("🔗 전술 숏츠 링크가 복사되었습니다! " + shareUrl);
-        }).catch(function () {
-          showToast("🔗 공유 주소: " + shareUrl);
-        });
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast("🔗 전술 숏츠 링크 복사 완료! 카톡·디스코드에 붙여넣으세요");
+          return;
+        } catch (e) {}
+      }
+      if (copyTextFallback(shareUrl)) {
+        showToast("🔗 전술 숏츠 링크 복사 완료! " + shareUrl);
       } else {
         showToast("🔗 공유 주소: " + shareUrl);
       }
@@ -2685,10 +2717,49 @@
       }
     });
 
+    function handleIncomingDeepLink() {
+      var sp = new URLSearchParams(window.location.search || "");
+      var dlObj = INIT.deeplink || {};
+      var mid = (sp.get("match_id") || dlObj.match_id || "").trim();
+      var lg = (sp.get("league") || dlObj.league || "").trim();
+      var home = (sp.get("home") || dlObj.home || "").trim();
+      var away = (sp.get("away") || dlObj.away || "").trim();
+      if (!mid && !home && !away) return;
+
+      var hLow = home.toLowerCase();
+      var aLow = away.toLowerCase();
+      var found = state.allItems.find(function (it) {
+        if (mid && String(it.match_id || "").trim() === mid) return true;
+        if (hLow && aLow) {
+          var ih = String(it.home_team || "").trim().toLowerCase();
+          var ia = String(it.away_team || "").trim().toLowerCase();
+          if ((hLow.indexOf(ih) !== -1 || ih.indexOf(hLow) !== -1) && (aLow.indexOf(ia) !== -1 || ia.indexOf(aLow) !== -1)) {
+            return true;
+          }
+        }
+        return false;
+      });
+
+      if (found) {
+        applyFilter("ALL", found.id);
+        showToast("⚡ 해당 경기의 3D 전술 숏츠로 바로 이동했습니다!");
+      } else {
+        openCreateModalWithMatch({
+          match_id: mid,
+          league: lg || "EPL",
+          home_team: home,
+          away_team: away,
+          kickoff_at: ""
+        });
+        showToast("⚡ 10초 한 줄 전술 숏츠 생성 창이 자동 준비되었습니다!");
+      }
+    }
+
     renderTicker();
     renderLeftMatches();
     renderRanking();
     applyFilter("ALL", INIT.active_short_id);
+    handleIncomingDeepLink();
     requestAnimationFrame(renderFrame);
   })();
   </script>
