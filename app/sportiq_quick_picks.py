@@ -802,8 +802,9 @@ def _pick_card_html(p: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]
         ko_dt = _pl_card._parse_iso_kst(p.get("kickoff_at"))
         lm_state = str((live_m or {}).get("state") or "").strip().lower() if isinstance(live_m, dict) else ""
         locked_attr = "1" if ((ko_dt and datetime.now(KST) >= ko_dt) or lm_state in ("in", "post")) else "0"
+    lg_code_attr = str(p.get("league") or "").strip().upper()
     return (
-        f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}" data-created-at="{_e(p["created_at"])}" data-settlement-status="{_e(st_attr)}" data-locked="{locked_attr}">'
+        f'<article class="card qp-pick-card" data-league="{_e(lg_code_attr)}" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}" data-created-at="{_e(p["created_at"])}" data-settlement-status="{_e(st_attr)}" data-locked="{locked_attr}">'
         f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span>{m_badge}<span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{_pl_card.ledger_badges_html(p, live_match=live_m)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
@@ -1174,7 +1175,28 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     from app import sportiq_pick_ledger as _pl_au
     _pl_au.maybe_settle_pending_picks()
     au_pool = _persisted_hub_matches_safe()
-    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p, au_pool) for p in picks)
+    au_lg_counts: Dict[str, int] = {}
+    for _p in picks:
+        _lg = str(_p.get("league") or "").strip().upper()
+        if _lg:
+            au_lg_counts[_lg] = au_lg_counts.get(_lg, 0) + 1
+    au_lg_btns = [
+        f'<button type="button" class="filter-chip au-lg-pill active" data-au-league="ALL" style="min-height:32px;cursor:pointer">전체 ({len(picks)})</button>'
+    ] + [
+        f'<button type="button" class="filter-chip au-lg-pill" data-au-league="{_e(lg_c)}" style="min-height:32px;cursor:pointer">{_e(ALLOWED_LEAGUES.get(lg_c, lg_c))} ({cnt})</button>'
+        for lg_c, cnt in au_lg_counts.items()
+    ]
+    au_filter_bar = (
+        f'<nav id="auLeagueFilterBar" class="filter-strip" aria-label="작성자 리그 필터" style="margin:0 0 14px">{"".join(au_lg_btns)}</nav>'
+        '<script>(function(){var bar=document.getElementById("auLeagueFilterBar");if(!bar)return;'
+        'bar.addEventListener("click",function(e){var btn=e.target.closest(".au-lg-pill");if(!btn)return;'
+        'var sel=btn.getAttribute("data-au-league")||"ALL";'
+        'bar.querySelectorAll(".au-lg-pill").forEach(function(b){b.classList.toggle("active",b===btn);});'
+        'document.querySelectorAll(".qp-pick-card").forEach(function(c){'
+        'var lg=(c.getAttribute("data-league")||"").toUpperCase();'
+        'c.style.display=(sel==="ALL"||lg===sel)?"":"none";});});})();</script>'
+    )
+    body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + au_filter_bar + "".join(_pick_card_html(p, au_pool) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
 
@@ -1272,6 +1294,35 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
             '<button type="button" class="btn-primary" id="qpEdSaveBtn">수정 저장 (원장 해시 갱신)</button></div></div>'
         )
     )
+    other_author_picks = [
+        op for op in (list_recent_picks(author_slug=str(pick.get("author_slug") or "").strip().lower(), limit=8) or [])
+        if int(op.get("id") or 0) != int(pick_id)
+    ][:3]
+    author_more_html = ""
+    if other_author_picks:
+        more_items = []
+        for op in other_author_picks:
+            op_lg = ALLOWED_LEAGUES.get(str(op.get("league") or ""), str(op.get("league") or ""))
+            op_badges = _pl_mod.ledger_badges_html(op)
+            more_items.append(
+                '<div style="padding:10px 12px;border-radius:10px;background:#171a21;border:1px solid #343a46;'
+                'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">'
+                '<div style="min-width:0">'
+                f'<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px">'
+                f'<span class="badge">{_e(op_lg)}</span><span class="badge">{_e(op["match_label"])}</span>{op_badges}</div>'
+                f'<a href="/picks/{int(op["id"])}" style="min-height:32px;display:inline-flex;align-items:center;color:#f6f8fb;font-weight:700;font-size:.93rem">{_e(op["headline"])}</a>'
+                '</div>'
+                f'<span class="sub" style="font-size:.78rem;white-space:nowrap">{_e(_fmt_kst_human(op["created_at"]))}</span>'
+                '</div>'
+            )
+        author_more_html = (
+            '<section id="qpAuthorMorePicks" class="card" aria-labelledby="qpAuthorMoreHeading">'
+            f'<h2 id="qpAuthorMoreHeading">🧭 {_e(pick["author_name"])}님의 다른 최근 3줄 퀵 픽</h2>'
+            f'<div style="display:grid;gap:8px">{"".join(more_items)}</div>'
+            f'<p style="margin:12px 0 0"><a href="{_e(author_href)}" class="btn-ghost" '
+            'style="min-height:32px;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box">'
+            f'{_e(pick["author_name"])}님 전체 프로필 보기 →</a></p></section>'
+        )
     detail_body = (
         f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick, live_match=det_live_m)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
@@ -1281,7 +1332,7 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>{reply_cta_html}</div>'
         f'{owner_controls}</div>{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
         + model_fc_html
-        + _pl_mod.pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
+        + _pl_mod.pick_certification_card_section_html(pick) + _pick_sister_html(pick) + author_more_html +
         f'<section class="card" aria-labelledby="qpCommentsHeading"><h2 id="qpCommentsHeading">💬 매치업 토론 댓글 ({len(comments)})</h2><div id="qpCommentList">{comments_html}</div>'
         '<form id="qpCommentForm" style="margin-top:14px;border-top:1px solid #343a46;padding-top:14px" novalidate><input type="text" name="website" class="hp-trap" tabindex="-1" autocomplete="off" /><div class="grid-2" style="margin-bottom:8px"><input id="qpCmtAuthor" class="inp" type="text" maxlength="20" placeholder="닉네임 (2~20자)" required /><input id="qpCmtPin" class="inp" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" required /></div>'
         '<textarea id="qpCmtBody" class="inp" rows="2" maxlength="450" placeholder="경기에 대한 추가 의견이나 반론을 남겨 주세요." required style="margin-bottom:8px"></textarea><button type="submit" class="btn-primary">댓글 등록</button><div id="qpCmtMsg" class="toast-msg" role="status"></div></form></section>'

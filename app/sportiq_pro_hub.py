@@ -1139,25 +1139,139 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
 
 @router.api_route("/tools/simulator", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_tools_simulator(request: Request) -> HTMLResponse:
+    qp_map = request.query_params
+    raw_home = re.sub(r"\s+", " ", (qp_map.get("home") or "")).strip()[:40]
+    raw_away = re.sub(r"\s+", " ", (qp_map.get("away") or "")).strip()[:40]
+    home_lbl = raw_home or "홈팀"
+    away_lbl = raw_away or "원정팀"
+    esc_home = html.escape(home_lbl, quote=True)
+    esc_away = html.escape(away_lbl, quote=True)
+
+    def _q_num(key: str, default: float, lo: float, hi: float) -> float:
+        rv = qp_map.get(key)
+        if rv is None:
+            return default
+        try:
+            fv = float(rv)
+            if math.isfinite(fv) and lo <= fv <= hi:
+                return fv
+        except (ValueError, TypeError):
+            pass
+        return default
+
+    hlam_q = _q_num("hlam", -1.0, 0.1, 10.0)
+    alam_q = _q_num("alam", -1.0, 0.1, 10.0)
+    has_lam = hlam_q > 0 and alam_q > 0
+    s1_default = int(round(max(-10.0, min(10.0, (hlam_q - alam_q) * 4.0)))) if has_lam else 2
+    s1_init = int(round(_q_num("s1", float(s1_default), -10.0, 10.0)))
+    s2_init = int(round(_q_num("s2", 3.0, -10.0, 10.0)))
+    s3_init = int(round(_q_num("s3", 0.0, -10.0, 10.0)))
+    s4_init = int(round(_q_num("s4", 1.0, -10.0, 10.0)))
+    s5_init = int(round(_q_num("s5", 0.0, -10.0, 10.0)))
+
+    sim_chips: List[str] = []
+    try:
+        persisted_sim = list_persisted_matches(limit=120) or []
+        pre_soccer_sim = [
+            m for m in persisted_sim
+            if str(m.get("state") or "").strip().lower() == "pre"
+            and str(m.get("sport") or "").strip().lower() in ("soccer", "football")
+        ][:6]
+        for m in pre_soccer_sim:
+            h_t = str(m.get("home_team") or "").strip()
+            a_t = str(m.get("away_team") or "").strip()
+            if not h_t or not a_t:
+                continue
+            m_hl, m_al = 1.45, 1.25
+            try:
+                fc_s = _lookup_match_forecast(m)
+                xg_s = fc_s.get("expected_goals") if isinstance(fc_s, dict) else None
+                if isinstance(xg_s, dict) and xg_s.get("home") is not None and xg_s.get("away") is not None:
+                    m_hl = _clamp_lambda(float(xg_s["home"]))
+                    m_al = _clamp_lambda(float(xg_s["away"]))
+            except Exception:
+                pass
+            m_lg = str(m.get("league") or "축구").strip()
+            c_href = (
+                f"/tools/simulator?hlam={m_hl:.2f}&alam={m_al:.2f}"
+                f"&home={urllib.parse.quote(h_t, safe='')}&away={urllib.parse.quote(a_t, safe='')}"
+            )
+            sim_chips.append(
+                f'<a class="ph-btn sec we-match-chip" href="{html.escape(c_href, quote=True)}" '
+                f'data-home="{html.escape(h_t, quote=True)}" data-away="{html.escape(a_t, quote=True)}" '
+                f'data-hlam="{m_hl:.2f}" data-alam="{m_al:.2f}" '
+                f'style="min-height:32px">⚽ {html.escape(m_lg)} · {html.escape(h_t)} vs {html.escape(a_t)} ({m_hl:.2f}:{m_al:.2f})</a>'
+            )
+    except Exception:
+        sim_chips = []
+
+    sim_chips_html = (
+        '<section id="simLiveMatchChips" class="ph-card" style="margin:0 0 12px" aria-label="오늘 예정 축구 경기 원클릭 시뮬레이터 세팅">'
+        '<div style="font-size:.9rem;font-weight:700;color:#ffd166">⚽ 오늘 예정 축구 경기 원클릭 세팅</div>'
+        '<p class="muted" style="margin:4px 0 0;font-size:.83rem">경기를 선택하면 팀명과 기대득점 격차 기준 슬라이더가 즉시 반영됩니다.</p>'
+        f'<div class="we-live-chips">{"".join(sim_chips)}</div></section>'
+        if sim_chips
+        else ""
+    )
+    lam_txt = f" (기준 기대득점 λ {hlam_q:.2f} : {alam_q:.2f})" if has_lam else ""
+    sim_banner = (
+        f'<div id="simMatchBanner" class="ph-out" style="margin:0 0 12px;border-color:#35507a;color:#8ec0ff">'
+        f'🎯 시뮬레이션 대상 매치업: <strong id="simBannerTeams">{esc_home} vs {esc_away}</strong>{html.escape(lam_txt)}</div>'
+        if (raw_home or raw_away or has_lam)
+        else '<div id="simMatchBanner" class="ph-out" style="display:none;margin:0 0 12px;border-color:#35507a;color:#8ec0ff"><strong id="simBannerTeams"></strong></div>'
+    )
+    sim_pick_href = (
+        f"/picks?match={urllib.parse.quote(f'{home_lbl} vs {away_lbl}', safe='')}"
+        if (raw_home and raw_away)
+        else "/picks"
+    )
+
     body = (
         _TOOL_CARD_STYLE
         + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
+        + sim_chips_html
+        + sim_banner
         + '<section class="ph-card"><p class="muted">홈팀 기준 우위(+)와 열세(-)를 -10에서 +10 사이로 조정해 승·무·패 예상 비율을 시뮬레이션합니다.</p>'
-        + '<div class="ph-field"><label for="s1">1. 최근 20경기 득실 흐름 (-10 ~ +10)</label><input id="s1" type="range" min="-10" max="10" value="2" /></div>'
-        + '<div class="ph-field"><label for="s2">2. 홈구장 이점 (축구 v0.2 ×1.1 기준, -10 ~ +10)</label><input id="s2" type="range" min="-10" max="10" value="3" /></div>'
-        + '<div class="ph-field"><label for="s3">3. 주전 라인업 가동률 (-10 ~ +10)</label><input id="s3" type="range" min="-10" max="10" value="0" /></div>'
-        + '<div class="ph-field"><label for="s4">4. 휴식일·일정 여유 (-10 ~ +10)</label><input id="s4" type="range" min="-10" max="10" value="1" /></div>'
-        + '<div class="ph-field"><label for="s5">5. 최근 상대전적 흐름 (-10 ~ +10)</label><input id="s5" type="range" min="-10" max="10" value="0" /></div>'
+        + f'<div class="ph-field"><label for="s1">1. 최근 20경기 득실 흐름 (-10 ~ +10)</label><input id="s1" type="range" min="-10" max="10" value="{s1_init}" /></div>'
+        + f'<div class="ph-field"><label for="s2">2. 홈구장 이점 (축구 v0.2 ×1.1 기준, -10 ~ +10)</label><input id="s2" type="range" min="-10" max="10" value="{s2_init}" /></div>'
+        + f'<div class="ph-field"><label for="s3">3. 주전 라인업 가동률 (-10 ~ +10)</label><input id="s3" type="range" min="-10" max="10" value="{s3_init}" /></div>'
+        + f'<div class="ph-field"><label for="s4">4. 휴식일·일정 여유 (-10 ~ +10)</label><input id="s4" type="range" min="-10" max="10" value="{s4_init}" /></div>'
+        + f'<div class="ph-field"><label for="s5">5. 최근 상대전적 흐름 (-10 ~ +10)</label><input id="s5" type="range" min="-10" max="10" value="{s5_init}" /></div>'
         + '<div id="simOut" class="ph-out">계산 중...</div>'
-        + '<p style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"><a class="ph-btn" href="/picks">이 결과로 3줄 퀵 픽 작성하기</a>'
-        + '<button type="button" id="simPresetV02" class="ph-btn sec">축구 v0.2 홈 이점 기본값 리셋</button></p></section>'
+        + f'<p style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><a class="ph-btn" id="simWritePickCta" href="{html.escape(sim_pick_href, quote=True)}" style="min-height:32px">이 결과로 3줄 퀵 픽 작성하기</a>'
+        + '<button type="button" id="simPresetV02" class="ph-btn sec" style="min-height:32px">축구 v0.2 홈 이점 기본값 리셋</button>'
+        + '<button type="button" id="simShareUrlBtn" class="ph-btn sec" style="min-height:32px">🔗 시뮬레이션 조건 링크 복사</button>'
+        + '<span id="simShareMsg" class="muted" role="status" aria-live="polite" style="font-size:.84rem"></span></p></section>'
         + "<script>(function(){"
+        + "var sp=new URLSearchParams(window.location.search||'');"
+        + "var homeName=(sp.get('home')||'').replace(/\\s+/g,' ').trim().slice(0,40)||'홈팀';"
+        + "var awayName=(sp.get('away')||'').replace(/\\s+/g,' ').trim().slice(0,40)||'원정팀';"
+        + "var curHLam=parseFloat(sp.get('hlam')),curALam=parseFloat(sp.get('alam'));"
+        + "if(isNaN(curHLam)||curHLam<=0)curHLam=1.45;if(isNaN(curALam)||curALam<=0)curALam=1.25;"
         + "var ids=['s1','s2','s3','s4','s5'],w=[0.30,0.20,0.25,0.12,0.13];"
         + "function run(){var sc=0;ids.forEach(function(id,i){sc+=(parseFloat(document.getElementById(id).value)||0)*w[i];});"
         + "var d=Math.max(0.14,0.26-Math.abs(sc)*0.008),rem=1-d,hs=1/(1+Math.exp(-sc*0.22)),h=rem*hs,a=rem-h;"
-        + "document.getElementById('simOut').textContent='홈 승 예상 '+(h*100).toFixed(1)+'% · 무승부 '+(d*100).toFixed(1)+'% · 원정 승 '+(a*100).toFixed(1)+'%';}"
+        + "document.getElementById('simOut').textContent=homeName+' 승 예상 '+(h*100).toFixed(1)+'% · 무승부 '+(d*100).toFixed(1)+'% · '+awayName+' 승 '+(a*100).toFixed(1)+'%';}"
         + "ids.forEach(function(id){document.getElementById(id).addEventListener('input',run);});"
         + "var rst=document.getElementById('simPresetV02');if(rst){rst.addEventListener('click',function(){var defs=[0,3,0,0,0];ids.forEach(function(id,i){document.getElementById(id).value=String(defs[i]);});run();});}"
+        + "var chips=document.getElementById('simLiveMatchChips');"
+        + "if(chips){chips.addEventListener('click',function(e){var ch=e.target.closest('.we-match-chip');if(!ch)return;e.preventDefault();"
+        + "homeName=(ch.getAttribute('data-home')||'홈팀').trim();awayName=(ch.getAttribute('data-away')||'원정팀').trim();"
+        + "var hl=parseFloat(ch.getAttribute('data-hlam')),al=parseFloat(ch.getAttribute('data-alam'));"
+        + "curHLam=isNaN(hl)?1.45:hl;curALam=isNaN(al)?1.25:al;"
+        + "var s1v=Math.max(-10,Math.min(10,Math.round((curHLam-curALam)*4)));document.getElementById('s1').value=String(s1v);"
+        + "var bn=document.getElementById('simMatchBanner');if(bn){bn.style.display='';bn.textContent='🎯 시뮬레이션 대상 매치업: '+homeName+' vs '+awayName+' (기준 기대득점 λ '+curHLam.toFixed(2)+' : '+curALam.toFixed(2)+')';}"
+        + "var wc=document.getElementById('simWritePickCta');if(wc)wc.href='/picks?match='+encodeURIComponent(homeName+' vs '+awayName);"
+        + "if(history.replaceState)history.replaceState(null,'',ch.getAttribute('href'));"
+        + "run();});}"
+        + "var sBtn=document.getElementById('simShareUrlBtn'),sMsg=document.getElementById('simShareMsg');"
+        + "if(sBtn){sBtn.addEventListener('click',function(){"
+        + "var q='?hlam='+curHLam.toFixed(2)+'&alam='+curALam.toFixed(2)+'&home='+encodeURIComponent(homeName)+'&away='+encodeURIComponent(awayName);"
+        + "ids.forEach(function(id){q+='&'+id+'='+encodeURIComponent(document.getElementById(id).value||'0');});"
+        + "var shareUrl=window.location.origin+'/tools/simulator'+q;"
+        + "function okCopy(){if(sMsg){sMsg.style.color='#4ade80';sMsg.textContent='✓ 시뮬레이션 조건 링크를 클립보드에 복사했습니다.';}}"
+        + "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(shareUrl).then(okCopy).catch(function(){if(sMsg){sMsg.style.color='#ffd166';sMsg.textContent='공유 링크: '+shareUrl;}});}else{try{var ta=document.createElement('textarea');ta.value=shareUrl;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);okCopy();}catch(err){if(sMsg){sMsg.style.color='#ffd166';sMsg.textContent='공유 링크: '+shareUrl;}}}"
+        + "});}"
         + "run();})();</script>"
     )
     page = seo._page(
@@ -1180,31 +1294,117 @@ def page_tools_simulator(request: Request) -> HTMLResponse:
 
 @router.api_route("/tools/tactical-board", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_tools_tactical_board(request: Request) -> HTMLResponse:
+    qp_map = request.query_params
+    raw_home = re.sub(r"\s+", " ", (qp_map.get("home") or "")).strip()[:40]
+    raw_away = re.sub(r"\s+", " ", (qp_map.get("away") or "")).strip()[:40]
+    raw_form = (qp_map.get("formation") or "433").strip().lower()
+    init_form = raw_form if raw_form in ("433", "4231", "352", "nba5") else "433"
+    home_lbl = raw_home or "홈팀"
+    away_lbl = raw_away or "원정팀"
+    esc_home = html.escape(home_lbl, quote=True)
+    esc_away = html.escape(away_lbl, quote=True)
+
+    tb_chips: List[str] = []
+    try:
+        persisted_tb = list_persisted_matches(limit=120) or []
+        pre_tb = [
+            m for m in persisted_tb
+            if str(m.get("state") or "").strip().lower() == "pre"
+            and str(m.get("sport") or "").strip().lower() in ("soccer", "football", "basketball")
+        ][:6]
+        for m in pre_tb:
+            h_t = str(m.get("home_team") or "").strip()
+            a_t = str(m.get("away_team") or "").strip()
+            if not h_t or not a_t:
+                continue
+            sp_m = str(m.get("sport") or "soccer").strip().lower()
+            m_form = "nba5" if sp_m == "basketball" else "433"
+            m_icon = "🏀" if sp_m == "basketball" else "⚽"
+            m_lg = str(m.get("league") or "경기").strip()
+            c_href = (
+                f"/tools/tactical-board?home={urllib.parse.quote(h_t, safe='')}"
+                f"&away={urllib.parse.quote(a_t, safe='')}&formation={m_form}"
+            )
+            tb_chips.append(
+                f'<a class="ph-btn sec we-match-chip" href="{html.escape(c_href, quote=True)}" '
+                f'data-home="{html.escape(h_t, quote=True)}" data-away="{html.escape(a_t, quote=True)}" '
+                f'data-formation="{m_form}" style="min-height:32px">{m_icon} {html.escape(m_lg)} · {html.escape(h_t)} vs {html.escape(a_t)}</a>'
+            )
+    except Exception:
+        tb_chips = []
+
+    tb_chips_html = (
+        '<section id="tbLiveMatchChips" class="ph-card" style="margin:0 0 12px" aria-label="오늘 예정 경기 전술 보드 원클릭 세팅">'
+        '<div style="font-size:.9rem;font-weight:700;color:#ffd166">📋 오늘 예정 경기 팀명 원클릭 세팅</div>'
+        '<p class="muted" style="margin:4px 0 0;font-size:.83rem">경기를 클릭하면 홈·원정 팀명과 종목 기본 포메이션이 즉시 보드에 반영됩니다.</p>'
+        f'<div class="we-live-chips">{"".join(tb_chips)}</div></section>'
+        if tb_chips
+        else ""
+    )
+    tb_banner = (
+        f'<div id="tbMatchBanner" class="ph-out" style="margin:0 0 12px;border-color:#35507a;color:#8ec0ff">'
+        f'📋 전술 보드 매치업: <strong id="tbBannerTeams">{esc_home} vs {esc_away}</strong></div>'
+        if (raw_home or raw_away)
+        else '<div id="tbMatchBanner" class="ph-out" style="display:none;margin:0 0 12px;border-color:#35507a;color:#8ec0ff"><strong id="tbBannerTeams"></strong></div>'
+    )
+    tb_pick_href = (
+        f"/picks?match={urllib.parse.quote(f'{home_lbl} vs {away_lbl}', safe='')}"
+        if (raw_home and raw_away)
+        else "/picks"
+    )
+
     body = (
         _TOOL_CARD_STYLE
         + '<p><a href="/tools">← 승부예측 도구 모음</a></p>'
+        + tb_chips_html
+        + tb_banner
         + '<section class="ph-card">'
+        + '<div class="ph-cards" style="margin:0 0 12px">'
+        + f'<div class="ph-field" style="margin:0"><label for="tbHome">홈팀명</label><input id="tbHome" type="text" maxlength="40" value="{html.escape(raw_home, quote=True)}" placeholder="예: 아스널" /></div>'
+        + f'<div class="ph-field" style="margin:0"><label for="tbAway">원정팀명</label><input id="tbAway" type="text" maxlength="40" value="{html.escape(raw_away, quote=True)}" placeholder="예: 첼시" /></div>'
+        + '</div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'
-        + '<button type="button" class="ph-btn" data-preset="433">축구 4-3-3</button>'
-        + '<button type="button" class="ph-btn sec" data-preset="4231">축구 4-2-3-1</button>'
-        + '<button type="button" class="ph-btn sec" data-preset="352">축구 3-5-2</button>'
-        + '<button type="button" class="ph-btn sec" data-preset="nba5">농구 5-Out</button>'
+        + f'<button type="button" class="ph-btn{"" if init_form == "433" else " sec"}" data-preset="433" style="min-height:32px">축구 4-3-3</button>'
+        + f'<button type="button" class="ph-btn{"" if init_form == "4231" else " sec"}" data-preset="4231" style="min-height:32px">축구 4-2-3-1</button>'
+        + f'<button type="button" class="ph-btn{"" if init_form == "352" else " sec"}" data-preset="352" style="min-height:32px">축구 3-5-2</button>'
+        + f'<button type="button" class="ph-btn{"" if init_form == "nba5" else " sec"}" data-preset="nba5" style="min-height:32px">농구 5-Out</button>'
         + "</div>"
         + '<div id="pitchBox" style="position:relative;width:100%;height:340px;border-radius:10px;background:#133324;border:1px solid #2e5a44;overflow:hidden"></div>'
         + '<div class="ph-field" style="margin-top:12px"><label for="tMemo">포메이션 메모</label>'
         + '<textarea id="tMemo" rows="2" placeholder="측면 공간 커버 및 후반 교체 카드 핵심 메모"></textarea></div>'
-        + '<p><a class="ph-btn" href="/picks">3줄 퀵 픽 게시판으로 이동</a></p></section>'
+        + f'<p style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><a class="ph-btn" id="tbWritePickCta" href="{html.escape(tb_pick_href, quote=True)}" style="min-height:32px">3줄 퀵 픽 게시판으로 이동</a>'
+        + '<button type="button" id="tbShareUrlBtn" class="ph-btn sec" style="min-height:32px">🔗 전술 보드 링크 복사</button>'
+        + '<span id="tbShareMsg" class="muted" role="status" aria-live="polite" style="font-size:.84rem"></span></p></section>'
         + "<script>(function(){"
         + "var p={'433':[[50,88,'GK'],[18,70,'LB'],[38,72,'CB'],[62,72,'CB'],[82,70,'RB'],[30,50,'CM'],[50,54,'DM'],[70,50,'CM'],[20,24,'LW'],[50,18,'ST'],[80,24,'RW']],"
         + "'4231':[[50,88,'GK'],[18,72,'LB'],[38,74,'CB'],[62,74,'CB'],[82,72,'RB'],[38,56,'DM'],[62,56,'DM'],[22,36,'LAM'],[50,34,'CAM'],[78,36,'RAM'],[50,16,'ST']],"
         + "'352':[[50,88,'GK'],[28,74,'CB'],[50,76,'CB'],[72,74,'CB'],[14,50,'LWB'],[36,52,'CM'],[50,58,'DM'],[64,52,'CM'],[86,50,'RWB'],[38,20,'ST'],[62,20,'ST']],"
         + "'nba5':[[50,78,'PG'],[20,58,'SG'],[80,58,'SF'],[16,26,'PF'],[84,26,'C']]};"
-        + "var box=document.getElementById('pitchBox');"
-        + "function draw(k){box.style.background=k==='nba5'?'#3b2616':'#133324';box.innerHTML='';"
-        + "(p[k]||p['433']).forEach(function(pt){var d=document.createElement('div');d.textContent=pt[2];"
+        + f"var curForm='{init_form}';"
+        + "var box=document.getElementById('pitchBox'),hInp=document.getElementById('tbHome'),aInp=document.getElementById('tbAway');"
+        + "function syncBanner(){var h=(hInp&&hInp.value||'').trim(),a=(aInp&&aInp.value||'').trim();"
+        + "var bn=document.getElementById('tbMatchBanner'),wc=document.getElementById('tbWritePickCta');"
+        + "if(bn){if(h||a){bn.style.display='';bn.textContent='📋 전술 보드 매치업: '+(h||'홈팀')+' vs '+(a||'원정팀');}else{bn.style.display='none';}}"
+        + "if(wc){wc.href=(h&&a)?('/picks?match='+encodeURIComponent(h+' vs '+a)):'/picks';}}"
+        + "function draw(k){curForm=p[k]?k:'433';box.style.background=curForm==='nba5'?'#3b2616':'#133324';box.innerHTML='';"
+        + "document.querySelectorAll('[data-preset]').forEach(function(x){x.className=(x.getAttribute('data-preset')===curForm)?'ph-btn':'ph-btn sec';});"
+        + "(p[curForm]||p['433']).forEach(function(pt){var d=document.createElement('div');d.textContent=pt[2];"
         + "d.style.cssText='position:absolute;left:'+pt[0]+'%;top:'+pt[1]+'%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:999px;background:#539bf5;color:#111318;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;border:2px solid #fff';box.appendChild(d);});}"
-        + "document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('[data-preset]').forEach(function(x){x.className='ph-btn sec';});b.className='ph-btn';draw(b.getAttribute('data-preset'));});});"
-        + "draw('433');})();</script>"
+        + "document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){draw(b.getAttribute('data-preset'));});});"
+        + "if(hInp)hInp.addEventListener('input',syncBanner);if(aInp)aInp.addEventListener('input',syncBanner);"
+        + "var tbChips=document.getElementById('tbLiveMatchChips');"
+        + "if(tbChips){tbChips.addEventListener('click',function(e){var ch=e.target.closest('.we-match-chip');if(!ch)return;e.preventDefault();"
+        + "if(hInp)hInp.value=ch.getAttribute('data-home')||'';if(aInp)aInp.value=ch.getAttribute('data-away')||'';"
+        + "draw(ch.getAttribute('data-formation')||'433');syncBanner();"
+        + "if(history.replaceState)history.replaceState(null,'',ch.getAttribute('href'));});}"
+        + "var tbShare=document.getElementById('tbShareUrlBtn'),tbMsg=document.getElementById('tbShareMsg');"
+        + "if(tbShare){tbShare.addEventListener('click',function(){"
+        + "var h=(hInp&&hInp.value||'').trim(),a=(aInp&&aInp.value||'').trim();"
+        + "var shareUrl=window.location.origin+'/tools/tactical-board?home='+encodeURIComponent(h)+'&away='+encodeURIComponent(a)+'&formation='+encodeURIComponent(curForm);"
+        + "function okCopy(){if(tbMsg){tbMsg.style.color='#4ade80';tbMsg.textContent='✓ 전술 보드 링크를 클립보드에 복사했습니다.';}}"
+        + "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(shareUrl).then(okCopy).catch(function(){if(tbMsg){tbMsg.style.color='#ffd166';tbMsg.textContent='공유 링크: '+shareUrl;}});}else{try{var ta=document.createElement('textarea');ta.value=shareUrl;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);okCopy();}catch(err){if(tbMsg){tbMsg.style.color='#ffd166';tbMsg.textContent='공유 링크: '+shareUrl;}}}"
+        + "});}"
+        + "syncBanner();draw(curForm);})();</script>"
     )
     page = seo._page(
         "/tools/tactical-board",
@@ -1248,6 +1448,44 @@ def _count_picks_by_match(matches: List[Dict[str, Any]]) -> Dict[str, int]:
     return counts
 
 
+_LIVE_LITE_LOCK = threading.Lock()
+_LIVE_LITE_TTL = 15.0
+_LIVE_LITE_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
+
+@router.get("/api/pro-hub/matches-live-lite")
+def api_matches_live_lite() -> Dict[str, Any]:
+    db_key = _db_path()
+    now_m = time.monotonic()
+    with _LIVE_LITE_LOCK:
+        hit = _LIVE_LITE_CACHE.get(db_key)
+        if hit is not None and (now_m - hit[0]) < _LIVE_LITE_TTL:
+            return hit[1]
+    matches = list_persisted_matches(limit=120) or []
+    pick_counts = _count_picks_by_match(matches)
+    items = [
+        {
+            "match_key": str(m.get("match_key") or ""),
+            "slug": str(m.get("slug") or ""),
+            "state": str(m.get("state") or "pre"),
+            "status_text": str(m.get("status_text") or ""),
+            "home_score": str(m.get("home_score") or ""),
+            "away_score": str(m.get("away_score") or ""),
+            "votes_total": int(m.get("total_votes") or 0),
+            "picks_count": int(pick_counts.get(str(m.get("match_key") or ""), 0)),
+        }
+        for m in matches
+    ]
+    payload: Dict[str, Any] = {
+        "ok": True,
+        "updated_at": datetime.now(KST).isoformat(timespec="seconds"),
+        "items": items,
+    }
+    with _LIVE_LITE_LOCK:
+        _LIVE_LITE_CACHE[db_key] = (time.monotonic(), payload)
+    return payload
+
+
 @router.api_route("/matches", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_matches_hub(request: Request) -> HTMLResponse:
     matches = harvest_live_matches()
@@ -1259,13 +1497,15 @@ def page_matches_hub(request: Request) -> HTMLResponse:
     if top3:
         cards = []
         for m in top3:
+            mk_s = str(m["match_key"])
             sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
-            pcnt = pick_counts.get(str(m["match_key"]), 0)
+            pcnt = pick_counts.get(mk_s, 0)
             pk_txt = f" · 🎯 픽 {pcnt}건" if pcnt > 0 else ""
             cards.append(
-                f'<section class="ph-card"><p class="muted">{_e(m["league"])} · {_e(m["status_text"])}</p>'
-                f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} {sc} {_e(m["away_team"])}</a></h2>'
-                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 {int(m["total_votes"])}표{_e(pk_txt)}</p>'
+                f'<section class="ph-card mh-live-card" data-mkey="{_e(mk_s)}" data-state="{_e(str(m.get("state") or "pre").lower())}">'
+                f'<p class="muted">{_e(m["league"])} · <span data-mh-status="1">{_e(m["status_text"])}</span></p>'
+                f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} <span data-mh-score="1">{sc}</span> {_e(m["away_team"])}</a></h2>'
+                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 <span data-mh-votes="1">{int(m["total_votes"])}표</span><span data-mh-picks-card="1">{_e(pk_txt)}</span></p>'
                 f'<p><a class="ph-btn" href="{_e(m["canonical_path"])}">매치 허브 열기</a></p></section>'
             )
         pin_html = f'<h2>오늘의 핵심 빅매치 3선 매치룸</h2><div class="ph-cards">{"".join(cards)}</div>'
@@ -1277,19 +1517,21 @@ def page_matches_hub(request: Request) -> HTMLResponse:
         cnt_post = sum(1 for m in shown if str(m.get("state") or "pre") == "post")
         trs = []
         for m in shown:
+            mk_s = str(m["match_key"])
             st = str(m.get("state") or "pre").lower()
             sp_raw = str(m.get("sport") or "soccer").lower()
             sp_grp = "soccer" if sp_raw in ("soccer", "football") else (sp_raw if sp_raw in ("basketball", "baseball", "hockey", "volleyball") else "other")
             sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
-            pcnt = pick_counts.get(str(m["match_key"]), 0)
+            pcnt = pick_counts.get(mk_s, 0)
+            pk_disp = "inline-block" if pcnt > 0 else "none"
             pk_pill = (
-                f' <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:.75rem;font-weight:700">🎯 픽 {pcnt}</span>'
-                if pcnt > 0 else ""
+                f' <span data-mh-picks="1" style="display:{pk_disp};margin-left:5px;padding:1px 6px;border-radius:999px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:.75rem;font-weight:700">'
+                f'{f"🎯 픽 {pcnt}" if pcnt > 0 else ""}</span>'
             )
             pre_pick_link = ""
             if st == "pre":
                 _p_lg_code = _PICK_LG_MAP_HUB.get(str(m.get("league") or "").strip().lower(), "")
-                _q_pre = {"match": f"{m['home_team']} vs {m['away_team']}", "mkey": str(m.get("match_key") or "")}
+                _q_pre = {"match": f"{m['home_team']} vs {m['away_team']}", "mkey": mk_s}
                 if _p_lg_code:
                     _q_pre["league"] = _p_lg_code
                 pre_pick_link = (
@@ -1300,10 +1542,10 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                 )
             q_blob = f"{m['league']} {m['home_team']} {m['away_team']}".lower()
             trs.append(
-                f'<tr class="mh-row" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
+                f'<tr class="mh-row" data-mkey="{_e(mk_s)}" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
                 f'<td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
                 f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}{pre_pick_link}</td>'
-                f'<td class="num">{sc}</td><td class="num">{int(m["total_votes"])}표</td></tr>'
+                f'<td class="num" data-mh-score="1">{sc}</td><td class="num" data-mh-votes="1">{int(m["total_votes"])}표</td></tr>'
             )
         filter_bar = (
             '<div id="mhFilterBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
@@ -1334,6 +1576,26 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             "b.className='ph-btn';apply();});});"
             "if(spEl)spEl.addEventListener('change',apply);"
             "if(qEl)qEl.addEventListener('input',apply);"
+            "var pollTimer=null;"
+            "function syncLiveLite(){if(document.visibilityState!=='visible')return;"
+            "fetch('/api/pro-hub/matches-live-lite',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){"
+            "if(!d||!d.ok||!Array.isArray(d.items))return;"
+            "var byKey={};d.items.forEach(function(it){if(it&&it.match_key)byKey[it.match_key]=it;});"
+            "document.querySelectorAll('[data-mkey]').forEach(function(el){"
+            "var it=byKey[el.getAttribute('data-mkey')];if(!it)return;"
+            "if(it.state)el.setAttribute('data-state',String(it.state).toLowerCase());"
+            "var sc=(it.home_score!==''&&it.away_score!=='')?(it.home_score+' : '+it.away_score):'vs';"
+            "var scEl=el.querySelector('[data-mh-score]');if(scEl&&scEl.textContent!==sc)scEl.textContent=sc;"
+            "var stEl=el.querySelector('[data-mh-status]');if(stEl&&it.status_text&&stEl.textContent!==it.status_text)stEl.textContent=it.status_text;"
+            "var vTxt=String(it.votes_total||0)+'표';var vEl=el.querySelector('[data-mh-votes]');if(vEl&&vEl.textContent!==vTxt)vEl.textContent=vTxt;"
+            "var pCnt=Number(it.picks_count||0);"
+            "var pkRow=el.querySelector('[data-mh-picks]');if(pkRow){pkRow.textContent=pCnt>0?('🎯 픽 '+pCnt):'';pkRow.style.display=pCnt>0?'inline-block':'none';}"
+            "var pkCard=el.querySelector('[data-mh-picks-card]');if(pkCard){pkCard.textContent=pCnt>0?(' · 🎯 픽 '+pCnt+'건'):'';}"
+            "});apply();}).catch(function(){});}"
+            "function startPoll(){if(pollTimer)return;pollTimer=setInterval(syncLiveLite,30000);}"
+            "function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}}"
+            "document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){syncLiveLite();startPoll();}else{stopPoll();}});"
+            "if(document.visibilityState==='visible')startPoll();"
             "})();</script>"
         )
         tbl_html = (

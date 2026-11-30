@@ -405,7 +405,7 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
     ld = {
         "@context": "https://schema.org", "@type": "SportsTeam", "name": disp,
         "alternateName": team["name_en"] if ko else None, "sport": sport,
-        "memberOf": {"@type": "SportsOrganization", "name": lg_ko},
+        "memberOf": {"@type": "SportsOrganization", "name": lg_ko, "url": f"{SITE}/standings/{league}"},
         "url": f"{SITE}/team/{league}/{team['slug']}",
     }
     ld = {k: v for k, v in ld.items() if v is not None}
@@ -521,7 +521,10 @@ def _team_live_hub_and_picks_html(league_code: str, disp_ko: str, name_en: str) 
                 href = str(m.get("canonical_path") or "")
                 if not href or any(re.search(re.escape(bad), href, flags=re.I) for bad in _TEAM_PAGE_FORBIDDEN):
                     continue
-                hub_items.append(f'<li><a href="{_e(href)}">🏟️ {_e(label)} — 매치 허브 · 팬 투표</a></li>')
+                hub_items.append(
+                    f'<li><a href="{_e(href)}" style="min-height:32px;display:inline-flex;align-items:center">'
+                    f'🏟️ {_e(label)} — 매치 허브 · 팬 투표</a></li>'
+                )
                 if len(hub_items) >= 3:
                     break
     except Exception:
@@ -535,7 +538,25 @@ def _team_live_hub_and_picks_html(league_code: str, disp_ko: str, name_en: str) 
                 if any(nm.lower() in ml.lower() for nm in names):
                     head = _scrub_for_team_page(str(pk.get("headline") or ml))
                     au = _scrub_for_team_page(str(pk.get("author_name") or ""))
-                    pick_items.append(f'<li><a href="/picks/{_e(pk["id"])}">⚡ {_e(head)}</a> <span class="muted">({_e(au)})</span></li>')
+                    st = str(pk.get("settlement_status") or "pending").strip().lower()
+                    if st == "hit":
+                        st_badge = (
+                            '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;'
+                            'background:rgba(34,197,94,.18);border:1px solid rgba(34,197,94,.55);color:#4ade80;'
+                            'font-size:.76rem;font-weight:800">[적중]</span>'
+                        )
+                    elif st == "miss":
+                        st_badge = (
+                            '<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;'
+                            'background:rgba(248,113,113,.16);border:1px solid rgba(248,113,113,.5);color:#fca5a5;'
+                            'font-size:.76rem;font-weight:800">[미적중]</span>'
+                        )
+                    else:
+                        st_badge = ""
+                    pick_items.append(
+                        f'<li>{st_badge}<a href="/picks/{_e(pk["id"])}" style="min-height:32px;display:inline-flex;align-items:center">'
+                        f'⚡ {_e(head)}</a> <span class="muted">({_e(au)})</span></li>'
+                    )
                     if len(pick_items) >= 3:
                         break
     except Exception:
