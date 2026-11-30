@@ -671,10 +671,54 @@ def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> L
 @router.get("/api/pro-hub/bowling-pin")
 def api_bowling_pin() -> Dict[str, Any]:
     items = select_bowling_pin_top3()
+    top_predictor: Optional[Dict[str, Any]] = None
+    recent_hits: List[Dict[str, Any]] = []
+    try:
+        from app import sportiq_pick_ledger as pl
+        lb = pl.build_verified_leaderboard(limit=5)
+        qual = lb.get("qualified") or []
+        if qual:
+            q0 = qual[0]
+            top_predictor = {
+                "author_name": str(q0.get("author_name") or ""),
+                "settled_total": int(q0.get("settled_total") or 0),
+                "hits": int(q0.get("hits") or 0),
+                "hit_rate_pct": q0.get("hit_rate_pct"),
+                "profile_path": str(q0.get("profile_path") or "/leaderboard"),
+            }
+    except Exception:
+        top_predictor = None
+    try:
+        from app import sportiq_quick_picks as qp
+        from app import sportiq_pick_ledger as pl
+        pl.ensure_ledger_schema()
+        with qp._db_tx() as ctx:
+            hrows = qp._q_all(
+                ctx,
+                "SELECT id, league, match_label, author_name, final_score "
+                "FROM quick_picks WHERE status = 'active' AND lower(settlement_status) = 'hit' "
+                "ORDER BY COALESCE(settled_at, created_at) DESC, id DESC LIMIT 2",
+            )
+        for hr in hrows:
+            pid = int(hr["id"])
+            recent_hits.append(
+                {
+                    "id": pid,
+                    "league": str(hr.get("league") or ""),
+                    "match_label": str(hr.get("match_label") or ""),
+                    "author_name": str(hr.get("author_name") or ""),
+                    "final_score": str(hr.get("final_score") or ""),
+                    "href": f"/picks/{pid}",
+                }
+            )
+    except Exception:
+        recent_hits = []
     return {
         "ok": True,
         "count": len(items),
         "items": items,
+        "top_predictor": top_predictor,
+        "recent_hits": recent_hits,
     }
 
 
@@ -1623,7 +1667,9 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             "inLanguage": "ko-KR",
         },
     )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 
@@ -2224,12 +2270,28 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     except Exception:
         consensus_html = ""
 
+    match_share_summary = (
+        f"[SportIQ 실측 기록] {home} vs {away} ({league}) · {m['status_text']} ({sc})\n"
+        f"실측 팬 투표 {int(m['total_votes'])}표 참여 중 · 킥오프 {m['kickoff_kst']}\n"
+        f"{m['canonical_url']}"
+    )
+    match_viral_share = (
+        f'<div class="sq-viral-share-bar" data-share-title="{_e(home)} vs {_e(away)} ({_e(league)}) | SportIQ" '
+        f'data-share-url="{_e(m["canonical_url"])}" data-share-summary-text="{_e(match_share_summary)}" '
+        'style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #2c3038">'
+        '<button type="button" class="ph-btn sec" data-share-native="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:.84rem;box-sizing:border-box">📤 공유하기</button>'
+        '<button type="button" class="ph-btn sec" data-share-summary="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:.84rem;box-sizing:border-box">📋 요약+링크 복사</button>'
+        '<span class="sq-share-msg muted" role="status" aria-live="polite" style="font-size:.82rem"></span>'
+        '</div>'
+    )
+
     body = (
         _TOOL_CARD_STYLE
         + '<p><a href="/matches">← 정규 매치 허브 목록</a></p>'
         + f'<section class="ph-card"><p class="muted">{_e(league)} · {_e(m["status_text"])} · {_e(m["kickoff_kst"])}</p>'
         + f'<p style="font-size:1.35rem;font-weight:800;margin:.3em 0">{_e(home)} <span style="color:#6cb2ff">{_e(sc)}</span> {_e(away)}</p>'
         + _team_and_standings_links_html(home, away, league)
+        + match_viral_share
         + '</section>'
         + '<section class="ph-card" style="margin-top:14px"><h2>실측 승부예측 투표 (0표 출발)</h2>'
         + '<p class="muted">가짜 기본 수치 없이 실제 참여자의 투표만 집계됩니다.</p>'
@@ -2266,6 +2328,9 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + "var mins=Math.floor(diff/60000),hrs=Math.floor(mins/60),remM=mins%60,days=Math.floor(hrs/24),remH=hrs%24;"
         + "var txt=days>0?(days+'일 '+remH+'시간 '+remM+'분'):(hrs>0?(hrs+'시간 '+remM+'분'):(Math.max(1,remM)+'분'));"
         + "cd.textContent='⏳ 사전 스탬프 마감까지 '+txt+' 남음';}tickCd();setInterval(tickCd,30000);}"
+        + "document.querySelectorAll('.sq-viral-share-bar').forEach(function(bar){var msgEl=bar.querySelector('.sq-share-msg'),sUrl=bar.getAttribute('data-share-url')||location.href,sTitle=bar.getAttribute('data-share-title')||document.title,sSum=bar.getAttribute('data-share-summary-text')||sUrl;"
+        + "function copyTxt(t,okTxt){function done(){if(msgEl){msgEl.style.color='#4ade80';msgEl.textContent=okTxt;}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){if(msgEl){msgEl.style.color='#ffd166';msgEl.textContent=sUrl;}});}else{try{var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done();}catch(err){if(msgEl){msgEl.style.color='#ffd166';msgEl.textContent=sUrl;}}}}"
+        + "var nb=bar.querySelector('[data-share-native]');if(nb){nb.addEventListener('click',function(){if(navigator.share){navigator.share({title:sTitle,text:sSum,url:sUrl}).catch(function(){});}else{copyTxt(sUrl,'✓ 정규 링크를 클립보드에 복사했습니다.');}});}var sb=bar.querySelector('[data-share-summary]');if(sb){sb.addEventListener('click',function(){copyTxt(sSum,'✓ 3줄 요약과 링크를 클립보드에 복사했습니다.');});}});"
         + "})();</script>"
     )
     og_img_url = f"{SITE}/og/match/{urllib.parse.quote(m['slug'], safe='')}.png"
@@ -2431,7 +2496,8 @@ _ENHANCER_JS = r"""
       + '<a href="/picks" style="padding:6px 11px;border-radius:8px;background:#539bf5;color:#111318;font-size:12.5px;font-weight:800;text-decoration:none;">3줄 퀵 픽</a>'
       + '<a href="/leaderboard" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:12.5px;font-weight:700;text-decoration:none;">실측 리더보드</a><a href="/tools" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:12.5px;font-weight:700;text-decoration:none;">기대승률·포메이션 도구</a>'
       + '</div></div>'
-      + '<div id="sqBowlingPinCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>';
+      + '<div id="sqBowlingPinCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>'
+      + '<div id="sqVerifiedHitTicker" style="display:none;margin-top:10px;padding:8px 11px;border-radius:10px;background:#182338;border:1px solid #263552;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;"></div>';
     host.insertBefore(wrap, host.firstChild);
 
     Promise.all([
@@ -2444,18 +2510,39 @@ _ENHANCER_JS = r"""
         mEl.textContent = '실측 3줄 퀵 픽 ' + m.quick_picks_count + '건 · 실측 매치 투표 ' + m.match_votes_count + '표 · 회원 글 ' + m.member_posts_count + '건';
       }
       var cEl = document.getElementById('sqBowlingPinCards');
-      if (!cEl) return;
-      if (bp && bp.ok && Array.isArray(bp.items) && bp.items.length) {
-        cEl.innerHTML = bp.items.map(function (it) {
-          var sc = (it.home_score !== '' && it.away_score !== '') ? (esc(it.home_score) + ' : ' + esc(it.away_score)) : 'vs';
-          return '<a href="' + esc(it.canonical_path) + '" style="display:block;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;text-decoration:none;">'
-            + '<div style="font-size:11.5px;color:#6cb2ff;font-weight:700;margin-bottom:3px;">' + esc(it.league) + ' · ' + esc(it.status_text) + '</div>'
-            + '<div style="font-size:14.5px;font-weight:800;">' + esc(it.home_team) + ' <span style="color:#539bf5;">' + sc + '</span> ' + esc(it.away_team) + '</div>'
-            + '<div style="font-size:12px;color:#aeb8c7;margin-top:4px;">고유 매치 허브 · 실측 투표 ' + Number(it.total_votes || 0) + '표 →</div>'
-            + '</a>';
-        }).join('');
-      } else {
-        cEl.innerHTML = '<div style="font-size:13px;color:#aeb8c7;">실시간 경기가 수집되면 K리그1·EPL·NBA 대표 매치룸 3선이 이곳에 자동 배치됩니다.</div>';
+      if (cEl) {
+        if (bp && bp.ok && Array.isArray(bp.items) && bp.items.length) {
+          cEl.innerHTML = bp.items.map(function (it) {
+            var sc = (it.home_score !== '' && it.away_score !== '') ? (esc(it.home_score) + ' : ' + esc(it.away_score)) : 'vs';
+            return '<a href="' + esc(it.canonical_path) + '" style="display:block;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;text-decoration:none;">'
+              + '<div style="font-size:11.5px;color:#6cb2ff;font-weight:700;margin-bottom:3px;">' + esc(it.league) + ' · ' + esc(it.status_text) + '</div>'
+              + '<div style="font-size:14.5px;font-weight:800;">' + esc(it.home_team) + ' <span style="color:#539bf5;">' + sc + '</span> ' + esc(it.away_team) + '</div>'
+              + '<div style="font-size:12px;color:#aeb8c7;margin-top:4px;">고유 매치 허브 · 실측 투표 ' + Number(it.total_votes || 0) + '표 →</div>'
+              + '</a>';
+          }).join('');
+        } else {
+          cEl.innerHTML = '<div style="font-size:13px;color:#aeb8c7;">실시간 경기가 수집되면 K리그1·EPL·NBA 대표 매치룸 3선이 이곳에 자동 배치됩니다.</div>';
+        }
+      }
+      var tEl = document.getElementById('sqVerifiedHitTicker');
+      if (tEl && bp && bp.ok) {
+        var parts = [];
+        if (bp.top_predictor && bp.top_predictor.author_name) {
+          var tp = bp.top_predictor;
+          var rateTxt = (tp.hit_rate_pct !== null && tp.hit_rate_pct !== undefined) ? (tp.hit_rate_pct + '% · ') : '';
+          parts.push('<a href="' + esc(tp.profile_path || '/leaderboard') + '" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.48);color:#ffd166;font-weight:800;text-decoration:none;box-sizing:border-box;">🏆 공인 1위 ' + esc(tp.author_name) + ' (' + esc(rateTxt) + Number(tp.hits || 0) + '/' + Number(tp.settled_total || 0) + ')</a>');
+          parts.push('<a href="/leaderboard" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 8px;color:#8ec0ff;font-weight:700;text-decoration:none;box-sizing:border-box;">리더보드 →</a>');
+        }
+        if (Array.isArray(bp.recent_hits) && bp.recent_hits.length) {
+          bp.recent_hits.forEach(function (rh) {
+            var fs = rh.final_score ? (' (' + esc(rh.final_score) + ')') : '';
+            parts.push('<a href="' + esc(rh.href || ('/picks/' + rh.id)) + '" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);color:#4ade80;font-weight:700;text-decoration:none;box-sizing:border-box;">✅ [실측 적중] ' + esc(rh.match_label) + fs + ' · ' + esc(rh.author_name) + '</a>');
+          });
+        }
+        if (parts.length) {
+          tEl.innerHTML = parts.join('');
+          tEl.style.display = 'flex';
+        }
       }
     });
   }

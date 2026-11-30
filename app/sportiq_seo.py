@@ -14,6 +14,7 @@ or unavailable table renders a notice instead of rows.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -572,6 +573,18 @@ def build_standings_index_html() -> str:
 # --------------------------------------------------------------------------
 # Routes
 # --------------------------------------------------------------------------
+def _weak_etag_response(page: str, request: Optional[Request], cache_control: str = "public, max-age=60") -> Response:
+    digest = hashlib.sha1(page.encode("utf-8")).hexdigest()[:16]
+    etag = f'W/"sq-{digest}"'
+    hdrs = {"Cache-Control": cache_control, "ETag": etag}
+    inm = (request.headers.get("if-none-match") or "").strip() if request else ""
+    if inm:
+        tokens = [t.strip() for t in inm.split(",")]
+        if "*" in tokens or etag in tokens or f'"sq-{digest}"' in tokens:
+            return Response(status_code=304, headers=hdrs)
+    return HTMLResponse(page, status_code=200, headers=hdrs)
+
+
 def _param_guarded_response(page: str, request: Request) -> HTMLResponse:
     if request and request.query_params:
         return HTMLResponse(
