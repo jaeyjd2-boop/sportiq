@@ -738,6 +738,8 @@ _TOOL_CARD_STYLE = (
     ".ph-out{margin-top:12px;padding:12px;border-radius:8px;background:#14171c;border:1px solid #2c3038;font-weight:600}"
     ".we-presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}"
     ".we-presets .ph-btn{min-height:38px;padding:7px 12px;font-size:.86rem}"
+    ".we-live-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}"
+    ".we-match-chip{min-height:32px!important;padding:6px 11px!important;font-size:.82rem!important;line-height:1.25}"
     ".we-mtx th,.we-mtx td{text-align:center;padding:7px 6px;border:1px solid #2c3038;font-variant-numeric:tabular-nums}"
     ".we-mtx th{background:#181c24;color:#d2dae6;font-size:.82rem}"
     ".we-mtx td.we-top-cell{background:rgba(83,155,245,.26);border-color:#539bf5;color:#fff;font-weight:800}"
@@ -892,6 +894,74 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
 
     pv_ssr_txt, mkt_ssr_txt, mtx_ssr_inner = _compute_poisson_ssr_summary(init_base_h, init_base_a, home_lbl, away_lbl)
 
+    pre_soccer_chips: List[str] = []
+    matched_hub_path = ""
+    matched_picks_href = (
+        f"/picks?match={urllib.parse.quote(f'{home_lbl} vs {away_lbl}', safe='')}"
+        if (raw_home and raw_away)
+        else "/picks"
+    )
+    req_match_slug = (qp_map.get("match") or "").strip()
+    try:
+        persisted_all = list_persisted_matches(limit=120) or []
+        pre_soccer = [
+            m for m in persisted_all
+            if str(m.get("state") or "").strip().lower() == "pre"
+            and str(m.get("sport") or "").strip().lower() in ("soccer", "football")
+        ][:6]
+        for m in pre_soccer:
+            h_t = str(m.get("home_team") or "").strip()
+            a_t = str(m.get("away_team") or "").strip()
+            if not h_t or not a_t:
+                continue
+            m_hlam, m_alam = 1.45, 1.25
+            try:
+                fc_m = _lookup_match_forecast(m)
+                xg_m = fc_m.get("expected_goals") if isinstance(fc_m, dict) else None
+                if isinstance(xg_m, dict) and xg_m.get("home") is not None and xg_m.get("away") is not None:
+                    m_hlam = _clamp_lambda(float(xg_m["home"]))
+                    m_alam = _clamp_lambda(float(xg_m["away"]))
+            except Exception:
+                pass
+            m_slug = str(m.get("slug") or "")
+            m_canon = str(m.get("canonical_path") or f"/match/{urllib.parse.quote(m_slug, safe='-._~')}")
+            m_lg = str(m.get("league") or "축구").strip()
+            m_picks = f"/picks?match={urllib.parse.quote(f'{h_t} vs {a_t}', safe='')}&mkey={urllib.parse.quote(str(m.get('match_key') or ''), safe='')}"
+            chip_href = (
+                f"/tools/win-expectancy?hlam={m_hlam:.2f}&alam={m_alam:.2f}"
+                f"&home={urllib.parse.quote(h_t, safe='')}&away={urllib.parse.quote(a_t, safe='')}"
+                f"&match={urllib.parse.quote(m_slug, safe='-._~')}"
+            )
+            if (req_match_slug and req_match_slug == m_slug) or (
+                raw_home and raw_away and raw_home == h_t and raw_away == a_t
+            ):
+                matched_hub_path = m_canon
+                matched_picks_href = m_picks
+            pre_soccer_chips.append(
+                f'<a class="ph-btn sec we-match-chip" href="{html.escape(chip_href, quote=True)}" '
+                f'data-home="{html.escape(h_t, quote=True)}" data-away="{html.escape(a_t, quote=True)}" '
+                f'data-hlam="{m_hlam:.2f}" data-alam="{m_alam:.2f}" '
+                f'data-match-path="{html.escape(m_canon, quote=True)}" '
+                f'data-picks-href="{html.escape(m_picks, quote=True)}" '
+                f'style="min-height:32px">⚽ {html.escape(m_lg)} · {html.escape(h_t)} vs {html.escape(a_t)} ({m_hlam:.2f}:{m_alam:.2f})</a>'
+            )
+    except Exception:
+        pre_soccer_chips = []
+
+    live_chips_html = ""
+    if pre_soccer_chips:
+        sel_links_style = "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px" if matched_hub_path else "display:none;flex-wrap:wrap;gap:8px;margin-top:10px"
+        live_chips_html = (
+            '<section id="weLiveMatchChips" class="ph-card" style="margin:0 0 12px" aria-label="오늘 예정 축구 경기 원클릭 시뮬레이션">'
+            '<div style="font-size:.9rem;font-weight:700;color:#ffd166">⚽ 오늘 예정 축구 경기 원클릭 불러오기</div>'
+            '<p class="muted" style="margin:4px 0 0;font-size:.83rem">경기를 클릭하면 모델 기대득점(λ)과 팀명이 즉시 입력되어 6×6 스코어 매트릭스를 바로 시뮬레이션합니다.</p>'
+            f'<div class="we-live-chips">{"".join(pre_soccer_chips)}</div>'
+            f'<div id="weSelectedMatchLinks" style="{sel_links_style}">'
+            f'<a id="weSelectedHubLink" class="ph-btn sec" href="{html.escape(matched_hub_path or "/matches", quote=True)}" style="min-height:32px;padding:6px 12px;font-size:.84rem">🏟️ 선택 경기 매치 허브 보기</a>'
+            f'<a id="weSelectedPickLink" class="ph-btn" href="{html.escape(matched_picks_href, quote=True)}" style="min-height:32px;padding:6px 12px;font-size:.84rem">✍️ 이 경기 3줄 픽 쓰기</a>'
+            '</div></section>'
+        )
+
     back_links = ['<a href="/tools">← 승부예측 도구 모음</a>']
     if pick_id_num is not None:
         back_links.append(
@@ -909,6 +979,7 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
     body = (
         _TOOL_CARD_STYLE
         + f'<div id="weTopNavRow" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px">{" ".join(back_links)}</div>'
+        + live_chips_html
         + matchup_banner
         + '<p class="muted">팀의 평균 득점과 평균 실점을 입력하면 종목별 피타고리안 지수(야구 1.83 · 축구 1.35 · 농구 13.91)·Log5 우세 확률과 함께 축구 포아송 모델(poisson-form-v0.2) 기대득점, 2.5골 오버/언더, 양 팀 득점(BTTS), 6×6 스코어 확률 매트릭스를 즉시 산출합니다.</p>'
         + '<div class="ph-cards">'
@@ -938,7 +1009,7 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
         + f'<div id="weGoalsBttsOut" class="ph-out" style="margin-top:8px;color:#ffd166">{html.escape(mkt_ssr_txt)}</div>'
         + '<h3 style="font-size:1rem;margin:16px 0 8px;color:#ffd166">6×6 정밀 스코어 확률 매트릭스 (0~5골, 최빈 1위 스코어 강조)</h3>'
         + f'<div class="tbl-scroll"><table id="weScoreMatrix" class="we-mtx">{mtx_ssr_inner}</table></div>'
-        + '<p style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px"><a class="ph-btn" id="weWritePickCta" href="/picks">3줄 퀵 픽 쓰러 가기</a> <a class="ph-btn sec" href="/matches">오늘 매치 허브 보기</a></p>'
+        + f'<p style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><a class="ph-btn" id="weWritePickCta" href="{html.escape(matched_picks_href, quote=True)}" style="min-height:32px">3줄 퀵 픽 쓰러 가기</a> <a class="ph-btn sec" id="weHubLinkCta" href="{html.escape(matched_hub_path or "/matches", quote=True)}" style="min-height:32px">{"선택 경기 매치 허브 보기" if matched_hub_path else "오늘 매치 허브 보기"}</a> <button type="button" id="weShareUrlBtn" class="ph-btn sec" style="min-height:32px">🔗 현재 계산 결과 링크 복사</button><span id="weShareMsg" class="muted" role="status" aria-live="polite" style="font-size:.84rem"></span></p>'
         + '</section>'
         + "<script>(function(){"
         + "var sp=new URLSearchParams(window.location.search||'');"
@@ -962,8 +1033,17 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
         + "var overrideLam={h:parseFloat(sp.get('hlam')),a:parseFloat(sp.get('alam'))};"
         + "var useDirectLam=!isNaN(overrideLam.h)&&!isNaN(overrideLam.a)&&overrideLam.h>0&&overrideLam.a>0;"
         + "var baseH=useDirectLam?clampLam(overrideLam.h):1.63,baseA=useDirectLam?clampLam(overrideLam.a):1.15;"
+        + "var lastH=baseH,lastA=baseA;"
         + "var multH=1.0,multA=1.0;"
         + "if(useDirectLam){document.getElementById('hFor').value=baseH.toFixed(2);document.getElementById('aFor').value=baseA.toFixed(2);}"
+        + "function syncTeamLabels(){"
+        + "var hh2=document.getElementById('weHomeHeading');if(hh2)hh2.textContent=homeName+' 득실 입력';"
+        + "var ah2=document.getElementById('weAwayHeading');if(ah2)ah2.textContent=awayName+' 득실 입력';"
+        + "var lhf2=document.getElementById('lblHFor');if(lhf2)lhf2.textContent=homeName+' 평균 득점 (최근 20경기 기준)';"
+        + "var lha2=document.getElementById('lblHAg');if(lha2)lha2.textContent=homeName+' 평균 실점 (최근 20경기 기준)';"
+        + "var laf2=document.getElementById('lblAFor');if(laf2)laf2.textContent=awayName+' 평균 득점 (최근 20경기 기준)';"
+        + "var laa2=document.getElementById('lblAAg');if(laa2)laa2.textContent=awayName+' 평균 실점 (최근 20경기 기준)';"
+        + "}"
         + "function pyth(rf,ra,exp){if(rf<=0&&ra<=0)return 0.5;var a=Math.pow(Math.max(rf,0.01),exp),b=Math.pow(Math.max(ra,0.01),exp);return a/(a+b);}"
         + "var facts=[1];for(var f=1;f<=15;f++){facts[f]=facts[f-1]*f;}"
         + "function pois(k,lam){return Math.exp(-lam)*Math.pow(lam,k)/facts[k];}"
@@ -994,6 +1074,7 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
         + "var kAdv=document.getElementById('weHomeAdv').checked?1.1:1.0;"
         + "if(!useDirectLam){baseH=clampLam((0.85*(hf+aa)/2+0.15*1.3)*kAdv);baseA=clampLam((0.85*(af+ha)/2+0.15*1.3)/kAdv);}"
         + "var hLam=clampLam(baseH*multH),aLam=clampLam(baseA*multA);"
+        + "lastH=hLam;lastA=aLam;"
         + "var grid=[],ph=0,pd=0,pa=0,ov25=0,btts=0,tot=0,bestP=-1,bsH=0,bsA=0;"
         + "for(var i=0;i<=15;i++){grid[i]=[];var pi=pois(i,hLam);for(var j=0;j<=15;j++){var p=pi*pois(j,aLam);grid[i][j]=p;tot+=p;if(i>j)ph+=p;else if(i===j)pd+=p;else pa+=p;if(i+j>=3)ov25+=p;if(i>=1&&j>=1)btts+=p;if(p>bestP){bestP=p;bsH=i;bsA=j;}}}"
         + "if(tot>0){ph/=tot;pd/=tot;pa/=tot;ov25/=tot;btts/=tot;}"
@@ -1008,6 +1089,28 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
         + "presetIds.forEach(function(id2){var b2=document.getElementById(id2);if(b2)b2.className=(id2===pid)?'ph-btn':'ph-btn sec';});"
         + "calc(null);});});"
         + "['weSport','hFor','hAg','aFor','aAg','weHomeAdv'].forEach(function(id){document.getElementById(id).addEventListener('input',calc);document.getElementById(id).addEventListener('change',calc);});"
+        + "var chipsWrap=document.getElementById('weLiveMatchChips');"
+        + "if(chipsWrap){chipsWrap.addEventListener('click',function(e){var ch=e.target.closest('.we-match-chip');if(!ch)return;e.preventDefault();"
+        + "homeName=(ch.getAttribute('data-home')||'홈팀').trim();awayName=(ch.getAttribute('data-away')||'원정팀').trim();"
+        + "var hl=parseFloat(ch.getAttribute('data-hlam')),al=parseFloat(ch.getAttribute('data-alam'));"
+        + "baseH=clampLam(isNaN(hl)?1.45:hl);baseA=clampLam(isNaN(al)?1.25:al);useDirectLam=true;multH=1.0;multA=1.0;"
+        + "document.getElementById('weSport').value='1.35';document.getElementById('hFor').value=baseH.toFixed(2);document.getElementById('aFor').value=baseA.toFixed(2);"
+        + "syncTeamLabels();"
+        + "var bn=document.getElementById('weMatchBanner');if(bn){bn.style.display='';bn.textContent='🎯 선택 매치업 기준 시뮬레이션: '+homeName+' vs '+awayName+' (기준 기대득점 λ '+baseH.toFixed(2)+' : '+baseA.toFixed(2)+')';}"
+        + "var mPath=ch.getAttribute('data-match-path')||'/matches',pHref=ch.getAttribute('data-picks-href')||('/picks?match='+encodeURIComponent(homeName+' vs '+awayName));"
+        + "var selRow=document.getElementById('weSelectedMatchLinks');if(selRow)selRow.style.display='flex';"
+        + "var selHub=document.getElementById('weSelectedHubLink');if(selHub)selHub.href=mPath;"
+        + "var selPick=document.getElementById('weSelectedPickLink');if(selPick)selPick.href=pHref;"
+        + "var wCta2=document.getElementById('weWritePickCta');if(wCta2)wCta2.href=pHref;"
+        + "var hCta2=document.getElementById('weHubLinkCta');if(hCta2){hCta2.href=mPath;hCta2.textContent='선택 경기 매치 허브 보기';}"
+        + "if(history.replaceState){history.replaceState(null,'',ch.getAttribute('href'));}"
+        + "calc(null);});}"
+        + "var shareBtn=document.getElementById('weShareUrlBtn'),shareMsg=document.getElementById('weShareMsg');"
+        + "if(shareBtn){shareBtn.addEventListener('click',function(){"
+        + "var shareUrl=window.location.origin+'/tools/win-expectancy?hlam='+lastH.toFixed(2)+'&alam='+lastA.toFixed(2)+'&home='+encodeURIComponent(homeName)+'&away='+encodeURIComponent(awayName);"
+        + "function doneCopy(){if(shareMsg){shareMsg.style.color='#4ade80';shareMsg.textContent='✓ 계산 결과 공유 링크를 클립보드에 복사했습니다.';}}"
+        + "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(shareUrl).then(doneCopy).catch(function(){if(shareMsg){shareMsg.style.color='#ffd166';shareMsg.textContent='공유 링크: '+shareUrl;}});}else{try{var ta=document.createElement('textarea');ta.value=shareUrl;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);doneCopy();}catch(err){if(shareMsg){shareMsg.style.color='#ffd166';shareMsg.textContent='공유 링크: '+shareUrl;}}}"
+        + "});}"
         + "calc(null);})();</script>"
     )
     page = seo._page(

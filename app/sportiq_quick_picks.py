@@ -461,7 +461,11 @@ _SSR_CSS = (
     ".qp-settle-cta:hover{background:var(--accent);color:#14161b;text-decoration:none}"
     ".qp-consensus-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 12px;border-radius:11px;margin:10px 0 12px;background:#161920;border:1px solid #354156;font-size:.82rem;color:var(--sub);font-variant-numeric:tabular-nums}"
     ".qp-consensus-title{font-weight:800;color:#8ec0ff;margin-right:4px}"
-    "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}.qp-settle-bar{padding:10px 12px}}"
+    ".qp-status-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:14px;background:var(--panel);border:1px solid var(--border);border-radius:12px;max-width:100%;box-sizing:border-box}"
+    ".qp-status-pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px}"
+    ".qp-status-pill{min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;cursor:pointer;box-sizing:border-box}"
+    ".qp-search-inp{flex:1 1 220px;min-width:0;max-width:100%;font-size:16px!important;min-height:38px;padding:8px 12px;box-sizing:border-box}"
+    "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}.qp-settle-bar{padding:10px 12px}.qp-status-bar{flex-direction:column;align-items:stretch}.qp-search-inp{width:100%}}"
 )
 
 _GA4_SNIPPET = (
@@ -784,14 +788,22 @@ def _pick_card_html(p: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]
         if m_href
         else f'<span class="badge">{_e(p["match_label"])}</span>'
     )
-    _pl_card = __import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html", "peek_cached_live_match_for_pick"])
+    _pl_card = __import__("app.sportiq_pick_ledger", fromlist=["ledger_badges_html", "peek_cached_live_match_for_pick", "_parse_iso_kst"])
+    st_raw = str(p.get("settlement_status") or "pending").strip().lower()
+    st_attr = st_raw if st_raw in ("pending", "hit", "miss", "push") else "pending"
     live_m = (
         _pl_card.peek_cached_live_match_for_pick(p, match_pool)
-        if str(p.get("settlement_status") or "pending").lower() == "pending"
+        if st_attr == "pending"
         else None
     )
+    if st_attr != "pending":
+        locked_attr = "1"
+    else:
+        ko_dt = _pl_card._parse_iso_kst(p.get("kickoff_at"))
+        lm_state = str((live_m or {}).get("state") or "").strip().lower() if isinstance(live_m, dict) else ""
+        locked_attr = "1" if ((ko_dt and datetime.now(KST) >= ko_dt) or lm_state in ("in", "post")) else "0"
     return (
-        f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}" data-created-at="{_e(p["created_at"])}">'
+        f'<article class="card qp-pick-card" data-author-slug="{_e(a_slug)}" data-author-name="{_e(p["author_name"])}" data-created-at="{_e(p["created_at"])}" data-settlement-status="{_e(st_attr)}" data-locked="{locked_attr}">'
         f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="badge">{_e(lg_name)}</span>{m_badge}<span class="badge pick">픽: {_e(pick_label)}</span><span class="badge">{"★" * int(p.get("confidence") or 4)}</span>{_pl_card.ledger_badges_html(p, live_match=live_m)}</div>'
         f'<h2 style="margin-bottom:8px"><a href="/picks/{p["id"]}" style="color:#f6f8fb">{_e(p["headline"])}</a></h2>'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(p["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(p["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(p["line3_pick"])}</li></ul>'
@@ -1123,14 +1135,26 @@ def ssr_picks_hub(request: Request):
         + [f'<a class="filter-chip{" active" if active_lg == c else ""}" href="/picks?league={c}">{_e(n)}</a>' for c, n in ALLOWED_LEAGUES.items()]
     )
     cards = "".join(_pick_card_html(p, hub_pool) for p in picks) or '<div class="card"><p class="sub">아직 등록된 3줄 퀵 픽이 없습니다. 첫 번째 승부예측 퀵 픽을 남겨 보세요!</p></div>'
-    follow_empty = '<div class="card" id="qpFollowEmpty" style="display:none"><p class="sub">아직 관심 등록한 예측가가 없거나 현재 목록에 해당 작성자의 픽이 없습니다. 각 카드의 <strong>☆ 관심</strong> 버튼이나 <a href="/leaderboard">실측 리더보드</a>에서 관심 예측가를 선택해 보세요.</p></div>'
-    follow_js = (
-        '<script>(function(){try{var KEY="sportiq_followed_authors_v1",SEEN_KEY="sportiq_followed_last_seen_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),newBadge=document.getElementById("qpFollowNewBadge"),newCntEl=document.getElementById("qpFollowNewCnt"),emptyEl=document.getElementById("qpFollowEmpty");'
-        'function markSeenNow(){try{localStorage.setItem(SEEN_KEY,String(Date.now()));}catch(e){}}'
-        'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);var lastSeen=Number(localStorage.getItem(SEEN_KEY)||"0")||0;var shown=0,unseen=0;document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var isF=!!map[s];if(isF){var ts=Date.parse(card.getAttribute("data-created-at")||"");if(!isNaN(ts)&&ts>lastSeen)unseen++;}var vis=(!onlyFollowed||isF);card.style.display=vis?"":"none";if(vis)shown++;});if(newCntEl)newCntEl.textContent=String(unseen);if(newBadge)newBadge.style.display=(unseen>0&&!onlyFollowed)?"inline-flex":"none";document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});if(emptyEl)emptyEl.style.display=(onlyFollowed&&shown===0)?"":"none";}'
-        'document.addEventListener("click",function(e){var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(newBadge&&e.target.closest("#qpFollowNewBadge")){onlyFollowed=true;markSeenNow();if(history.replaceState)history.replaceState(null,"","#followed");refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;markSeenNow();if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
+    status_filter_bar = (
+        '<div id="qpStatusFilterBar" class="qp-status-bar" role="region" aria-label="상태 필터 및 퀵 픽 검색">'
+        '<div class="qp-status-pills" role="group" aria-label="정산 상태 필터">'
+        '<button type="button" class="filter-chip qp-status-pill active" data-status-filter="all" style="min-height:32px;cursor:pointer">전체</button>'
+        '<button type="button" class="filter-chip qp-status-pill" data-status-filter="open" style="min-height:32px;cursor:pointer">⏳ 킥오프 전</button>'
+        '<button type="button" class="filter-chip qp-status-pill" data-status-filter="hit" style="min-height:32px;cursor:pointer">✅ 적중 완료</button>'
+        '</div>'
+        '<input id="qpSearchInput" class="inp qp-search-inp" type="search" placeholder="대진명·작성자·3줄 근거 즉시 검색..." aria-label="3줄 퀵 픽 검색" style="font-size:16px;min-height:38px" />'
+        '</div>'
     )
-    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _settlement_summary_bar_html() + _match_cards_html(active_lg, hub_pool) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav><section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{cards}</section>' + follow_js
+    follow_empty = '<div class="card" id="qpFollowEmpty" style="display:none"><p class="sub">아직 관심 등록한 예측가가 없거나 현재 목록에 해당 작성자의 픽이 없습니다. 각 카드의 <strong>☆ 관심</strong> 버튼이나 <a href="/leaderboard">실측 리더보드</a>에서 관심 예측가를 선택해 보세요.</p></div>'
+    filter_empty = '<div class="card" id="qpFilterEmptyMsg" style="display:none"><p class="sub">선택한 상태 필터 또는 검색어와 일치하는 3줄 퀵 픽이 없습니다. 필터를 변경하거나 검색어를 지워 보세요.</p></div>'
+    follow_js = (
+        '<script>(function(){try{var KEY="sportiq_followed_authors_v1",SEEN_KEY="sportiq_followed_last_seen_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),statusFilter="all",searchQ="",fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),newBadge=document.getElementById("qpFollowNewBadge"),newCntEl=document.getElementById("qpFollowNewCnt"),emptyEl=document.getElementById("qpFollowEmpty"),fEmptyEl=document.getElementById("qpFilterEmptyMsg"),sInp=document.getElementById("qpSearchInput");'
+        'function markSeenNow(){try{localStorage.setItem(SEEN_KEY,String(Date.now()));}catch(e){}}'
+        'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);document.querySelectorAll(".qp-status-pill").forEach(function(b){b.classList.toggle("active",(b.getAttribute("data-status-filter")||"all")===statusFilter);});var lastSeen=Number(localStorage.getItem(SEEN_KEY)||"0")||0;var shown=0,unseen=0,q=searchQ.trim().toLowerCase();document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var isF=!!map[s];if(isF){var ts=Date.parse(card.getAttribute("data-created-at")||"");if(!isNaN(ts)&&ts>lastSeen)unseen++;}var st=(card.getAttribute("data-settlement-status")||"pending").toLowerCase();var lk=card.getAttribute("data-locked")==="1";var stOk=(statusFilter==="all")||(statusFilter==="open"&&st==="pending"&&!lk)||(statusFilter==="hit"&&st==="hit");var qOk=(!q)||(((card.textContent||"")+" "+(card.getAttribute("data-author-name")||"")).toLowerCase().indexOf(q)!==-1);var vis=(!onlyFollowed||isF)&&stOk&&qOk;card.style.display=vis?"":"none";if(vis)shown++;});if(newCntEl)newCntEl.textContent=String(unseen);if(newBadge)newBadge.style.display=(unseen>0&&!onlyFollowed)?"inline-flex":"none";document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});var extraActive=(statusFilter!=="all"||q.length>0);if(emptyEl)emptyEl.style.display=(onlyFollowed&&!extraActive&&shown===0)?"":"none";if(fEmptyEl)fEmptyEl.style.display=(extraActive&&shown===0)?"":"none";}'
+        'if(sInp){sInp.addEventListener("input",function(){searchQ=sInp.value||"";refreshFollowUI();});}'
+        'document.addEventListener("click",function(e){var sb=e.target.closest(".qp-status-pill");if(sb){statusFilter=sb.getAttribute("data-status-filter")||"all";refreshFollowUI();return;}var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(newBadge&&e.target.closest("#qpFollowNewBadge")){onlyFollowed=true;markSeenNow();if(history.replaceState)history.replaceState(null,"","#followed");refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;markSeenNow();if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
+    )
+    body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _settlement_summary_bar_html() + _match_cards_html(active_lg, hub_pool) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav>{status_filter_bar}<section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{filter_empty}{cards}</section>' + follow_js
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks")])
     col_ld = {"@context": "https://schema.org", "@type": "CollectionPage", "name": "SportIQ 승부예측 3줄 퀵 픽 라운지", "url": f"{SITE}/picks", "inLanguage": "ko-KR", "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "url": f"{SITE}/picks/{p['id']}", "name": p["headline"]} for i, p in enumerate(picks[:15], start=1)]}}
     html_out = _render_ssr_shell(canonical_path="/picks", title="승부예측 3줄 퀵 픽 라운지 · 경기별 한줄 근거 커뮤니티 | SportIQ", description="EPL·K리그1·NBA·MLB 오늘 경기의 핵심 근거, 결장 변수, 최종 승부픽을 3줄로 공유하는 실시간 스포츠 토론 포럼입니다.", robots=NOINDEX if has_query else INDEX_ROBOTS, ld_blocks=[crumbs, col_ld], body_html=body)

@@ -179,10 +179,12 @@ def _can_use_cand_cache() -> bool:
         from app import sportiq_datacenter as dc
         from app import sportiq_sister_links as sl
         from app import sportiq_pro_hub as ph
+        from app import sportiq_results_pages as rp
         if (
             _is_mocked_obj(dc.get_live_scores)
             or _is_mocked_obj(sl.upcoming_match_cards)
             or _is_mocked_obj(ph.list_persisted_matches)
+            or _is_mocked_obj(rp._load)
         ):
             return False
     except Exception:
@@ -354,6 +356,70 @@ def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str
                             "kickoff_at": ko_iso,
                         }
                     )
+        except Exception:
+            pass
+
+    # 5. Local daily results archive fallback (sportiq_results_pages._load, 0 network I/O)
+    if include_yesterday:
+        try:
+            from app import sportiq_datacenter as _dc_chk
+            from app import sportiq_results_pages as _rp_pl
+            from app import sportiq_team_pages as _tp_rp
+
+            dc_is_mocked = _is_mocked_obj(_dc_chk.get_live_scores)
+            rp_is_mocked = _is_mocked_obj(_rp_pl._load)
+            if rp_is_mocked or not dc_is_mocked:
+                lg_sport_map = {k: sp for k, _path, sp, _name, _tl in _rp_pl.RESULT_LEAGUES}
+                for off_d in (0, -1):
+                    target_day = (now_k + timedelta(days=off_d)).date()
+                    try:
+                        arc = _rp_pl._load(target_day)
+                    except Exception:
+                        arc = None
+                    if not isinstance(arc, dict) or not arc.get("leagues"):
+                        continue
+                    for lg_entry in (arc.get("leagues") or []):
+                        if not isinstance(lg_entry, dict):
+                            continue
+                        lg_key = str(lg_entry.get("key") or "").strip()
+                        sp_code = lg_sport_map.get(lg_key, "soccer")
+                        for g in (lg_entry.get("games") or []):
+                            if not isinstance(g, dict):
+                                continue
+                            h_raw = str((g.get("home") or {}).get("name") or "").strip()
+                            a_raw = str((g.get("away") or {}).get("name") or "").strip()
+                            hs_v, as_v = g.get("hs"), g.get("as")
+                            if not h_raw or not a_raw or hs_v is None or as_v is None:
+                                continue
+                            ko_iso = _to_iso_or_empty(g.get("start"))
+                            gid = str(g.get("id") or f"{target_day.isoformat()}:{h_raw}:{a_raw}")
+                            candidates.append(
+                                {
+                                    "match_key": f"archive:{lg_key.lower()}:{gid}",
+                                    "league": lg_key,
+                                    "home": h_raw,
+                                    "away": a_raw,
+                                    "state": "post",
+                                    "home_score": hs_v,
+                                    "away_score": as_v,
+                                    "kickoff_at": ko_iso,
+                                }
+                            )
+                            h_ko = _tp_rp.korean_name(h_raw, sp_code) or h_raw
+                            a_ko = _tp_rp.korean_name(a_raw, sp_code) or a_raw
+                            if h_ko != h_raw or a_ko != a_raw:
+                                candidates.append(
+                                    {
+                                        "match_key": f"archive_ko:{lg_key.lower()}:{gid}",
+                                        "league": lg_key,
+                                        "home": h_ko,
+                                        "away": a_ko,
+                                        "state": "post",
+                                        "home_score": hs_v,
+                                        "away_score": as_v,
+                                        "kickoff_at": ko_iso,
+                                    }
+                                )
         except Exception:
             pass
 
@@ -1658,12 +1724,15 @@ def api_settlement_status() -> Dict[str, Any]:
     with qp._db_tx() as ctx:
         rows = qp._q_all(
             ctx,
-            "SELECT id, kickoff_at, settlement_status, settled_at FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 300",
+            "SELECT id, league, match_label, kickoff_at, settlement_status, settled_at FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 300",
         )
     settled_total = 0
     pending_total = 0
     locked_pending = 0
     open_pre = 0
+    stalled_locked_count = 0
+    stalled_samples: List[Dict[str, Any]] = []
+    stalled_cutoff = now_k - timedelta(hours=6)
     last_settled: Optional[str] = None
     for r in rows:
         st = str(r.get("settlement_status") or "pending").lower()
@@ -1677,6 +1746,17 @@ def api_settlement_status() -> Dict[str, Any]:
             ko = _parse_iso_kst(r.get("kickoff_at"))
             if ko and now_k >= ko:
                 locked_pending += 1
+                if ko <= stalled_cutoff:
+                    stalled_locked_count += 1
+                    if len(stalled_samples) < 5:
+                        stalled_samples.append(
+                            {
+                                "id": int(r["id"]),
+                                "league": str(r.get("league") or ""),
+                                "match_label": str(r.get("match_label") or ""),
+                                "kickoff_at": str(r.get("kickoff_at") or ""),
+                            }
+                        )
             else:
                 open_pre += 1
     return {
@@ -1686,6 +1766,8 @@ def api_settlement_status() -> Dict[str, Any]:
         "pending_total": pending_total,
         "locked_pending_total": locked_pending,
         "pre_kickoff_open_total": open_pre,
+        "stalled_locked_count": stalled_locked_count,
+        "stalled_samples": stalled_samples,
         "last_settled_at": last_settled,
         "daemon_enabled": _ledger_daemon_enabled(),
         "daemon_running": bool(_DAEMON_STARTED[0]),
