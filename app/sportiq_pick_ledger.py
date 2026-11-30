@@ -679,7 +679,14 @@ def settle_pending_picks(force: bool = False) -> Dict[str, Any]:
 
     if settled_ids:
         notify_indexnow_urls_async([f"{SITE}/picks/{pid}" for pid in settled_ids] + [f"{SITE}/picks", f"{SITE}/leaderboard"])
-    return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids}
+    shorts_settled = 0
+    try:
+        from routers.shorts_router import settle_live_tactical_shorts
+        sr = settle_live_tactical_shorts(finished)
+        shorts_settled = int(sr.get("settled_count") or 0)
+    except Exception:
+        pass
+    return {"ok": True, "settled_count": len(settled_ids), "settled_ids": settled_ids, "shorts_settled_count": shorts_settled}
 
 
 _ASYNC_SETTLE_LOCK = threading.Lock()
