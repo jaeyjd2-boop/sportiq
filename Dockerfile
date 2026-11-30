@@ -5,6 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev &
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY routers ./routers
+COPY templates ./templates
 COPY sql ./sql
 COPY scripts ./scripts
 EXPOSE 10000
