@@ -1144,15 +1144,17 @@ def ssr_picks_hub(request: Request):
         '<button type="button" class="filter-chip qp-status-pill" data-status-filter="hit" style="min-height:32px;cursor:pointer">✅ 적중 완료</button>'
         '</div>'
         '<input id="qpSearchInput" class="inp qp-search-inp" type="search" placeholder="대진명·작성자·3줄 근거 즉시 검색..." aria-label="3줄 퀵 픽 검색" style="font-size:16px;min-height:38px" />'
+        '<a id="qpToMatchesSearchLink" class="filter-chip" href="/matches" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;color:#8ec0ff;border-color:#35507a;white-space:nowrap;text-decoration:none;box-sizing:border-box">🏟️ 매치 허브에서 찾기 →</a>'
         '</div>'
     )
     follow_empty = '<div class="card" id="qpFollowEmpty" style="display:none"><p class="sub">아직 관심 등록한 예측가가 없거나 현재 목록에 해당 작성자의 픽이 없습니다. 각 카드의 <strong>☆ 관심</strong> 버튼이나 <a href="/leaderboard">실측 리더보드</a>에서 관심 예측가를 선택해 보세요.</p></div>'
     filter_empty = '<div class="card" id="qpFilterEmptyMsg" style="display:none"><p class="sub">선택한 상태 필터 또는 검색어와 일치하는 3줄 퀵 픽이 없습니다. 필터를 변경하거나 검색어를 지워 보세요.</p></div>'
     follow_js = (
-        '<script>(function(){try{var KEY="sportiq_followed_authors_v1",SEEN_KEY="sportiq_followed_last_seen_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),statusFilter="all",searchQ="",fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),newBadge=document.getElementById("qpFollowNewBadge"),newCntEl=document.getElementById("qpFollowNewCnt"),emptyEl=document.getElementById("qpFollowEmpty"),fEmptyEl=document.getElementById("qpFilterEmptyMsg"),sInp=document.getElementById("qpSearchInput");'
+        '<script>(function(){try{var KEY="sportiq_followed_authors_v1",SEEN_KEY="sportiq_followed_last_seen_v1",map=JSON.parse(localStorage.getItem(KEY)||"{}")||{},onlyFollowed=(location.hash==="#followed"),statusFilter="all",searchQ="",fBtn=document.getElementById("qpFollowFilterBtn"),cntEl=document.getElementById("qpFollowCnt"),newBadge=document.getElementById("qpFollowNewBadge"),newCntEl=document.getElementById("qpFollowNewCnt"),emptyEl=document.getElementById("qpFollowEmpty"),fEmptyEl=document.getElementById("qpFilterEmptyMsg"),sInp=document.getElementById("qpSearchInput"),toMhLink=document.getElementById("qpToMatchesSearchLink");'
         'function markSeenNow(){try{localStorage.setItem(SEEN_KEY,String(Date.now()));}catch(e){}}'
-        'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);document.querySelectorAll(".qp-status-pill").forEach(function(b){b.classList.toggle("active",(b.getAttribute("data-status-filter")||"all")===statusFilter);});var lastSeen=Number(localStorage.getItem(SEEN_KEY)||"0")||0;var shown=0,unseen=0,q=searchQ.trim().toLowerCase();document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var isF=!!map[s];if(isF){var ts=Date.parse(card.getAttribute("data-created-at")||"");if(!isNaN(ts)&&ts>lastSeen)unseen++;}var st=(card.getAttribute("data-settlement-status")||"pending").toLowerCase();var lk=card.getAttribute("data-locked")==="1";var stOk=(statusFilter==="all")||(statusFilter==="open"&&st==="pending"&&!lk)||(statusFilter==="hit"&&st==="hit");var qOk=(!q)||(((card.textContent||"")+" "+(card.getAttribute("data-author-name")||"")).toLowerCase().indexOf(q)!==-1);var vis=(!onlyFollowed||isF)&&stOk&&qOk;card.style.display=vis?"":"none";if(vis)shown++;});if(newCntEl)newCntEl.textContent=String(unseen);if(newBadge)newBadge.style.display=(unseen>0&&!onlyFollowed)?"inline-flex":"none";document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});var extraActive=(statusFilter!=="all"||q.length>0);if(emptyEl)emptyEl.style.display=(onlyFollowed&&!extraActive&&shown===0)?"":"none";if(fEmptyEl)fEmptyEl.style.display=(extraActive&&shown===0)?"":"none";}'
-        'if(sInp){sInp.addEventListener("input",function(){searchQ=sInp.value||"";refreshFollowUI();});}'
+        'function syncToMh(){if(!toMhLink)return;var qv=(searchQ||"").trim();toMhLink.href=qv?("/matches#q="+encodeURIComponent(qv)):"/matches";}'
+        'function refreshFollowUI(){var slugs=Object.keys(map);if(cntEl)cntEl.textContent=String(slugs.length);if(fBtn)fBtn.classList.toggle("active",onlyFollowed);document.querySelectorAll(".qp-status-pill").forEach(function(b){b.classList.toggle("active",(b.getAttribute("data-status-filter")||"all")===statusFilter);});var lastSeen=Number(localStorage.getItem(SEEN_KEY)||"0")||0;var shown=0,unseen=0,q=searchQ.trim().toLowerCase();document.querySelectorAll(".qp-pick-card").forEach(function(card){var s=card.getAttribute("data-author-slug")||"";var isF=!!map[s];if(isF){var ts=Date.parse(card.getAttribute("data-created-at")||"");if(!isNaN(ts)&&ts>lastSeen)unseen++;}var st=(card.getAttribute("data-settlement-status")||"pending").toLowerCase();var lk=card.getAttribute("data-locked")==="1";var stOk=(statusFilter==="all")||(statusFilter==="open"&&st==="pending"&&!lk)||(statusFilter==="hit"&&st==="hit");var qOk=(!q)||(((card.textContent||"")+" "+(card.getAttribute("data-author-name")||"")).toLowerCase().indexOf(q)!==-1);var vis=(!onlyFollowed||isF)&&stOk&&qOk;card.style.display=vis?"":"none";if(vis)shown++;});if(newCntEl)newCntEl.textContent=String(unseen);if(newBadge)newBadge.style.display=(unseen>0&&!onlyFollowed)?"inline-flex":"none";document.querySelectorAll(".qp-follow-btn").forEach(function(b){var s=b.getAttribute("data-follow-slug")||"";var on=!!map[s];b.textContent=on?"★ 관심중":"☆ 관심";b.style.borderColor=on?"#ffd166":"";b.style.color=on?"#ffd166":"";});var extraActive=(statusFilter!=="all"||q.length>0);if(emptyEl)emptyEl.style.display=(onlyFollowed&&!extraActive&&shown===0)?"":"none";if(fEmptyEl)fEmptyEl.style.display=(extraActive&&shown===0)?"":"none";syncToMh();}'
+        'if(sInp){try{var hq=(location.hash||"").match(/q=([^&]+)/);var qp=new URLSearchParams(location.search||"").get("q");var initQ=hq?decodeURIComponent(hq[1]):(qp||"");if(initQ&&!sInp.value){sInp.value=initQ;searchQ=initQ;}}catch(e){}sInp.addEventListener("input",function(){searchQ=sInp.value||"";refreshFollowUI();});}'
         'document.addEventListener("click",function(e){var sb=e.target.closest(".qp-status-pill");if(sb){statusFilter=sb.getAttribute("data-status-filter")||"all";refreshFollowUI();return;}var fb=e.target.closest(".qp-follow-btn");if(fb){var s=fb.getAttribute("data-follow-slug"),nm=fb.getAttribute("data-follow-name")||s;if(!s)return;if(map[s])delete map[s];else map[s]=nm;localStorage.setItem(KEY,JSON.stringify(map));refreshFollowUI();return;}if(newBadge&&e.target.closest("#qpFollowNewBadge")){onlyFollowed=true;markSeenNow();if(history.replaceState)history.replaceState(null,"","#followed");refreshFollowUI();return;}if(fBtn&&e.target.closest("#qpFollowFilterBtn")){onlyFollowed=!onlyFollowed;markSeenNow();if(history.replaceState)history.replaceState(null,"",onlyFollowed?"#followed":location.pathname+location.search);refreshFollowUI();}});refreshFollowUI();}catch(e){}})();</script>'
     )
     body = '<div style="margin-bottom:14px"><h1>승부예측 3줄 퀵 픽 라운지</h1><p class="sub">경기별 핵심 근거·변수·최종 승부픽을 3줄로 간결하게 공유하고 팬들과 의견을 나누세요.</p></div>' + _settlement_summary_bar_html() + _match_cards_html(active_lg, hub_pool) + _composer_widget_html(default_league=active_lg or "EPL", prefill_match=prefill, prefill_mkey=prefill_mkey, prefill_kickoff=prefill_kickoff) + _prefill_jump_js(prefill) + f'<nav class="filter-strip" aria-label="리그 필터">{"".join(chips)}</nav>{status_filter_bar}<section aria-label="최신 3줄 퀵 픽 목록">{follow_empty}{filter_empty}{cards}</section>' + follow_js
@@ -1201,7 +1203,10 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     )
     body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + au_filter_bar + "".join(_pick_card_html(p, au_pool) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
-    return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
+    if has_query:
+        return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX})
+    from app import sportiq_seo as _seo_au
+    return _seo_au._weak_etag_response(html_out, request, cache_control="public, max-age=60")
 
 
 @router.api_route("/picks/leaderboard", methods=["GET", "HEAD"])
@@ -1368,7 +1373,24 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     crumbs = _breadcrumbs_ld([("SportIQ", f"{SITE}/"), ("3줄 퀵 픽", f"{SITE}/picks"), (pick["headline"], f"{SITE}{canon_path}")])
     forum_ld = build_discussion_forum_jsonld(pick, comments, author_post_count=author_total)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{pick['headline']} | SportIQ 3줄 퀵 픽", description=desc, robots=INDEX_ROBOTS if indexable else NOINDEX, ld_blocks=[crumbs, forum_ld], body_html=detail_body, og_type="article", og_image=f"{SITE}/og/picks/{pick_id}.png")
-    return HTMLResponse(html_out, headers={"Cache-Control": "public, max-age=30"} if indexable else {"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX})
+    if request.query_params:
+        return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX})
+    norm_for_etag = re.sub(
+        r'"https://schema\.org/ViewAction","userInteractionCount":\d+',
+        '"https://schema.org/ViewAction","userInteractionCount":0',
+        re.sub(r"조회 \d+", "조회 0", html_out),
+    )
+    digest = hashlib.sha1(norm_for_etag.encode("utf-8")).hexdigest()[:16]
+    etag = f'W/"sq-{digest}"'
+    hdrs = {"Cache-Control": "public, max-age=30" if indexable else "private, no-store", "ETag": etag}
+    if not indexable:
+        hdrs["X-Robots-Tag"] = NOINDEX
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if inm:
+        tokens = [t.strip() for t in inm.split(",")]
+        if "*" in tokens or etag in tokens or f'"sq-{digest}"' in tokens:
+            return Response(status_code=304, headers=hdrs)
+    return HTMLResponse(html_out, headers=hdrs)
 
 
 @router.get("/api/picks")

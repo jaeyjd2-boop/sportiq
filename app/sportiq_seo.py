@@ -627,9 +627,12 @@ def seo_livescore_page(request: Request):
 @router.api_route("/standings", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def seo_standings_index_page(request: Request):
     try:
-        return _param_guarded_response(_cached("standings", build_standings_index_html), request)
+        page = _cached("standings", build_standings_index_html)
     except Exception:
-        return _param_guarded_response(_page("/standings", "Standings | SportIQ", SHORT_DESC, "Standings", "<p>Data is temporarily unavailable.</p>"), request)
+        page = _page("/standings", "Standings | SportIQ", SHORT_DESC, "Standings", "<p>Data is temporarily unavailable.</p>")
+    if request and request.query_params:
+        return _param_guarded_response(page, request)
+    return _weak_etag_response(page, request, cache_control="public, max-age=60")
 
 @router.api_route("/standings/{league}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def seo_standings_league_page(league: str, request: Request):
@@ -646,7 +649,7 @@ def seo_standings_league_page(league: str, request: Request):
     page = _cached(f"standings:{slug}", lambda: build_standings_league_html(slug) or "")
     if request and request.query_params:
         return _param_guarded_response(page, request)
-    resp = _response(page)
+    resp = _weak_etag_response(page, request, cache_control="public, max-age=60")
     if f'content="{NOINDEX}"' in page:
         resp.headers["X-Robots-Tag"] = NOINDEX
     return resp

@@ -793,8 +793,45 @@ _TOOL_CARD_STYLE = (
 
 @router.api_route("/tools", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_tools_index(request: Request) -> HTMLResponse:
+    matches_cnt = 0
+    picks_cnt = 0
+    votes_cnt = 0
+    settled_cnt = 0
+    try:
+        rm = collect_honest_real_metrics()
+        picks_cnt = int(rm.get("quick_picks_count") or 0)
+        votes_cnt = int(rm.get("match_votes_count") or 0)
+    except Exception:
+        pass
+    try:
+        matches_cnt = len(list_persisted_matches(limit=120) or [])
+    except Exception:
+        pass
+    try:
+        from app import sportiq_pick_ledger as pl
+        st_data = pl.api_settlement_status()
+        settled_cnt = int(st_data.get("settled_total") or 0)
+    except Exception:
+        pass
+    metrics_banner = (
+        '<section id="toolsLiveMetricsBanner" class="ph-card" '
+        'style="margin:0 0 14px;border-color:#35507a;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px" '
+        'aria-label="실측 검증 현황 요약">'
+        '<div style="font-size:.9rem;color:#d2dae6">'
+        '<strong style="color:#ffd166">📊 SportIQ 실측 검증 지표</strong> · '
+        f'수집 매치 <strong>{matches_cnt}건</strong> · '
+        f'자동 정산 완료 픽 <strong>{settled_cnt}건</strong> · '
+        f'누적 3줄 퀵 픽 <strong>{picks_cnt}건</strong> · '
+        f'실측 팬 투표 <strong>{votes_cnt}표</strong>'
+        '</div>'
+        '<div style="display:flex;flex-wrap:wrap;gap:8px">'
+        '<a class="ph-btn sec" href="/matches" style="min-height:32px;padding:6px 12px;font-size:.84rem">🏟️ 매치 허브</a>'
+        '<a class="ph-btn" href="/leaderboard" style="min-height:32px;padding:6px 12px;font-size:.84rem">🏆 실측 리더보드 바로가기</a>'
+        '</div></section>'
+    )
     body = (
         _TOOL_CARD_STYLE
+        + metrics_banner
         + '<p class="muted">첫 화면에 흩어져 있던 승부예측 계산 도구와 라인업 보드를 독립 페이지로 분리했습니다. 모든 도구는 금전·사행성 요소 없이 순수 경기 지표와 기대승률만 다룹니다.</p>'
         + '<div class="ph-cards">'
         + '<section class="ph-card"><h2>피타고리안 기대승률(WE) 계산기</h2>'
@@ -822,7 +859,9 @@ def page_tools_index(request: Request) -> HTMLResponse:
             "inLanguage": "ko-KR",
         },
     )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 def _clamp_lambda(val: float) -> float:
@@ -1178,7 +1217,9 @@ def page_tools_win_expectancy(request: Request) -> HTMLResponse:
             status_code=200,
             headers={"X-Robots-Tag": seo.NOINDEX},
         )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 @router.api_route("/tools/simulator", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -1333,7 +1374,9 @@ def page_tools_simulator(request: Request) -> HTMLResponse:
             "url": f"{SITE}/tools/simulator",
         },
     )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 @router.api_route("/tools/tactical-board", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -1465,7 +1508,9 @@ def page_tools_tactical_board(request: Request) -> HTMLResponse:
             "url": f"{SITE}/tools/tactical-board",
         },
     )
-    return seo._param_guarded_response(page, request)
+    if request and request.query_params:
+        return seo._param_guarded_response(page, request)
+    return seo._weak_etag_response(page, request, cache_control="public, max-age=60")
 
 
 # ---------------------------------------------------------------------------
@@ -1542,6 +1587,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
         cards = []
         for m in top3:
             mk_s = str(m["match_key"])
+            m_lbl = f"{m['home_team']} vs {m['away_team']}"
             sc = f"{_e(m['home_score'])} : {_e(m['away_score'])}" if (m["home_score"] != "" and m["away_score"] != "") else "vs"
             pcnt = pick_counts.get(mk_s, 0)
             pk_txt = f" · 🎯 픽 {pcnt}건" if pcnt > 0 else ""
@@ -1550,7 +1596,11 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                 f'<p class="muted">{_e(m["league"])} · <span data-mh-status="1">{_e(m["status_text"])}</span></p>'
                 f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} <span data-mh-score="1">{sc}</span> {_e(m["away_team"])}</a></h2>'
                 f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 <span data-mh-votes="1">{int(m["total_votes"])}표</span><span data-mh-picks-card="1">{_e(pk_txt)}</span></p>'
-                f'<p><a class="ph-btn" href="{_e(m["canonical_path"])}">매치 허브 열기</a></p></section>'
+                f'<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
+                f'<a class="ph-btn" href="{_e(m["canonical_path"])}" style="min-height:32px">매치 허브 열기</a>'
+                f'<button type="button" class="ph-btn sec ph-watch-btn" data-watch-mkey="{_e(mk_s)}" data-watch-label="{_e(m_lbl)}" '
+                'style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:5px 11px;font-size:.82rem;box-sizing:border-box">☆ 관심 경기</button>'
+                '</p></section>'
             )
         pin_html = f'<h2>오늘의 핵심 빅매치 3선 매치룸</h2><div class="ph-cards">{"".join(cards)}</div>'
 
@@ -1562,6 +1612,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
         trs = []
         for m in shown:
             mk_s = str(m["match_key"])
+            m_lbl = f"{m['home_team']} vs {m['away_team']}"
             st = str(m.get("state") or "pre").lower()
             sp_raw = str(m.get("sport") or "soccer").lower()
             sp_grp = "soccer" if sp_raw in ("soccer", "football") else (sp_raw if sp_raw in ("basketball", "baseball", "hockey", "volleyball") else "other")
@@ -1575,7 +1626,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             pre_pick_link = ""
             if st == "pre":
                 _p_lg_code = _PICK_LG_MAP_HUB.get(str(m.get("league") or "").strip().lower(), "")
-                _q_pre = {"match": f"{m['home_team']} vs {m['away_team']}", "mkey": mk_s}
+                _q_pre = {"match": m_lbl, "mkey": mk_s}
                 if _p_lg_code:
                     _q_pre["league"] = _p_lg_code
                 pre_pick_link = (
@@ -1584,11 +1635,15 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                     'background:#22262e;border:1px solid #354156;color:#8ec0ff;font-size:.76rem;font-weight:700;text-decoration:none;white-space:nowrap;box-sizing:border-box">'
                     '✍️ 3줄 퀵 픽 쓰기</a>'
                 )
+            watch_row_btn = (
+                f' <button type="button" class="ph-btn sec ph-watch-btn" data-watch-mkey="{_e(mk_s)}" data-watch-label="{_e(m_lbl)}" '
+                'style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:3px 9px;margin-left:6px;font-size:.76rem;white-space:nowrap;box-sizing:border-box">☆ 관심 경기</button>'
+            )
             q_blob = f"{m['league']} {m['home_team']} {m['away_team']}".lower()
             trs.append(
                 f'<tr class="mh-row" data-mkey="{_e(mk_s)}" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
                 f'<td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
-                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}{pre_pick_link}</td>'
+                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}{watch_row_btn}{pre_pick_link}</td>'
                 f'<td class="num" data-mh-score="1">{sc}</td><td class="num" data-mh-votes="1">{int(m["total_votes"])}표</td></tr>'
             )
         filter_bar = (
@@ -1597,29 +1652,40 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             f'<button type="button" class="ph-btn sec" data-mh-state="in" style="min-height:36px;padding:6px 12px">진행 중 ({cnt_in})</button>'
             f'<button type="button" class="ph-btn sec" data-mh-state="pre" style="min-height:36px;padding:6px 12px">예정 ({cnt_pre})</button>'
             f'<button type="button" class="ph-btn sec" data-mh-state="post" style="min-height:36px;padding:6px 12px">종료 ({cnt_post})</button>'
+            '<button type="button" id="mhWatchedFilterBtn" class="ph-btn sec" style="min-height:32px;display:inline-flex;align-items:center;padding:6px 12px;color:#ffd166">★ 관심 경기 (<span id="mhWatchedCnt">0</span>)</button>'
             '<select id="mhSportFilter" aria-label="종목 필터" style="padding:7px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px">'
             '<option value="all">전체 종목</option><option value="soccer">축구</option><option value="basketball">농구</option>'
             '<option value="hockey">아이스하키</option><option value="baseball">야구</option><option value="volleyball">배구</option><option value="other">기타</option>'
             '</select>'
             '<input id="mhSearch" type="search" placeholder="팀명·리그 검색 (예: 리버풀, K리그1)" aria-label="팀명 또는 리그 검색" '
             'style="flex:1;min-width:190px;padding:7px 10px;border-radius:8px;border:1px solid #3a404c;background:#14171c;color:#f6f8fb;font-size:16px" />'
+            '<a id="mhToPicksSearchLink" class="ph-btn sec" href="/picks" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;color:#ffd166;white-space:nowrap;text-decoration:none;box-sizing:border-box">⚡ 3줄 퀵 픽에서 찾기 →</a>'
             '</div>'
+            '<div id="mhWatchedEmptyMsg" class="ph-out" style="display:none;margin:0 0 12px">찜한 관심 경기가 없거나 현재 필터와 일치하는 경기가 없습니다. 각 경기의 <strong>☆ 관심 경기</strong> 버튼을 눌러 찜해 보세요.</div>'
         )
         filter_js = (
             "<script>(function(){"
-            "var curSt='all',spEl=document.getElementById('mhSportFilter'),qEl=document.getElementById('mhSearch');"
+            "var WKEY='sportiq_watched_matches_v1',wMap={};try{wMap=JSON.parse(localStorage.getItem(WKEY)||'{}')||{};}catch(e){wMap={};}"
+            "var curSt='all',onlyWatched=false,spEl=document.getElementById('mhSportFilter'),qEl=document.getElementById('mhSearch'),wBtn=document.getElementById('mhWatchedFilterBtn'),wCntEl=document.getElementById('mhWatchedCnt'),wEmptyEl=document.getElementById('mhWatchedEmptyMsg'),crossLink=document.getElementById('mhToPicksSearchLink');"
             "var rows=Array.prototype.slice.call(document.querySelectorAll('.mh-row'));"
-            "function apply(){var sp=spEl?spEl.value:'all',q=(qEl?qEl.value:'').trim().toLowerCase();"
-            "rows.forEach(function(r){var okSt=(curSt==='all'||r.getAttribute('data-state')===curSt);"
+            "function syncCross(){if(!crossLink)return;var qv=(qEl?qEl.value:'').trim();crossLink.href=qv?('/picks#q='+encodeURIComponent(qv)):'/picks';}"
+            "function syncWatchUI(){var cnt=Object.keys(wMap).length;if(wCntEl)wCntEl.textContent=String(cnt);if(wBtn)wBtn.className=onlyWatched?'ph-btn':'ph-btn sec';document.querySelectorAll('.ph-watch-btn').forEach(function(b){var mk=b.getAttribute('data-watch-mkey')||'';var on=!!wMap[mk];b.textContent=on?'★ 관심중':'☆ 관심 경기';b.style.borderColor=on?'#ffd166':'';b.style.color=on?'#ffd166':'';});}"
+            "function apply(){var sp=spEl?spEl.value:'all',q=(qEl?qEl.value:'').trim().toLowerCase(),shown=0;"
+            "rows.forEach(function(r){var mk=r.getAttribute('data-mkey')||'';var okSt=(curSt==='all'||r.getAttribute('data-state')===curSt);"
             "var okSp=(sp==='all'||r.getAttribute('data-sport')===sp);"
             "var okQ=(!q||(r.getAttribute('data-q')||'').indexOf(q)!==-1);"
-            "r.style.display=(okSt&&okSp&&okQ)?'':'none';});}"
+            "var okW=(!onlyWatched||!!wMap[mk]);"
+            "var vis=(okSt&&okSp&&okQ&&okW);r.style.display=vis?'':'none';if(vis)shown++;});"
+            "if(wEmptyEl)wEmptyEl.style.display=(onlyWatched&&shown===0)?'':'none';syncCross();}"
             "document.querySelectorAll('[data-mh-state]').forEach(function(b){b.addEventListener('click',function(){"
             "curSt=b.getAttribute('data-mh-state')||'all';"
             "document.querySelectorAll('[data-mh-state]').forEach(function(x){x.className='ph-btn sec';});"
             "b.className='ph-btn';apply();});});"
+            "if(wBtn){wBtn.addEventListener('click',function(){onlyWatched=!onlyWatched;syncWatchUI();apply();});}"
+            "document.addEventListener('click',function(e){var wb=e.target.closest('.ph-watch-btn');if(!wb)return;var mk=wb.getAttribute('data-watch-mkey')||'',lb=wb.getAttribute('data-watch-label')||mk;if(!mk)return;if(wMap[mk])delete wMap[mk];else wMap[mk]=lb;try{localStorage.setItem(WKEY,JSON.stringify(wMap));}catch(err){}syncWatchUI();apply();});"
             "if(spEl)spEl.addEventListener('change',apply);"
-            "if(qEl)qEl.addEventListener('input',apply);"
+            "if(qEl){qEl.addEventListener('input',apply);try{var hq=(location.hash||'').match(/q=([^&]+)/);var qp=new URLSearchParams(location.search||'').get('q');var initQ=hq?decodeURIComponent(hq[1]):(qp||'');if(initQ&&!qEl.value)qEl.value=initQ;}catch(e){}}"
+            "syncWatchUI();apply();"
             "var pollTimer=null;"
             "function syncLiveLite(){if(document.visibilityState!=='visible')return;"
             "fetch('/api/pro-hub/matches-live-lite',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){"
@@ -2145,6 +2211,44 @@ def _vote_dist_bar_html(home: str, away: str, vs: Dict[str, int], has_draw: bool
     )
 
 
+_MATCH_LIVE_LOCK = threading.Lock()
+_MATCH_LIVE_TTL = 15.0
+_MATCH_LIVE_CACHE: Dict[Tuple[str, str], Tuple[float, Dict[str, Any]]] = {}
+
+
+@router.get("/api/pro-hub/match-live/{match_slug}")
+def api_match_live_single(match_slug: str) -> Dict[str, Any]:
+    raw_slug = urllib.parse.unquote(match_slug or "").strip()
+    if not raw_slug:
+        raise HTTPException(status_code=404, detail="Match not found")
+    cache_key = (_db_path(), raw_slug)
+    now_m = time.monotonic()
+    with _MATCH_LIVE_LOCK:
+        hit = _MATCH_LIVE_CACHE.get(cache_key)
+        if hit is not None and (now_m - hit[0]) < _MATCH_LIVE_TTL:
+            return hit[1]
+    m = resolve_match_by_slug(raw_slug)
+    if not m:
+        raise HTTPException(status_code=404, detail="Match not found")
+    payload: Dict[str, Any] = {
+        "ok": True,
+        "match_key": str(m.get("match_key") or ""),
+        "slug": str(m.get("slug") or ""),
+        "state": str(m.get("state") or "pre"),
+        "status_text": str(m.get("status_text") or ""),
+        "home_score": str(m.get("home_score") or ""),
+        "away_score": str(m.get("away_score") or ""),
+        "votes": m.get("votes") or {"home": 0, "draw": 0, "away": 0},
+        "total_votes": int(m.get("total_votes") or 0),
+        "updated_at": datetime.now(KST).isoformat(timespec="seconds"),
+    }
+    with _MATCH_LIVE_LOCK:
+        if len(_MATCH_LIVE_CACHE) > 500:
+            _MATCH_LIVE_CACHE.clear()
+        _MATCH_LIVE_CACHE[cache_key] = (time.monotonic(), payload)
+    return payload
+
+
 @router.api_route("/match/{match_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     m = resolve_match_by_slug(match_slug)
@@ -2275,21 +2379,29 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         f"실측 팬 투표 {int(m['total_votes'])}표 참여 중 · 킥오프 {m['kickoff_kst']}\n"
         f"{m['canonical_url']}"
     )
+    match_watch_btn = (
+        f'<button type="button" class="ph-btn sec ph-watch-btn" data-watch-mkey="{_e(m["match_key"])}" '
+        f'data-watch-label="{_e(home)} vs {_e(away)}" '
+        'style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:.84rem;box-sizing:border-box">☆ 관심 경기</button>'
+    )
     match_viral_share = (
         f'<div class="sq-viral-share-bar" data-share-title="{_e(home)} vs {_e(away)} ({_e(league)}) | SportIQ" '
         f'data-share-url="{_e(m["canonical_url"])}" data-share-summary-text="{_e(match_share_summary)}" '
         'style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #2c3038">'
+        f'{match_watch_btn}'
         '<button type="button" class="ph-btn sec" data-share-native="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:.84rem;box-sizing:border-box">📤 공유하기</button>'
         '<button type="button" class="ph-btn sec" data-share-summary="1" style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 12px;font-size:.84rem;box-sizing:border-box">📋 요약+링크 복사</button>'
         '<span class="sq-share-msg muted" role="status" aria-live="polite" style="font-size:.82rem"></span>'
         '</div>'
     )
+    m_state_low = str(m.get("state") or "pre").strip().lower()
+    m_slug_enc = urllib.parse.quote(str(m.get("slug") or ""), safe="-._~")
 
     body = (
         _TOOL_CARD_STYLE
         + '<p><a href="/matches">← 정규 매치 허브 목록</a></p>'
-        + f'<section class="ph-card"><p class="muted">{_e(league)} · {_e(m["status_text"])} · {_e(m["kickoff_kst"])}</p>'
-        + f'<p style="font-size:1.35rem;font-weight:800;margin:.3em 0">{_e(home)} <span style="color:#6cb2ff">{_e(sc)}</span> {_e(away)}</p>'
+        + f'<section class="ph-card"><p class="muted">{_e(league)} · <span id="mdLiveStatus">{_e(m["status_text"])}</span> · {_e(m["kickoff_kst"])}</p>'
+        + f'<p style="font-size:1.35rem;font-weight:800;margin:.3em 0">{_e(home)} <span id="mdLiveScore" style="color:#6cb2ff">{_e(sc)}</span> {_e(away)}</p>'
         + _team_and_standings_links_html(home, away, league)
         + match_viral_share
         + '</section>'
@@ -2331,6 +2443,22 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + "document.querySelectorAll('.sq-viral-share-bar').forEach(function(bar){var msgEl=bar.querySelector('.sq-share-msg'),sUrl=bar.getAttribute('data-share-url')||location.href,sTitle=bar.getAttribute('data-share-title')||document.title,sSum=bar.getAttribute('data-share-summary-text')||sUrl;"
         + "function copyTxt(t,okTxt){function done(){if(msgEl){msgEl.style.color='#4ade80';msgEl.textContent=okTxt;}}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){if(msgEl){msgEl.style.color='#ffd166';msgEl.textContent=sUrl;}});}else{try{var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done();}catch(err){if(msgEl){msgEl.style.color='#ffd166';msgEl.textContent=sUrl;}}}}"
         + "var nb=bar.querySelector('[data-share-native]');if(nb){nb.addEventListener('click',function(){if(navigator.share){navigator.share({title:sTitle,text:sSum,url:sUrl}).catch(function(){});}else{copyTxt(sUrl,'✓ 정규 링크를 클립보드에 복사했습니다.');}});}var sb=bar.querySelector('[data-share-summary]');if(sb){sb.addEventListener('click',function(){copyTxt(sSum,'✓ 3줄 요약과 링크를 클립보드에 복사했습니다.');});}});"
+        + "var WKEY='sportiq_watched_matches_v1',wMap={};try{wMap=JSON.parse(localStorage.getItem(WKEY)||'{}')||{};}catch(e){wMap={};}"
+        + "function syncDetWatch(){document.querySelectorAll('.ph-watch-btn').forEach(function(b){var mk=b.getAttribute('data-watch-mkey')||'';var on=!!wMap[mk];b.textContent=on?'★ 관심중':'☆ 관심 경기';b.style.borderColor=on?'#ffd166':'';b.style.color=on?'#ffd166':'';});}"
+        + "document.querySelectorAll('.ph-watch-btn').forEach(function(b){b.addEventListener('click',function(){var mk=b.getAttribute('data-watch-mkey')||'',lb=b.getAttribute('data-watch-label')||mk;if(!mk)return;if(wMap[mk])delete wMap[mk];else wMap[mk]=lb;try{localStorage.setItem(WKEY,JSON.stringify(wMap));}catch(err){}syncDetWatch();});});syncDetWatch();"
+        + f"var detState='{m_state_low}',detSlug='{m_slug_enc}',detTimer=null;"
+        + "function stopDetPoll(){if(detTimer){clearInterval(detTimer);detTimer=null;}}"
+        + "function pollDet(){if(detState==='post'||document.visibilityState!=='visible')return;"
+        + "fetch('/api/pro-hub/match-live/'+detSlug,{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){"
+        + "if(!d||!d.ok)return;"
+        + "var scTxt=(d.home_score!==''&&d.away_score!=='')?(d.home_score+' : '+d.away_score):'vs';"
+        + "var scEl=document.getElementById('mdLiveScore');if(scEl&&scEl.textContent!==scTxt)scEl.textContent=scTxt;"
+        + "var stEl=document.getElementById('mdLiveStatus');if(stEl&&d.status_text&&stEl.textContent!==d.status_text)stEl.textContent=d.status_text;"
+        + "if(d.votes){var h=document.getElementById('vHome');if(h)h.textContent=d.votes.home;var dr=document.getElementById('vDraw');if(dr)dr.textContent=d.votes.draw;var a=document.getElementById('vAway');if(a)a.textContent=d.votes.away;paintBar(d.votes);}"
+        + "if(d.state){detState=String(d.state).toLowerCase();if(detState==='post')stopDetPoll();}"
+        + "}).catch(function(){});}"
+        + "function startDetPoll(){if(detState==='post'||detTimer)return;detTimer=setInterval(pollDet,25000);}"
+        + "if(detState!=='post'){document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&detState!=='post'){pollDet();startDetPoll();}else{stopDetPoll();}});if(document.visibilityState==='visible')startDetPoll();}"
         + "})();</script>"
     )
     og_img_url = f"{SITE}/og/match/{urllib.parse.quote(m['slug'], safe='')}.png"
