@@ -27579,7 +27579,14 @@ _TEAM_CANON_ALIASES_V4616: Dict[str, str] = {
     "soop": "SOOP 수퍼스", "soop수퍼스": "SOOP 수퍼스", "전남광주soop": "SOOP 수퍼스", "전남광주soop수퍼스": "SOOP 수퍼스", "수퍼스": "SOOP 수퍼스",
     "부산ok저축은행": "OK저축은행", "부산ok저축은행읏맨": "OK저축은행", "busanoksavingsbankokman": "OK저축은행",
     "평택kb손해보험": "KB손해보험", "pyeongtaekkbinsurancestars": "KB손해보험",
-    "bnk": "BNK썸",
+    "bnk": "BNK썸", "부산bnk썸": "BNK썸", "bnksum": "BNK썸", "bnksumw": "BNK썸",
+    "아산우리은행": "우리은행", "우리은행우리won": "우리은행", "아산우리은행우리won": "우리은행",
+    "우리won": "우리은행", "wooriwonw": "우리은행", "hansaewooriw": "우리은행",
+    "인천신한은행": "신한은행", "신한은행에스버드": "신한은행", "인천신한은행에스버드": "신한은행",
+    "에스버드": "신한은행", "sbirdsw": "신한은행", "shinhansbirds": "신한은행",
+    "청주kb스타즈": "KB스타즈", "청주kb국민은행": "KB스타즈", "kb국민은행스타즈": "KB스타즈", "kbstarsw": "KB스타즈",
+    "용인삼성생명": "삼성생명", "삼성생명블루밍스": "삼성생명", "용인삼성생명블루밍스": "삼성생명", "blueminxw": "삼성생명",
+    "부천하나은행": "하나은행", "부천하나원큐": "하나은행", "하나원큐": "하나은행", "hana1qw": "하나은행",
 }
 
 _VLEAGUE_W_TEAM_SET_V4616 = {
@@ -29797,7 +29804,7 @@ def _enhance_kr_live_vleague_v4618(items: List[Dict[str, Any]], now_k: datetime)
             it["state"] = "in"
             it["status_badge"] = "LIVE 경기중"
             if not it.get("period_scores"):
-                it["period_scores"] = "실시간 스코어 연동중"
+                it["period_scores"] = "공식 기록 수신 대기중"
             upgraded_cnt += 1
         elif elapsed_min > max_live_min:
             it["state"] = "post"
@@ -32285,7 +32292,7 @@ def _item_live_priority_key_v4616(it: Dict[str, Any]) -> Tuple[int, int, int, in
     badge_len = len(str(it.get("status_badge") or ""))
     per_len = len(per_str) if has_real_period else 0
     src_tag = str(it.get("_src_v4616") or "")
-    src_rank = 6 if src_tag in ("flashscore_mobi", "apisports") else (4 if src_tag in ("kbl_official", "livescore_pc", "naver_gw", "daum_api", "thesportsdb", "offthefield_kr") else (3 if src_tag in ("daum_ssr", "spojoy", "livescore_mob", "gnews_xml") else (2 if it.get("_espn_verified_v4615") else 1)))
+    src_rank = 7 if src_tag in ("wkbl_live", "kbl_official", "kovo_official") else (6 if src_tag in ("flashscore_mobi", "apisports") else (5 if src_tag == "naver_gw" else (4 if src_tag in ("livescore_pc", "daum_api", "thesportsdb", "offthefield_kr") else (3 if src_tag in ("daum_ssr", "spojoy", "livescore_mob", "gnews_xml") else (2 if it.get("_espn_verified_v4615") else 1)))))
     specific_lg = 0 if str(it.get("league_code") or "").upper() in ("", "SOCCER_ALL", "ETC") else 1
     return (st_rank, tot_sc, has_real_period, specific_lg, src_rank, per_len, badge_len)
 
@@ -33249,6 +33256,41 @@ def _fetch_fsm_kr_jp_fast_v4648(target_k: datetime, date_offset: int) -> List[Di
     return collected
 
 
+def _fetch_domestic_kr_live_v4656(target_k: datetime, date_offset: int) -> List[Dict[str, Any]]:
+    try:
+        from app.domestic_livescore_sync import DOMESTIC_LEAGUE_META, fetch_domestic_realtime_scores
+    except Exception:
+        return []
+    recs = fetch_domestic_realtime_scores(target_k, date_offset=date_offset, timeout=4.0) or []
+    out: List[Dict[str, Any]] = []
+    for rec in recs:
+        lg_code = str(rec.get("league_code") or "").strip().upper()
+        meta = DOMESTIC_LEAGUE_META.get(lg_code)
+        if not meta:
+            continue
+        sp, lg_s, lg_f = meta
+        it = _build_rt_item_v4616(
+            str(rec.get("source") or "wkbl_live"),
+            sp,
+            lg_s,
+            lg_code,
+            lg_f,
+            str(rec.get("state") or "pre"),
+            str(rec.get("status_badge") or "예정"),
+            target_k,
+            str(rec.get("hhmm") or "19:00"),
+            str(rec.get("home") or ""),
+            str(rec.get("away") or ""),
+            int(rec.get("home_score") or 0),
+            int(rec.get("away_score") or 0),
+            period_scores=str(rec.get("period_scores") or ""),
+            venue=str(rec.get("venue") or ""),
+        )
+        if it:
+            out.append(it)
+    return out
+
+
 def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str, Any]]:
     from concurrent.futures import wait as _cf_wait_coord_v4648
     ck = f"{off_i}:{target_k.strftime('%Y%m%d')}"
@@ -33275,6 +33317,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
 
         stage_futs: Dict[str, Any] = {
             "espn_global": _COORD_POOL_V4645.submit(_fetch_espn_global_live_v4616, target_k, off_i),
+            "domestic_kr_live": _COORD_POOL_V4645.submit(_fetch_domestic_kr_live_v4656, target_k, off_i),
         }
         if -2 <= off_i <= 2:
             stage_futs["flashscore_kr_jp"] = _COORD_POOL_V4645.submit(_fetch_fsm_kr_jp_fast_v4648, target_k, off_i)
@@ -33340,6 +33383,13 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
             _merge_and_filter_official_matches_v4616(deduped, expected_mmdd=expected_mmdd, is_today=(off_i == 0)),
             target_k,
         )
+        try:
+            from app.domestic_livescore_sync import apply_domestic_last_known_guard
+            _dom_restored = apply_domestic_last_known_guard(deduped, target_k)
+            if off_i == 0:
+                _LAST_SOURCE_DIAG_V4617["domestic_last_known_restored"] = _dom_restored
+        except Exception:
+            pass
         ord_st_v53 = {"in": 0, "pre": 1, "post": 2}
         deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
         for _d_clean in deduped:
