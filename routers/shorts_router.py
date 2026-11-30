@@ -42,10 +42,25 @@ _WRITE_LOCK = threading.Lock()
 _INITIALIZED_DBS: set = set()
 
 ALLOWED_PATTERNS: Dict[str, str] = {
+    # Soccer
     "wing_cross": "측면 돌파 · 고공 크로스",
     "counter_through": "원터치 스루 · 고속 역습",
     "high_press": "전방 압박 · 빌드업 차단",
     "halfspace_cutback": "하프스페이스 · 컷백 피니시",
+    # Basketball (NBA / WKBL / KBL)
+    "pnr_drive": "탑 픽앤롤 · 페인트존 돌파",
+    "corner_three": "코너 3점슛 · 고각 포물선",
+    "fastbreak_rim": "속공 트랜지션 · 림어택 덩크",
+    # Baseball (KBO / MLB / NPB)
+    "fastball_slug": "직구 공략 · 외야 장타 포물선",
+    "slider_pitch": "바깥쪽 슬라이더 · 삼진 코스",
+    "infield_liner": "강습 라인드라이브 · 내야 관통",
+}
+
+SPORT_PATTERNS: Dict[str, Tuple[str, ...]] = {
+    "soccer": ("wing_cross", "counter_through", "high_press", "halfspace_cutback"),
+    "basketball": ("pnr_drive", "corner_three", "fastbreak_rim"),
+    "baseball": ("fastball_slug", "slider_pitch", "infield_liner"),
 }
 
 ALLOWED_PICKS: Dict[str, str] = {
@@ -152,8 +167,36 @@ def _short_label(team_name: str, default: str) -> str:
     return clean[:5] if clean else default
 
 
-def detect_tactic_pattern(text: str) -> str:
+def detect_sport_skin(league: str = "", sport: str = "") -> str:
+    blob = f"{league or ''} {sport or ''}".strip().lower()
+    if any(k in blob for k in ("nba", "wkbl", "kbl", "wnba", "basketball", "농구", "유로리그")):
+        return "basketball"
+    if any(k in blob for k in ("kbo", "mlb", "npb", "wbc", "baseball", "야구", "한일전", "도쿄돔")):
+        return "baseball"
+    return "soccer"
+
+
+def detect_tactic_pattern(text: str, league: str = "EPL", sport: str = "") -> str:
+    skin = detect_sport_skin(league, sport)
     low = (text or "").lower()
+    if skin == "basketball":
+        if any(k in low for k in ("3점", "외곽", "코너", "슈터", "three", "3pt", "arc")):
+            return "corner_three"
+        if any(k in low for k in ("속공", "덩크", "트랜지션", "림어택", "fastbreak", "dunk")):
+            return "fastbreak_rim"
+        if any(k in low for k in ("픽앤롤", "스크린", "돌파", "페인트", "미스매치", "pnr", "drive")):
+            return "pnr_drive"
+        idx = int(hashlib.sha1(low.encode("utf-8")).hexdigest()[:4], 16) % 3
+        return SPORT_PATTERNS["basketball"][idx]
+    if skin == "baseball":
+        if any(k in low for k in ("슬라이더", "삼진", "투구", "제구", "커브", "포크", "투수", "slider", "strike")):
+            return "slider_pitch"
+        if any(k in low for k in ("내야", "강습", "라인드라이브", "안타", "유격", "liner", "infield")):
+            return "infield_liner"
+        if any(k in low for k in ("홈런", "장타", "직구", "외야", "담장", "타선", "slug", "homer", "fastball")):
+            return "fastball_slug"
+        idx = int(hashlib.sha1(low.encode("utf-8")).hexdigest()[:4], 16) % 3
+        return SPORT_PATTERNS["baseball"][idx]
     if any(k in low for k in ("크로스", "측면", "윙", "오버래핑", "헤더", "사이드", "cross", "wing")):
         return "wing_cross"
     if any(k in low for k in ("역습", "스루", "뒷공간", "속공", "라인브레이킹", "counter", "through")):
@@ -163,7 +206,34 @@ def detect_tactic_pattern(text: str) -> str:
     if any(k in low for k in ("하프스페이스", "컷백", "삼각", "2선", "침투", "박스", "cutback", "halfspace")):
         return "halfspace_cutback"
     idx = int(hashlib.sha1(low.encode("utf-8")).hexdigest()[:4], 16) % 4
-    return ("wing_cross", "counter_through", "high_press", "halfspace_cutback")[idx]
+    return SPORT_PATTERNS["soccer"][idx]
+
+
+def build_tactic_vector(
+    one_liner: str,
+    home_team: str,
+    away_team: str,
+    pick_direction: str = "HOME",
+    *,
+    league: str = "EPL",
+    sport: str = "",
+    pattern: str = "",
+    counter_enabled: bool = False,
+) -> Dict[str, Any]:
+    """Multi-sport (soccer / basketball / baseball) <1ms 3D broadcast keyframe vector generator."""
+    skin = detect_sport_skin(league, sport)
+    valid_pats = SPORT_PATTERNS[skin]
+    req_pat = (pattern or "").strip().lower()
+    pat = req_pat if req_pat in valid_pats else detect_tactic_pattern(one_liner, league=league, sport=sport)
+    return generate_tactical_keyframes(
+        home_team,
+        away_team,
+        pick_direction,
+        pat,
+        counter_enabled=counter_enabled,
+        league=league,
+        sport=sport,
+    )
 
 
 def generate_tactical_keyframes(
@@ -173,9 +243,13 @@ def generate_tactical_keyframes(
     pattern: str,
     *,
     counter_enabled: bool = False,
+    league: str = "EPL",
+    sport: str = "",
 ) -> Dict[str, Any]:
-    """Deterministic <1ms 3D broadcast keyframe generator (4.2s loop, pitch coords X[-52..52], Y[-34..34])."""
-    pat = pattern if pattern in ALLOWED_PATTERNS else "wing_cross"
+    """Deterministic <1ms 3D broadcast keyframe generator (4.2s loop, world coords X[-52..52], Y[-34..34])."""
+    skin = detect_sport_skin(league, sport)
+    valid_pats = SPORT_PATTERNS[skin]
+    pat = pattern if pattern in valid_pats else valid_pats[0]
     direction = (pick_direction or "HOME").upper()
     attack_right = direction != "AWAY"
     sgn = 1.0 if attack_right else -1.0
@@ -195,6 +269,217 @@ def generate_tactical_keyframes(
     def _p(x: float, y: float) -> List[float]:
         return [round(x * sgn, 2), round(y, 2)]
 
+    # ------------------------------------------------------------------
+    # BASKETBALL (NBA / WKBL / KBL): Hardwood court + 3PT high-Z arc / PnR / Fastbreak
+    # ------------------------------------------------------------------
+    if skin == "basketball":
+        rim_x = 45.0
+        if pat == "corner_three":
+            attackers = [
+                {"id": "a1", "role": "PG", "label": f"{atk_short} PG", "path": [[0.0, *_p(-6, 0)], [1.3, *_p(18, -4)], [2.4, *_p(28, -2)], [4.2, *_p(24, -4)]]},
+                {"id": "a2", "role": "SG", "label": f"{atk_short} 슈터", "path": [[0.0, *_p(18, 26)], [1.4, *_p(32, 29)], [2.5, *_p(40, 29)], [4.2, *_p(41, 28)]]},
+                {"id": "a3", "role": "C", "label": f"{atk_short} 빅맨", "path": [[0.0, *_p(12, 6)], [1.6, *_p(26, 2)], [3.2, *_p(36, 4)], [4.2, *_p(39, 3)]]},
+                {"id": "a4", "role": "SF", "label": f"{atk_short} 윙", "path": [[0.0, *_p(14, -22)], [2.0, *_p(30, -25)], [3.5, *_p(38, -24)], [4.2, *_p(38, -22)]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "PG", "label": f"{def_short} 수비", "path": [[0.0, *_p(10, -2)], [1.5, *_p(24, -2)], [3.2, *_p(30, -3)], [4.2, *_p(31, -4)]]},
+                {"id": "d2", "role": "SG", "label": f"{def_short} 클로즈", "path": [[0.0, *_p(26, 18)], [1.8, *_p(34, 21)], [2.9, *_p(38, 25)], [4.2, *_p(39, 25)]]},
+                {"id": "d3", "role": "C", "label": f"{def_short} 림수비", "path": [[0.0, *_p(34, 2)], [1.8, *_p(38, 0)], [3.4, *_p(40, 2)], [4.2, *_p(41, 2)]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 1.35, "from": _p(-6, 0), "to": _p(26, -3), "peak": 1.6, "type": "dribble"},
+                {"t0": 1.35, "t1": 2.25, "from": _p(26, -3), "to": _p(40, 29), "peak": 2.8, "type": "kickout"},
+                {"t0": 2.25, "t1": 3.40, "from": _p(40, 29), "to": _p(rim_x, 0), "peak": 13.8, "type": "three_pt"},
+            ]
+        elif pat == "fastbreak_rim":
+            attackers = [
+                {"id": "a1", "role": "PF", "label": f"{atk_short} 리바운드", "path": [[0.0, *_p(-36, 4)], [1.2, *_p(-24, 2)], [4.2, *_p(-4, 0)]]},
+                {"id": "a2", "role": "PG", "label": f"{atk_short} 속공", "path": [[0.0, *_p(-14, -8)], [1.4, *_p(8, -4)], [2.7, *_p(28, -2)], [4.2, *_p(34, -4)]]},
+                {"id": "a3", "role": "SF", "label": f"{atk_short} 덩커", "path": [[0.0, *_p(-8, 16)], [1.5, *_p(18, 12)], [2.8, *_p(38, 4)], [4.2, *_p(44, 0)]]},
+                {"id": "a4", "role": "SG", "label": f"{atk_short} 트레일", "path": [[0.0, *_p(-20, -18)], [2.2, *_p(14, -18)], [3.6, *_p(28, -16)], [4.2, *_p(32, -14)]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "PG", "label": f"{def_short} 백코트", "path": [[0.0, *_p(2, -4)], [1.8, *_p(22, -2)], [3.3, *_p(35, -3)], [4.2, *_p(38, -4)]]},
+                {"id": "d2", "role": "C", "label": f"{def_short} 추격", "path": [[0.0, *_p(8, 10)], [1.9, *_p(28, 6)], [3.4, *_p(40, 3)], [4.2, *_p(42, 4)]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 1.10, "from": _p(-36, 4), "to": _p(6, -4), "peak": 4.2, "type": "outlet"},
+                {"t0": 1.10, "t1": 2.35, "from": _p(6, -4), "to": _p(36, 4), "peak": 3.4, "type": "alley_oop"},
+                {"t0": 2.35, "t1": 3.40, "from": _p(36, 4), "to": _p(rim_x, 0), "peak": 6.4, "type": "dunk"},
+            ]
+        else:  # pnr_drive
+            attackers = [
+                {"id": "a1", "role": "PG", "label": f"{atk_short} 핸들러", "path": [[0.0, *_p(-4, -2)], [1.4, *_p(16, -6)], [2.6, *_p(32, -3)], [4.2, *_p(41, -1)]]},
+                {"id": "a2", "role": "C", "label": f"{atk_short} 스크린", "path": [[0.0, *_p(14, 6)], [1.3, *_p(15, -1)], [2.6, *_p(30, 5)], [4.2, *_p(39, 3)]]},
+                {"id": "a3", "role": "SG", "label": f"{atk_short} 코너", "path": [[0.0, *_p(28, 28)], [2.0, *_p(36, 28)], [4.2, *_p(38, 27)]]},
+                {"id": "a4", "role": "SF", "label": f"{atk_short} 윙", "path": [[0.0, *_p(24, -26)], [2.0, *_p(34, -26)], [4.2, *_p(36, -24)]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "PG", "label": f"{def_short} 온볼", "path": [[0.0, *_p(8, -2)], [1.4, *_p(18, -2)], [2.8, *_p(28, -5)], [4.2, *_p(34, -6)]]},
+                {"id": "d2", "role": "C", "label": f"{def_short} 드롭", "path": [[0.0, *_p(24, 3)], [1.8, *_p(34, 2)], [3.2, *_p(40, 1)], [4.2, *_p(42, 2)]]},
+                {"id": "d3", "role": "PF", "label": f"{def_short} 헬프", "path": [[0.0, *_p(30, -14)], [2.0, *_p(36, -10)], [3.5, *_p(40, -6)], [4.2, *_p(41, -5)]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 1.35, "from": _p(-4, -2), "to": _p(16, -6), "peak": 1.4, "type": "dribble"},
+                {"t0": 1.35, "t1": 2.65, "from": _p(16, -6), "to": _p(36, -2), "peak": 1.5, "type": "pnr_drive"},
+                {"t0": 2.65, "t1": 3.40, "from": _p(36, -2), "to": _p(rim_x, 0), "peak": 7.4, "type": "floater"},
+            ]
+
+        intercept_pt = _p(14, 2)
+        counter_mid = _p(-16, -6)
+        counter_fin = _p(-36, 2)
+        counter_goal = _p(-rim_x, 0)
+        counter_payload = {
+            "intercept_t": 1.80,
+            "impact_t": 3.55,
+            "interceptor_label": f"{def_short} 스틸",
+            "striker_label": f"{def_short} 속공덩크",
+            "goal_side": "left" if attack_right else "right",
+            "ball": [
+                {"t0": 0.0, "t1": 1.80, "from": ball[0]["from"], "to": intercept_pt, "peak": 1.8, "type": "pass"},
+                {"t0": 1.80, "t1": 2.65, "from": intercept_pt, "to": counter_mid, "peak": 3.8, "type": "steal_outlet"},
+                {"t0": 2.65, "t1": 3.15, "from": counter_mid, "to": counter_fin, "peak": 1.5, "type": "fastbreak"},
+                {"t0": 3.15, "t1": 3.55, "from": counter_fin, "to": counter_goal, "peak": 6.8, "type": "counter_dunk"},
+            ],
+            "counter_runner": {
+                "id": "cr1", "role": "SF", "label": f"{def_short} 속공",
+                "path": [[0.0, *_p(10, -12)], [1.80, *_p(-2, -10)], [2.65, *counter_mid], [3.15, *counter_fin], [4.2, *_p(-42, 0)]],
+            },
+            "interceptor": {
+                "id": "ci1", "role": "PG", "label": f"{def_short} 스틸",
+                "path": [[0.0, *_p(22, 10)], [1.80, *intercept_pt], [2.65, *_p(4, 2)], [4.2, *_p(-8, 0)]],
+            },
+        }
+        return {
+            "sport_skin": "basketball",
+            "league": league,
+            "duration": 4.2,
+            "impact_t": 3.40,
+            "goal_side": "right" if attack_right else "left",
+            "goal_banner": "🏀 SWISH! 3D BASKET!",
+            "counter_banner": "⚡ STEAL & FASTBREAK!",
+            "pattern": pat,
+            "pattern_label": ALLOWED_PATTERNS[pat],
+            "home_team": home_team,
+            "away_team": away_team,
+            "home_color": list(h_col),
+            "away_color": list(a_col),
+            "atk_color": list(atk_col),
+            "def_color": list(def_col),
+            "attackers": attackers,
+            "defenders": defenders,
+            "ball": ball,
+            "counter_mode": bool(counter_enabled),
+            "counter": counter_payload,
+        }
+
+    # ------------------------------------------------------------------
+    # BASEBALL (KBO / MLB / NPB): Infield diamond + Pitch / Homer / Liner trajectories
+    # ------------------------------------------------------------------
+    if skin == "baseball":
+        hp = [0.0, 26.0]
+        mound = [0.0, 4.0]
+        b1 = [24.0, 4.0]
+        b2 = [0.0, -16.0]
+        b3 = [-24.0, 4.0]
+        if pat == "slider_pitch":
+            attackers = [
+                {"id": "a1", "role": "P", "label": f"{atk_short} 선발", "path": [[0.0, 0.0, 4.0], [1.4, 0.0, 5.5], [4.2, 0.0, 4.0]]},
+                {"id": "a2", "role": "C", "label": f"{atk_short} 포수", "path": [[0.0, 0.0, 29.0], [2.4, 3.0, 29.0], [4.2, 3.0, 29.0]]},
+                {"id": "a3", "role": "SS", "label": f"{atk_short} 유격수", "path": [[0.0, -14.0, -8.0], [2.4, -12.0, -6.0], [4.2, -12.0, -6.0]]},
+                {"id": "a4", "role": "CF", "label": f"{atk_short} 중견수", "path": [[0.0, 0.0, -26.0], [2.5, 2.0, -25.0], [4.2, 2.0, -25.0]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "DH", "label": f"{def_short} 중심타자", "path": [[0.0, -3.5, 25.5], [2.2, -2.5, 26.0], [4.2, -3.5, 25.5]]},
+                {"id": "d2", "role": "1B", "label": f"{def_short} 주자", "path": [[0.0, 24.0, 4.0], [2.2, 22.0, 1.0], [4.2, 24.0, 4.0]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 0.85, "from": mound, "to": [0.0, 6.0], "peak": 0.6, "type": "windup"},
+                {"t0": 0.85, "t1": 2.20, "from": [0.0, 6.0], "to": [-1.2, 16.5], "peak": 1.4, "type": "slider_mid"},
+                {"t0": 2.20, "t1": 3.40, "from": [-1.2, 16.5], "to": [3.8, 28.5], "peak": 0.9, "type": "strike_k"},
+            ]
+            goal_banner = "⚾ STRIKEOUT! SLIDER K!"
+        elif pat == "infield_liner":
+            attackers = [
+                {"id": "a1", "role": "DH", "label": f"{atk_short} 타자", "path": [[0.0, -3.0, 25.5], [1.5, -1.0, 25.5], [3.2, 20.0, 8.0], [4.2, 24.0, 4.0]]},
+                {"id": "a2", "role": "R1", "label": f"{atk_short} 1루주자", "path": [[0.0, 24.0, 4.0], [1.6, 18.0, -4.0], [3.4, 2.0, -15.5], [4.2, -6.0, -12.0]]},
+                {"id": "a3", "role": "R2", "label": f"{atk_short} 2루주자", "path": [[0.0, 0.0, -16.0], [1.8, -14.0, -6.0], [3.4, -23.0, 4.0], [4.2, -12.0, 16.0]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "P", "label": f"{def_short} 투수", "path": [[0.0, 0.0, 4.0], [1.5, 0.0, 5.5], [4.2, 0.0, 4.0]]},
+                {"id": "d2", "role": "SS", "label": f"{def_short} 유격수", "path": [[0.0, -13.0, -8.0], [2.4, -18.0, -10.0], [4.2, -20.0, -12.0]]},
+                {"id": "d3", "role": "LF", "label": f"{def_short} 좌익수", "path": [[0.0, -26.0, -24.0], [2.8, -19.0, -22.0], [4.2, -16.0, -21.0]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 1.35, "from": mound, "to": hp, "peak": 0.9, "type": "pitch"},
+                {"t0": 1.35, "t1": 3.40, "from": hp, "to": [-18.0, -24.0], "peak": 1.8, "type": "infield_liner"},
+            ]
+            goal_banner = "⚾ RBI LINER HIT!"
+        else:  # fastball_slug (home run arc)
+            attackers = [
+                {"id": "a1", "role": "4번", "label": f"{atk_short} 거포", "path": [[0.0, -3.0, 25.5], [1.5, -1.0, 25.5], [3.0, 18.0, 10.0], [4.2, 24.0, 4.0]]},
+                {"id": "a2", "role": "R1", "label": f"{atk_short} 주자", "path": [[0.0, 24.0, 4.0], [2.0, 10.0, -10.0], [3.4, -10.0, -10.0], [4.2, -22.0, 3.0]]},
+            ]
+            defenders = [
+                {"id": "d1", "role": "P", "label": f"{def_short} 투수", "path": [[0.0, 0.0, 4.0], [1.4, 0.0, 5.5], [4.2, 0.0, 4.0]]},
+                {"id": "d2", "role": "CF", "label": f"{def_short} 중견수", "path": [[0.0, 2.0, -24.0], [2.4, 14.0, -29.0], [4.2, 22.0, -31.0]]},
+                {"id": "d3", "role": "RF", "label": f"{def_short} 우익수", "path": [[0.0, 24.0, -22.0], [2.6, 30.0, -29.0], [4.2, 34.0, -31.0]]},
+                {"id": "d4", "role": "C", "label": f"{def_short} 포수", "path": [[0.0, 0.0, 29.0], [4.2, 0.0, 29.0]]},
+            ]
+            ball = [
+                {"t0": 0.0, "t1": 1.35, "from": mound, "to": hp, "peak": 1.0, "type": "fastball"},
+                {"t0": 1.35, "t1": 3.40, "from": hp, "to": [30.0, -33.0], "peak": 15.2, "type": "homerun"},
+            ]
+            goal_banner = "⚾ HOME RUN! 담장 너머!"
+
+        intercept_pt = [-12.0, -6.0]
+        counter_payload = {
+            "intercept_t": 1.80,
+            "impact_t": 3.55,
+            "interceptor_label": f"{def_short} 다이빙캐치",
+            "striker_label": f"{def_short} 병살송구",
+            "goal_side": "left",
+            "ball": [
+                {"t0": 0.0, "t1": 1.10, "from": mound, "to": hp, "peak": 1.0, "type": "pitch"},
+                {"t0": 1.10, "t1": 1.80, "from": hp, "to": intercept_pt, "peak": 1.8, "type": "batted"},
+                {"t0": 1.80, "t1": 2.75, "from": intercept_pt, "to": b2, "peak": 2.2, "type": "throw_2b"},
+                {"t0": 2.75, "t1": 3.55, "from": b2, "to": b1, "peak": 2.4, "type": "double_play"},
+            ],
+            "counter_runner": {
+                "id": "cr1", "role": "2B", "label": f"{def_short} 2루수",
+                "path": [[0.0, 12.0, -8.0], [1.80, 4.0, -14.0], [2.75, 0.0, -16.0], [4.2, 4.0, -14.0]],
+            },
+            "interceptor": {
+                "id": "ci1", "role": "SS", "label": f"{def_short} 호수비",
+                "path": [[0.0, -16.0, -8.0], [1.80, *intercept_pt], [2.75, -10.0, -7.0], [4.2, -10.0, -6.0]],
+            },
+        }
+        return {
+            "sport_skin": "baseball",
+            "league": league,
+            "duration": 4.2,
+            "impact_t": 3.40,
+            "goal_side": "right",
+            "goal_banner": goal_banner,
+            "counter_banner": "⚡ 호수비 병살 파훼!",
+            "pattern": pat,
+            "pattern_label": ALLOWED_PATTERNS[pat],
+            "home_team": home_team,
+            "away_team": away_team,
+            "home_color": list(h_col),
+            "away_color": list(a_col),
+            "atk_color": list(atk_col),
+            "def_color": list(def_col),
+            "attackers": attackers,
+            "defenders": defenders,
+            "ball": ball,
+            "counter_mode": bool(counter_enabled),
+            "counter": counter_payload,
+        }
+
+    # ------------------------------------------------------------------
+    # SOCCER (EPL / UCL / KLEAGUE etc.): 38-deg night stadium pitch
+    # ------------------------------------------------------------------
     if pat == "wing_cross":
         attackers = [
             {"id": "a1", "role": "CM", "label": f"{atk_short} 중원", "path": [[0.0, *_p(-12, 4)], [1.4, *_p(2, 6)], [4.2, *_p(14, 4)]]},
@@ -304,9 +589,13 @@ def generate_tactical_keyframes(
     }
 
     return {
+        "sport_skin": "soccer",
+        "league": league,
         "duration": 4.2,
         "impact_t": 3.40,
         "goal_side": "right" if attack_right else "left",
+        "goal_banner": "⚽ TACTICAL GOAL!",
+        "counter_banner": "⚡ COUNTER GOAL!",
         "pattern": pat,
         "pattern_label": ALLOWED_PATTERNS[pat],
         "home_team": home_team,
@@ -599,6 +888,54 @@ def seed_daily_ai_shorts() -> int:
                         ("세리에팬", "반박 역습이 그대로 들어맞았네 ⚡", "#ffd166"),
                     ],
                 },
+                {
+                    "match_id": "seed:nba:celtics-lakers",
+                    "league": "NBA",
+                    "home_team": "보스턴 셀틱스",
+                    "away_team": "LA 레이커스",
+                    "kickoff_at": future_ko_2,
+                    "author": "보스턴하드우드",
+                    "pick_direction": "HOME",
+                    "one_liner": "탑 픽앤롤 돌파 후 코너 3점슛 고각 포물선으로 레이커스 외곽 수비 무너뜨린다",
+                    "headline": "[NBA] 보스턴 셀틱스 vs LA 레이커스 · 코너 3점슛 고각 포물선 공략",
+                    "tactic_pattern": "corner_three",
+                    "counter_author": "",
+                    "counter_liner": "",
+                    "agree_votes": 61,
+                    "disagree_votes": 39,
+                    "fire_count": 88,
+                    "clown_count": 7,
+                    "status": "LIVE",
+                    "final_score": "",
+                    "danmaku": [
+                        ("NBA매니아", "하드우드 3점 아크 고각 포물선 미쳤다 🏀", "#ffd166"),
+                        ("레이커스팬", "스틸 속공 덩크로 바로 반박 걸어야지 ⚡", "#8ec0ff"),
+                    ],
+                },
+                {
+                    "match_id": "seed:kbo:lg-kia",
+                    "league": "KBO",
+                    "home_team": "LG 트윈스",
+                    "away_team": "KIA 타이거즈",
+                    "kickoff_at": future_ko_3,
+                    "author": "잠실타격코치",
+                    "pick_direction": "HOME",
+                    "one_liner": "초구 직구 타이밍 완벽 포착! 우중간 담장 넘기는 외야 장타 포물선으로 기선 제압",
+                    "headline": "[KBO] LG 트윈스 vs KIA 타이거즈 · 직구 공략 외야 장타 포물선",
+                    "tactic_pattern": "fastball_slug",
+                    "counter_author": "",
+                    "counter_liner": "",
+                    "agree_votes": 52,
+                    "disagree_votes": 48,
+                    "fire_count": 74,
+                    "clown_count": 9,
+                    "status": "LIVE",
+                    "final_score": "",
+                    "danmaku": [
+                        ("잠실직관러", "내야 다이아몬드랑 마운드 3D 스킨 진짜 깔끔하네 ⚾", "#8ec0ff"),
+                        ("호랑이군단", "호수비 병살로 반박 모드 가자!", "#fda4af"),
+                    ],
+                },
             ]
             for fc in fallback_cards:
                 if fc["match_id"] in existing_mids:
@@ -609,6 +946,7 @@ def seed_daily_ai_shorts() -> int:
                     fc["pick_direction"],
                     fc["tactic_pattern"],
                     counter_enabled=bool(fc["counter_liner"]),
+                    league=fc["league"],
                 )
                 cur = conn.execute(
                     """
@@ -639,12 +977,135 @@ def seed_daily_ai_shorts() -> int:
     return inserted
 
 
+def _split_matchup_teams(matchup: str) -> Tuple[str, str]:
+    txt = (matchup or "").strip()
+    for sep in (" vs ", " VS ", " v ", " - "):
+        if sep in txt:
+            parts = txt.split(sep, 1)
+            return parts[0].strip(), parts[1].strip()
+    return txt or "홈팀", "원정팀"
+
+
+def seed_auto_analyst_ai_shorts(
+    top_matches: List[Dict[str, Any]],
+    today_kst: str = "",
+    limit: int = 5,
+) -> Dict[str, Any]:
+    """00:00 KST global TOP-20 hook: seeds up to 5 provocative AI sandbag tactical shorts
+    without duplicates for (match_id, today_kst) and pings IndexNow asynchronously."""
+    _ensure_ready()
+    if not top_matches:
+        return {"ok": True, "inserted_count": 0, "inserted_ids": []}
+
+    now_k = _now_kst()
+    day_str = (today_kst or now_k.strftime("%Y-%m-%d")).strip()[:10]
+    now_iso = now_k.isoformat(timespec="seconds")
+    future_ko = (now_k + timedelta(hours=12)).isoformat(timespec="seconds")
+    cap = max(1, min(5, int(limit or 5)))
+
+    provocative_liners = {
+        "soccer": [
+            "라인 올린 수비 뒷공간, 전반 30분 안에 측면 오버래핑 크로스로 뚫린다! 반박 가능?",
+            "전방 압박 트랩 걸리면 빌드업 바로 터진다! 5초 내 컷백 선제골 장담, 반박해 봐!",
+            "중원 원터치 스루패스 한 방에 수비 라인 붕괴 각! 오늘 승부 여기서 갈린다!",
+        ],
+        "basketball": [
+            "탑 픽앤롤 스위칭 미스매치 공략! 코너 3점 폭격으로 4쿼터 승부 가른다! 반박 가능?",
+            "수비 리바운드 직후 속공 림어택 트랜지션 못 막는다! 오늘 외곽 화력 압도 각!",
+        ],
+        "baseball": [
+            "초구 직구 타이밍 완벽 포착! 외야 담장 넘기는 장타로 선발 일찍 강판시킨다! 반박 가능?",
+            "바깥쪽 슬라이더 제구력 완승! 중심타선 삼진 행진으로 마운드 지배 각!",
+        ],
+    }
+
+    inserted_ids: List[int] = []
+    with _db_conn(write=True) as conn:
+        for idx, row in enumerate(top_matches[:cap]):
+            raw_mk = str(row.get("match_key") or row.get("match_id") or "").strip()
+            h_team = str(row.get("home_team") or "").strip()
+            a_team = str(row.get("away_team") or "").strip()
+            if not (h_team and a_team):
+                h_team, a_team = _split_matchup_teams(str(row.get("matchup") or ""))
+            league = str(row.get("league") or "EPL").strip().upper()[:24]
+            sport_raw = str(row.get("sport") or "").strip()
+            if not raw_mk:
+                sig = f"{day_str}|{league}|{h_team}|{a_team}"
+                raw_mk = f"auto:{hashlib.sha1(sig.encode('utf-8')).hexdigest()[:12]}"
+
+            # Deduplicate by (match_id + today_kst date) among AI seeds
+            dup = conn.execute(
+                """
+                SELECT id FROM tactical_shorts
+                WHERE is_ai_seed = 1 AND match_id = ? AND substr(created_at, 1, 10) = ?
+                LIMIT 1
+                """,
+                (raw_mk, day_str),
+            ).fetchone()
+            if dup:
+                continue
+
+            skin = detect_sport_skin(league, sport_raw)
+            liners = provocative_liners.get(skin, provocative_liners["soccer"])
+            one_liner = liners[idx % len(liners)]
+            pick_dir = "HOME" if idx % 2 == 0 else "AWAY"
+            kf = build_tactic_vector(
+                one_liner,
+                h_team,
+                a_team,
+                pick_dir,
+                league=league,
+                sport=sport_raw,
+                counter_enabled=False,
+            )
+            pat = kf["pattern"]
+            headline = f"[{league} AI 샌드백] {h_team} vs {a_team} · {kf['pattern_label']} ({ALLOWED_PICKS[pick_dir]})"
+            cur = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES (?, ?, ?, ?, ?, 'SportIQ AI 샌드백봇', ?, ?, ?, ?, ?, '', '', '', 9, 7, 12, 3, 'LIVE', '', 0, 1, ?)
+                """,
+                (
+                    raw_mk, league, h_team, a_team, future_ko,
+                    pick_dir, one_liner, headline, pat,
+                    json.dumps(kf, ensure_ascii=False), now_iso,
+                ),
+            )
+            sid = int(cur.lastrowid)
+            conn.execute(
+                "INSERT INTO tactical_short_danmaku (short_id, author, message, color, created_at) VALUES (?, ?, ?, ?, ?)",
+                (sid, "AI샌드백봇", f"🤖 00:00 빅매치 도발 픽! {h_team} vs {a_team} 반박 대환영 ⚡", "#ffd166", now_iso),
+            )
+            inserted_ids.append(sid)
+
+    if inserted_ids:
+        _notify_indexnow_async(
+            [f"{SITE}/shorts/{sid}" for sid in inserted_ids]
+            + [f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"]
+        )
+
+    return {
+        "ok": True,
+        "today_kst": day_str,
+        "inserted_count": len(inserted_ids),
+        "inserted_ids": inserted_ids,
+    }
+
+
 def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     d = dict(row)
+    lg = str(d.get("league") or "EPL")
     try:
         kf = json.loads(d.get("keyframes_json") or "{}")
     except Exception:
-        kf = generate_tactical_keyframes(d["home_team"], d["away_team"], d["pick_direction"], d["tactic_pattern"])
+        kf = generate_tactical_keyframes(d["home_team"], d["away_team"], d["pick_direction"], d["tactic_pattern"], league=lg)
+    if isinstance(kf, dict) and not kf.get("sport_skin"):
+        kf["sport_skin"] = detect_sport_skin(lg)
     try:
         ckf = json.loads(d.get("counter_keyframes_json") or "{}") if d.get("counter_keyframes_json") else None
     except Exception:
@@ -657,7 +1118,8 @@ def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, A
     return {
         "id": int(d["id"]),
         "match_id": str(d["match_id"]),
-        "league": str(d["league"]),
+        "league": lg,
+        "sport_skin": str((kf or {}).get("sport_skin") or detect_sport_skin(lg)),
         "home_team": str(d["home_team"]),
         "away_team": str(d["away_team"]),
         "kickoff_at": str(d.get("kickoff_at") or ""),
@@ -1142,6 +1604,116 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
     }
 
 
+def build_wp_shorts_cta_html(
+    match_id: str,
+    home_team: str,
+    away_team: str,
+    short_id: Optional[int] = None,
+    *,
+    league: str = "",
+    headline: str = "",
+) -> str:
+    """Self-contained inline-styled HTML CTA card for WordPress (sport-iq.blog / ergrow.com) preview posts."""
+    target_url = f"{SITE}/shorts/{int(short_id)}" if short_id else f"{SITE}/shorts"
+    skin = detect_sport_skin(league)
+    sport_badge = {"basketball": "🏀 3D 하드우드 전술숏츠", "baseball": "⚾ 3D 다이아몬드 전술숏츠"}.get(
+        skin, "⚽ 3D 브로드캐스트 전술숏츠"
+    )
+    h_esc = html.escape((home_team or "홈팀").strip(), quote=True)
+    a_esc = html.escape((away_team or "원정팀").strip(), quote=True)
+    lg_esc = html.escape((league or "SPORTIQ").strip().upper(), quote=True)
+    hl_esc = html.escape(
+        (headline or f"[{league or 'SPORTIQ'}] {home_team} vs {away_team} 9:16 3D 전술 시뮬레이션").strip(),
+        quote=True,
+    )
+    mid_esc = html.escape((match_id or "").strip(), quote=True)
+    url_esc = html.escape(target_url, quote=True)
+    return (
+        f'<section class="sportiq-wp-shorts-cta" data-match-id="{mid_esc}" '
+        'style="margin:24px 0;padding:18px 20px;border-radius:16px;'
+        'background:linear-gradient(135deg,#0f172a 0%,#172554 58%,#1e293b 100%);'
+        'border:1px solid rgba(56,189,248,0.48);color:#f8fafc;'
+        'font-family:Pretendard,-apple-system,BlinkMacSystemFont,sans-serif;box-sizing:border-box;">'
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">'
+        '<div style="min-width:220px;flex:1 1 260px;">'
+        '<div style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;'
+        'background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.5);'
+        f'color:#7dd3fc;font-size:11.5px;font-weight:800;margin-bottom:8px;">⚡ {sport_badge} · {lg_esc}</div>'
+        f'<h3 style="margin:0 0 6px;font-size:17px;font-weight:900;line-height:1.35;color:#ffffff;">{h_esc} vs {a_esc}</h3>'
+        f'<p style="margin:0;font-size:13px;line-height:1.45;color:#cbd5e1;">{hl_esc}</p>'
+        '</div>'
+        f'<a href="{url_esc}" target="_blank" rel="noopener noreferrer" '
+        'style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;'
+        'padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,#ffd166,#f59e0b);'
+        'color:#111827;font-size:13.5px;font-weight:900;text-decoration:none;white-space:nowrap;'
+        'box-shadow:0 6px 18px rgba(245,158,11,0.32);">🎬 3D 전술 숏츠 보기 &amp; 반박하기 →</a>'
+        '</div></section>'
+    )
+
+
+@router.get("/api/shorts/embed-snippet")
+def api_wp_embed_snippet(
+    match_id: str = "",
+    home_team: str = "",
+    away_team: str = "",
+    league: str = "",
+) -> Dict[str, Any]:
+    """Returns a WordPress-ready 3D Tactical Shorts CTA card snippet for sport-iq.blog / ergrow.com."""
+    _ensure_ready()
+    mid = (match_id or "").strip()
+    h_in = (home_team or "").strip()
+    a_in = (away_team or "").strip()
+    lg_in = (league or "").strip().upper()
+
+    found_row = None
+    with _db_conn(write=False) as conn:
+        if mid:
+            found_row = conn.execute(
+                "SELECT * FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                (mid,),
+            ).fetchone()
+        if not found_row and h_in and a_in:
+            found_row = conn.execute(
+                "SELECT * FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) ORDER BY id DESC LIMIT 1",
+                (h_in, a_in),
+            ).fetchone()
+
+    if found_row:
+        sid = int(found_row["id"])
+        h_out = str(found_row["home_team"])
+        a_out = str(found_row["away_team"])
+        lg_out = str(found_row["league"])
+        hl_out = str(found_row["headline"])
+        mid_out = str(found_row["match_id"])
+    else:
+        sid = None
+        h_out = h_in or "오늘의 빅매치"
+        a_out = a_in or "핵심 대진"
+        lg_out = lg_in or "EPL"
+        hl_out = f"[{lg_out}] {h_out} vs {a_out} — 한 줄 승부예측 3D 전술 시뮬레이션"
+        mid_out = mid
+
+    snippet_html = build_wp_shorts_cta_html(
+        mid_out,
+        h_out,
+        a_out,
+        short_id=sid,
+        league=lg_out,
+        headline=hl_out,
+    )
+    target_url = f"{SITE}/shorts/{sid}" if sid else f"{SITE}/shorts"
+    return {
+        "ok": True,
+        "matched": bool(found_row),
+        "short_id": sid,
+        "match_id": mid_out,
+        "league": lg_out,
+        "sport_skin": detect_sport_skin(lg_out),
+        "target_url": target_url,
+        "html": snippet_html,
+    }
+
+
 @router.post("/api/shorts")
 def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
     _ensure_ready()
@@ -1169,12 +1741,19 @@ def api_create_tactical_short(payload: TacticalShortCreateIn) -> JSONResponse:
         sig = f"{day_s}|{league}|{home}|{away}"
         match_id = f"short:{hashlib.sha1(sig.encode('utf-8')).hexdigest()[:14]}"
 
-    req_pat = (payload.tactic_pattern or "").strip().lower()
-    pattern = req_pat if req_pat in ALLOWED_PATTERNS else detect_tactic_pattern(f"{payload.headline} {one_liner}")
+    kf = build_tactic_vector(
+        f"{payload.headline} {one_liner}",
+        home,
+        away,
+        pick_dir,
+        league=league,
+        pattern=(payload.tactic_pattern or "").strip().lower(),
+        counter_enabled=False,
+    )
+    pattern = kf["pattern"]
     headline = _assert_clean_text(payload.headline, "제목")[:140] if payload.headline.strip() else (
         f"[{league}] {home} vs {away} · {ALLOWED_PATTERNS[pattern]} ({ALLOWED_PICKS[pick_dir]})"
     )
-    kf = generate_tactical_keyframes(home, away, pick_dir, pattern, counter_enabled=False)
     now_iso = _now_kst_iso()
 
     with _db_conn(write=True) as conn:
@@ -1213,11 +1792,13 @@ def api_counter_tactical_short(short_id: int, payload: TacticalCounterIn) -> Dic
         row = conn.execute("SELECT * FROM tactical_shorts WHERE id = ? LIMIT 1", (int(short_id),)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="해당 전술 숏츠를 찾을 수 없습니다.")
-        kf = generate_tactical_keyframes(
+        kf = build_tactic_vector(
+            str(row["one_liner"]),
             str(row["home_team"]),
             str(row["away_team"]),
             str(row["pick_direction"]),
-            str(row["tactic_pattern"]),
+            league=str(row["league"] or "EPL"),
+            pattern=str(row["tactic_pattern"] or ""),
             counter_enabled=True,
         )
         conn.execute(

@@ -1200,8 +1200,25 @@
         </div>
         <div class="sq-two-col">
           <div>
-            <label class="sq-field-label" for="cLeague">리그</label>
-            <input type="text" class="sq-input" id="cLeague" value="EPL" maxlength="24">
+            <label class="sq-field-label" for="cLeague">리그 / 3D 종목 스킨</label>
+            <select class="sq-select" id="cLeague">
+              <optgroup label="⚽ 축구 (3D 잔디 구장)">
+                <option value="EPL">EPL (축구)</option>
+                <option value="UCL">UCL (축구)</option>
+                <option value="KLEAGUE">KLEAGUE (축구)</option>
+                <option value="LALIGA">LALIGA (축구)</option>
+              </optgroup>
+              <optgroup label="🏀 농구 (3D 하드우드 코트)">
+                <option value="NBA">NBA (농구)</option>
+                <option value="WKBL">WKBL (농구)</option>
+                <option value="KBL">KBL (농구)</option>
+              </optgroup>
+              <optgroup label="⚾ 야구 (3D 다이아몬드)">
+                <option value="KBO">KBO (야구)</option>
+                <option value="MLB">MLB (야구)</option>
+                <option value="NPB">NPB (야구)</option>
+              </optgroup>
+            </select>
           </div>
           <div>
             <label class="sq-field-label" for="cAuthor">작성자 닉네임</label>
@@ -1448,6 +1465,8 @@
       if (!item) return;
 
       var st = String(item.status || "LIVE").toUpperCase();
+      var skin = String((item.keyframes && item.keyframes.sport_skin) || item.sport_skin || "soccer");
+      phoneShell.setAttribute("data-sport-skin", skin);
       phoneShell.classList.toggle("status-holy", st === "HOLY_LAND");
       phoneShell.classList.toggle("status-stuffed", st === "STUFFED");
 
@@ -1461,6 +1480,8 @@
       } else {
         badges.push('<span class="sq-badge sq-badge-live">● LIVE 3D</span>');
       }
+      var skinTag = skin === "basketball" ? "🏀 하드우드 3D" : (skin === "baseball" ? "⚾ 다이아몬드 3D" : "⚽ 피치 3D");
+      badges.push('<span class="sq-badge">' + skinTag + '</span>');
       badges.push('<span class="sq-badge">' + esc(item.pattern_label || item.tactic_pattern) + '</span>');
       badges.push('<span class="sq-badge">' + esc(item.pick_label || item.pick_direction) + '</span>');
       if (item.has_counter && state.counterView) {
@@ -1879,7 +1900,227 @@
       ctx.restore();
     }
 
-    function drawBallAndTrail(ballState, isCounter, W, H) {
+    function drawBasketballCourt3D(W, H, t, impactAge, goalSide) {
+      var bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, "#090c16");
+      bgGrad.addColorStop(0.28, "#181d31");
+      bgGrad.addColorStop(0.7, "#111622");
+      bgGrad.addColorStop(1, "#070910");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Indoor arena overhead spotlight halos
+      [0.2, 0.5, 0.8].forEach(function (rx) {
+        var lg = ctx.createRadialGradient(W * rx, H * 0.08, 2, W * rx, H * 0.08, 86);
+        lg.addColorStop(0, "rgba(255, 244, 214, 0.88)");
+        lg.addColorStop(0.35, "rgba(251, 191, 36, 0.22)");
+        lg.addColorStop(1, "rgba(251, 191, 36, 0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(W * rx, H * 0.08, 86, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      function fillPoly(pts, col) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+      function strokePoly(pts, close, col, lw) {
+        ctx.strokeStyle = col || "rgba(255,255,255,0.88)";
+        ctx.lineWidth = lw || 1.6;
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        if (close) ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Outer court apron & alternating hardwood planks
+      fillPoly([[-56, -37], [56, -37], [56, 37], [-56, 37]], "#1b2438");
+      var planks = 12;
+      var pw = 104 / planks;
+      for (var i = 0; i < planks; i++) {
+        var x0 = -52 + i * pw;
+        fillPoly([[x0, -34], [x0 + pw, -34], [x0 + pw, 34], [x0, 34]], i % 2 === 0 ? "#c68b4b" : "#b57a3c");
+      }
+
+      // Paint zones (left & right key)
+      fillPoly([[-52, -12], [-31, -12], [-31, 12], [-52, 12]], "rgba(29, 53, 94, 0.88)");
+      fillPoly([[52, -12], [31, -12], [31, 12], [52, 12]], "rgba(29, 53, 94, 0.88)");
+
+      // Court boundary, halfcourt line, center circle
+      strokePoly([[-52, -34], [52, -34], [52, 34], [-52, 34]], true, "#fff8eb", 2.0);
+      strokePoly([[0, -34], [0, 34]], false, "#fff8eb", 1.6);
+      strokePoly([[-52, -12], [-31, -12], [-31, 12], [-52, 12]], false, "#fff8eb", 1.5);
+      strokePoly([[52, -12], [31, -12], [31, 12], [52, 12]], false, "#fff8eb", 1.5);
+
+      ctx.strokeStyle = "#fff8eb";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (var d = 0; d <= 360; d += 12) {
+        var r = (d * Math.PI) / 180;
+        var cp = project3D(Math.cos(r) * 8.5, Math.sin(r) * 8.5, 0, W, H);
+        if (d === 0) ctx.moveTo(cp.x, cp.y);
+        else ctx.lineTo(cp.x, cp.y);
+      }
+      ctx.stroke();
+
+      // 3-Point Arcs (left & right)
+      [-1, 1].forEach(function (side) {
+        var cx = side * 46;
+        ctx.beginPath();
+        for (var a = -72; a <= 72; a += 6) {
+          var rad = (a * Math.PI) / 180;
+          var px = cx - side * Math.cos(rad) * 28.5;
+          var py = Math.sin(rad) * 28.5;
+          var pr = project3D(px, py, 0, W, H);
+          if (a === -72) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        }
+        ctx.stroke();
+      });
+
+      // 3D Backboards & Rims with swish ripple
+      ["left", "right"].forEach(function (sd) {
+        var sgn = sd === "right" ? 1 : -1;
+        var baseP = project3D(sgn * 50, 0, 0, W, H);
+        var topP = project3D(sgn * 48, 0, 6.2, W, H);
+        var rimP = project3D(sgn * 45, 0, 5.2, W, H);
+        var swish = (goalSide === sd && impactAge >= 0 && impactAge < 1.0)
+          ? Math.sin(impactAge * 30) * Math.exp(-impactAge * 3.5) * 4.2 : 0;
+
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(baseP.x, baseP.y);
+        ctx.lineTo(topP.x, topP.y);
+        ctx.stroke();
+
+        // Glass backboard
+        ctx.fillStyle = "rgba(226, 232, 240, 0.25)";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.rect(topP.x - 10, topP.y - 12, 20, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // Orange hoop rim + swishing net
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(rimP.x, rimP.y, 7.5, 3.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = (goalSide === sd && impactAge >= 0 && impactAge < 0.75) ? "#ffd166" : "rgba(255,255,255,0.72)";
+        ctx.lineWidth = 1.1;
+        for (var n = -2; n <= 2; n++) {
+          ctx.beginPath();
+          ctx.moveTo(rimP.x + n * 2.5, rimP.y + 1);
+          ctx.lineTo(rimP.x + n * 1.6 + swish, rimP.y + 11);
+          ctx.stroke();
+        }
+      });
+    }
+
+    function drawBaseballDiamond3D(W, H, t, impactAge) {
+      var sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#050a16");
+      sky.addColorStop(0.28, "#0f203b");
+      sky.addColorStop(0.7, "#091817");
+      sky.addColorStop(1, "#050910");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Ballpark floodlights
+      [0.16, 0.42, 0.58, 0.84].forEach(function (rx) {
+        var g = ctx.createRadialGradient(W * rx, H * 0.09, 2, W * rx, H * 0.09, 76);
+        g.addColorStop(0, "rgba(255, 252, 238, 0.92)");
+        g.addColorStop(0.3, "rgba(147, 197, 253, 0.28)");
+        g.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(W * rx, H * 0.09, 76, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      function fillPoly(pts, col) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+      function strokePoly(pts, close, col, lw) {
+        ctx.strokeStyle = col || "rgba(255,255,255,0.82)";
+        ctx.lineWidth = lw || 1.6;
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        if (close) ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Outfield grass stripes
+      for (var s = 0; s < 10; s++) {
+        var x0 = -52 + s * 10.4;
+        fillPoly([[x0, -34], [x0 + 10.4, -34], [x0 + 10.4, 34], [x0, 34]], s % 2 === 0 ? "#165432" : "#1d693f");
+      }
+
+      // Outfield warning track & home run fence (122M)
+      fillPoly([[-52, -34], [52, -34], [52, -29], [-52, -29]], "#7c4a27");
+      strokePoly([[-52, -33.5], [52, -33.5]], false, impactAge >= 0 && impactAge < 0.7 ? "#ffd166" : "#38bdf8", 3.0);
+
+      // Infield dirt diamond & inner grass
+      fillPoly([[0, 30], [31, 4], [0, -21], [-31, 4]], "#a86c3e");
+      fillPoly([[0, 22], [20, 4], [0, -13], [-20, 4]], "#1d693f");
+
+      // Pitcher's mound
+      var mP = project3D(0, 4, 0, W, H);
+      ctx.fillStyle = "#b57848";
+      ctx.beginPath();
+      ctx.ellipse(mP.x, mP.y, 13, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(mP.x - 4, mP.y - 1.5, 8, 2.5);
+
+      // Foul lines & basepaths
+      strokePoly([[0, 26], [52, -16]], false, "rgba(255,255,255,0.85)", 1.7);
+      strokePoly([[0, 26], [-52, -16]], false, "rgba(255,255,255,0.85)", 1.7);
+      strokePoly([[0, 26], [24, 4], [0, -16], [-24, 4]], true, "rgba(255,255,255,0.52)", 1.2);
+
+      // Bases (HP, 1B, 2B, 3B)
+      [[0, 26], [24, 4], [0, -16], [-24, 4]].forEach(function (bp) {
+        var pr = project3D(bp[0], bp[1], 0, W, H);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y - 4);
+        ctx.lineTo(pr.x + 5, pr.y);
+        ctx.lineTo(pr.x, pr.y + 4);
+        ctx.lineTo(pr.x - 5, pr.y);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+
+    function drawBallAndTrail(ballState, isCounter, W, H, sportSkin) {
       var pr = project3D(ballState.x, ballState.y, ballState.z, W, H);
       state.trailPoints.push({ x: pr.x, y: pr.y, gx: pr.x, gy: pr.gy });
       if (state.trailPoints.length > 22) state.trailPoints.shift();
@@ -1889,9 +2130,10 @@
           var p0 = state.trailPoints[i - 1];
           var p1 = state.trailPoints[i];
           var alpha = (i / state.trailPoints.length) * 0.82;
-          ctx.strokeStyle = isCounter
-            ? ("rgba(251, 113, 133, " + alpha + ")")
-            : ("rgba(56, 189, 248, " + alpha + ")");
+          var trailRgb = isCounter
+            ? "251, 113, 133"
+            : (sportSkin === "basketball" ? "251, 146, 60" : (sportSkin === "baseball" ? "255, 209, 102" : "56, 189, 248"));
+          ctx.strokeStyle = "rgba(" + trailRgb + ", " + alpha + ")";
           ctx.lineWidth = (i / state.trailPoints.length) * 5.2;
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -1901,7 +2143,7 @@
         }
       }
 
-      var heightFactor = Math.max(0.38, 1 - ballState.z / 14);
+      var heightFactor = Math.max(0.38, 1 - ballState.z / 16);
       var shR = 6.2 * pr.scale * heightFactor;
       ctx.fillStyle = "rgba(0, 0, 0, " + (0.55 * heightFactor) + ")";
       ctx.beginPath();
@@ -1919,25 +2161,26 @@
         ctx.setLineDash([]);
       }
 
-      var br = 5.4 * pr.scale * (1 + ballState.z * 0.035);
+      var baseR = sportSkin === "basketball" ? 6.4 : (sportSkin === "baseball" ? 4.4 : 5.4);
+      var br = baseR * pr.scale * (1 + ballState.z * 0.032);
       var glow = ctx.createRadialGradient(pr.x, pr.y, 1, pr.x, pr.y, br * 2.5);
-      glow.addColorStop(0, isCounter ? "rgba(255, 209, 102, 0.9)" : "rgba(56, 189, 248, 0.85)");
+      glow.addColorStop(0, isCounter ? "rgba(255, 209, 102, 0.9)" : (sportSkin === "basketball" ? "rgba(251, 146, 60, 0.88)" : "rgba(56, 189, 248, 0.85)"));
       glow.addColorStop(1, "rgba(56, 189, 248, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(pr.x, pr.y, br * 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.1;
+      ctx.fillStyle = sportSkin === "basketball" ? "#f97316" : "#ffffff";
+      ctx.strokeStyle = sportSkin === "baseball" ? "#ef4444" : "#0f172a";
+      ctx.lineWidth = sportSkin === "baseball" ? 1.4 : 1.1;
       ctx.beginPath();
       ctx.arc(pr.x, pr.y, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    function drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT) {
+    function drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT, goalBanner, counterBanner) {
       var barW = W - 28;
       var barX = 14;
       var barY = H * 0.72;
@@ -1976,7 +2219,7 @@
         ctx.font = "900 13px Pretendard, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("⚡ 1.8초 인터셉트 역습!", W * 0.5, H * 0.29 + 15);
+        ctx.fillText("⚡ 1.8초 인터셉트 반격!", W * 0.5, H * 0.29 + 15);
         ctx.restore();
       }
 
@@ -1987,13 +2230,13 @@
           ? ("rgba(244, 63, 94, " + (0.92 * gAlpha) + ")")
           : ("rgba(255, 209, 102, " + (0.94 * gAlpha) + ")");
         ctx.beginPath();
-        ctx.roundRect(W * 0.5 - 88, H * 0.35, 176, 34, 17);
+        ctx.roundRect(W * 0.5 - 96, H * 0.35, 192, 34, 17);
         ctx.fill();
         ctx.fillStyle = isCounter ? "#ffffff" : "#111827";
-        ctx.font = "900 15px Pretendard, sans-serif";
+        ctx.font = "900 14.5px Pretendard, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(isCounter ? "⚡ COUNTER GOAL!" : "⚽ TACTICAL GOAL!", W * 0.5, H * 0.35 + 17);
+        ctx.fillText(isCounter ? (counterBanner || "⚡ COUNTER GOAL!") : (goalBanner || "⚽ TACTICAL GOAL!"), W * 0.5, H * 0.35 + 17);
         ctx.restore();
       }
     }
@@ -2012,6 +2255,7 @@
       }
 
       var kf = item.keyframes;
+      var sportSkin = String(kf.sport_skin || item.sport_skin || "soccer");
       var dur = Number(kf.duration || 4.2);
       if (!state.paused) {
         state.simTime += dt;
@@ -2034,14 +2278,20 @@
         ctx.translate(Math.sin(impactAge * 130) * mag, Math.cos(impactAge * 165) * mag);
       }
 
-      drawStadiumAndPitch(W, H, t, impactAge, goalSide);
+      if (sportSkin === "basketball") {
+        drawBasketballCourt3D(W, H, t, impactAge, goalSide);
+      } else if (sportSkin === "baseball") {
+        drawBaseballDiamond3D(W, H, t, impactAge);
+      } else {
+        drawStadiumAndPitch(W, H, t, impactAge, goalSide);
+      }
 
       var drawables = [];
       (kf.attackers || []).forEach(function (pl, i) {
         var pos = samplePath(pl.path, t);
         drawables.push({
           x: pos[0], y: pos[1], label: pl.label, role: pl.role,
-          colors: kf.atk_color, hi: !isCounter && i === 2
+          colors: kf.atk_color, hi: !isCounter && i === 0
         });
       });
       (kf.defenders || []).forEach(function (pl) {
@@ -2085,9 +2335,9 @@
 
       var ballSegs = isCounter ? (counterObj.ball || kf.ball) : kf.ball;
       var ballState = sampleBall(ballSegs, t);
-      drawBallAndTrail(ballState, isCounter, W, H);
+      drawBallAndTrail(ballState, isCounter, W, H, sportSkin);
 
-      drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT);
+      drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT, kf.goal_banner, kf.counter_banner);
       ctx.restore();
 
       requestAnimationFrame(renderFrame);
@@ -2149,17 +2399,88 @@
       if (el) el.classList.remove("open");
     }
 
+    var PATTERN_OPTIONS = {
+      soccer: [
+        ["", "✨ 한줄평 키워드 자동 감지 (축구)"],
+        ["wing_cross", "측면 돌파 · 고공 크로스"],
+        ["counter_through", "원터치 스루 · 고속 역습"],
+        ["high_press", "전방 압박 · 빌드업 차단"],
+        ["halfspace_cutback", "하프스페이스 · 컷백 피니시"]
+      ],
+      basketball: [
+        ["", "✨ 한줄평 키워드 자동 감지 (농구 3D)"],
+        ["pnr_drive", "탑 픽앤롤 · 페인트존 돌파"],
+        ["corner_three", "코너 3점슛 · 고각 포물선"],
+        ["fastbreak_rim", "속공 트랜지션 · 림어택 덩크"]
+      ],
+      baseball: [
+        ["", "✨ 한줄평 키워드 자동 감지 (야구 3D)"],
+        ["fastball_slug", "직구 공략 · 외야 장타 포물선"],
+        ["slider_pitch", "바깥쪽 슬라이더 · 삼진 코스"],
+        ["infield_liner", "강습 라인드라이브 · 내야 관통"]
+      ]
+    };
+
+    function detectClientSkin(lg) {
+      var up = String(lg || "").toUpperCase();
+      if (up === "NBA" || up === "WKBL" || up === "KBL" || up === "WNBA") return "basketball";
+      if (up === "KBO" || up === "MLB" || up === "NPB" || up === "WBC") return "baseball";
+      return "soccer";
+    }
+
+    function syncPatternDropdown(leagueVal) {
+      var patSel = document.getElementById("cPattern");
+      if (!patSel) return;
+      var skin = detectClientSkin(leagueVal);
+      var opts = PATTERN_OPTIONS[skin] || PATTERN_OPTIONS.soccer;
+      patSel.innerHTML = opts.map(function (pair) {
+        return '<option value="' + pair[0] + '">' + pair[1] + '</option>';
+      }).join("");
+    }
+
+    function setLeagueSelectValue(rawLg) {
+      var sel = document.getElementById("cLeague");
+      if (!sel) return;
+      var up = String(rawLg || "EPL").toUpperCase();
+      var hasOpt = Array.from(sel.options).some(function (o) { return o.value === up; });
+      sel.value = hasOpt ? up : "EPL";
+      syncPatternDropdown(sel.value);
+    }
+
     function openCreateModalWithMatch(m) {
       if (m) {
         document.getElementById("cHomeTeam").value = m.home_team || "";
         document.getElementById("cAwayTeam").value = m.away_team || "";
-        document.getElementById("cLeague").value = m.league || "EPL";
+        setLeagueSelectValue(m.league || "EPL");
         document.getElementById("cMatchId").value = m.match_id || "";
         document.getElementById("cKickoffAt").value = m.kickoff_at || "";
+      } else {
+        syncPatternDropdown(document.getElementById("cLeague").value);
       }
       document.getElementById("createFormMsg").textContent = "";
       openModal("createModal");
     }
+
+    document.getElementById("cLeague").addEventListener("change", function (e) {
+      var lg = e.target.value;
+      syncPatternDropdown(lg);
+      var skin = detectClientSkin(lg);
+      if (skin === "basketball") {
+        document.getElementById("cMatchId").value = "";
+        document.getElementById("cKickoffAt").value = "";
+        if (!document.getElementById("cHomeTeam").value || document.getElementById("cHomeTeam").value === "아스널") {
+          document.getElementById("cHomeTeam").value = "보스턴 셀틱스";
+          document.getElementById("cAwayTeam").value = "LA 레이커스";
+        }
+      } else if (skin === "baseball") {
+        document.getElementById("cMatchId").value = "";
+        document.getElementById("cKickoffAt").value = "";
+        if (!document.getElementById("cHomeTeam").value || document.getElementById("cHomeTeam").value === "아스널") {
+          document.getElementById("cHomeTeam").value = "LG 트윈스";
+          document.getElementById("cAwayTeam").value = "KIA 타이거즈";
+        }
+      }
+    });
 
     document.querySelectorAll(".sq-filter-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -2231,7 +2552,7 @@
       if (m) {
         document.getElementById("cHomeTeam").value = m.home_team || "";
         document.getElementById("cAwayTeam").value = m.away_team || "";
-        document.getElementById("cLeague").value = m.league || "EPL";
+        setLeagueSelectValue(m.league || "EPL");
         document.getElementById("cMatchId").value = m.match_id || "";
         document.getElementById("cKickoffAt").value = m.kickoff_at || "";
       }
