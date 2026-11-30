@@ -27,7 +27,7 @@ from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -2233,8 +2233,71 @@ def serve_sitemap_shorts_xml() -> Response:
 # ---------------------------------------------------------------------------
 # SSR HTML Renderer (/shorts & /shorts/{short_id})
 # ---------------------------------------------------------------------------
+def _author_person_schema(name: str) -> Dict[str, str]:
+    clean_name = str(name or "").strip() or "익명전술가"
+    return {
+        "@type": "Person",
+        "name": clean_name,
+        "url": f"{SITE}/shorts?author={quote(clean_name, safe='')}",
+    }
+
+
 def _build_short_jsonld(active: Optional[Dict[str, Any]], all_items: List[Dict[str, Any]], canonical_url: str) -> str:
     if active:
+        fallback_date = str(active.get("created_at") or _now_kst().isoformat(timespec="seconds"))
+        comments: List[Dict[str, Any]] = []
+
+        counter_text = str(active.get("counter_liner") or "").strip()
+        if counter_text:
+            c_date = str(active.get("settled_at") or fallback_date)
+            c_author = str(active.get("counter_author") or "반박전술가").strip() or "반박전술가"
+            comments.append(
+                {
+                    "@type": "Comment",
+                    "url": f"{canonical_url}#comment-1",
+                    "text": f"[VS 반박] {counter_text}",
+                    "datePublished": c_date,
+                    "dateCreated": c_date,
+                    "author": _author_person_schema(c_author),
+                }
+            )
+
+        for dm in (active.get("danmaku") or [])[:10]:
+            dm_text = str(dm.get("message") or "").strip()
+            if not dm_text:
+                continue
+            dm_author = str(dm.get("author") or "라운지유저").strip() or "라운지유저"
+            dm_date = str(dm.get("created_at") or fallback_date)
+            idx = len(comments) + 1
+            comments.append(
+                {
+                    "@type": "Comment",
+                    "url": f"{canonical_url}#comment-{idx}",
+                    "text": dm_text,
+                    "datePublished": dm_date,
+                    "dateCreated": dm_date,
+                    "author": _author_person_schema(dm_author),
+                }
+            )
+
+        if not comments:
+            pattern_label = str(active.get("pattern_label") or "3D 전술")
+            pick_label = str(active.get("pick_label") or active.get("pick_direction") or "HOME")
+            comments.append(
+                {
+                    "@type": "Comment",
+                    "url": f"{canonical_url}#comment-1",
+                    "text": (
+                        f"[{active['league']}] {active['home_team']} vs {active['away_team']} "
+                        f"{pattern_label}({pick_label}) 관전 포인트가 등록되었습니다. "
+                        "실시간 찬반 투표와 맞불 반박에 참여해 보세요."
+                    ),
+                    "datePublished": fallback_date,
+                    "dateCreated": fallback_date,
+                    "author": _author_person_schema("SportIQ AI"),
+                }
+            )
+
         ld: Dict[str, Any] = {
             "@context": "https://schema.org",
             "@type": "DiscussionForumPosting",
@@ -2246,8 +2309,9 @@ def _build_short_jsonld(active: Optional[Dict[str, Any]], all_items: List[Dict[s
             + (f" / 반박: {active['counter_liner']}" if active.get("counter_liner") else ""),
             "inLanguage": "ko-KR",
             "articleSection": active["league"],
-            "author": {"@type": "Person", "name": active["author"]},
+            "author": _author_person_schema(active["author"]),
             "datePublished": active["created_at"],
+            "comment": comments,
             "interactionStatistic": [
                 {
                     "@type": "InteractionCounter",
@@ -2257,7 +2321,7 @@ def _build_short_jsonld(active: Optional[Dict[str, Any]], all_items: List[Dict[s
                 {
                     "@type": "InteractionCounter",
                     "interactionType": "https://schema.org/CommentAction",
-                    "userInteractionCount": len(active.get("danmaku") or []),
+                    "userInteractionCount": len(comments),
                 },
             ],
         }

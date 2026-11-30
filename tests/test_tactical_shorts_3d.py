@@ -799,6 +799,99 @@ class TacticalShorts3DTests(unittest.TestCase):
         r_norm = CLIENT.get("/shorts")
         self.assertEqual(r_norm.headers.get("x-frame-options"), "SAMEORIGIN")
 
+    def test_17_jsonld_discussion_forum_all_green_optional_fields(self) -> None:
+        sr._reset_shorts_rate_limit()
+        future_ko = (datetime.now(KST) + timedelta(hours=7)).isoformat(timespec="seconds")
+
+        def _extract_ld(html_text: str) -> dict:
+            m = re.search(
+                r'<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>',
+                html_text,
+                flags=re.DOTALL,
+            )
+            self.assertIsNotNone(m, "JSON-LD script tag missing")
+            return json.loads(m.group(1))
+
+        # 1. Brand-new short with 0 counters & 0 danmaku still emits valid author.url + fallback Comment
+        r_fresh = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "EPL",
+                "home_team": "리버풀",
+                "away_team": "아스톤 빌라",
+                "kickoff_at": future_ko,
+                "author": "스키마장인",
+                "pick_direction": "HOME",
+                "one_liner": "전방 강한 압박과 빠른 측면 전환으로 주도권 장악",
+            },
+            headers={"X-Forwarded-For": "198.51.100.77"},
+        )
+        self.assertEqual(r_fresh.status_code, 201)
+        fresh_id = int(r_fresh.json()["id"])
+
+        r_fresh_page = CLIENT.get(f"/shorts/{fresh_id}")
+        self.assertEqual(r_fresh_page.status_code, 200)
+        ld_fresh = _extract_ld(r_fresh_page.text)
+        self.assertEqual(ld_fresh["@type"], "DiscussionForumPosting")
+        self.assertEqual(ld_fresh["author"]["@type"], "Person")
+        self.assertEqual(ld_fresh["author"]["name"], "스키마장인")
+        self.assertTrue(ld_fresh["author"]["url"].startswith("https://billnojay.com/shorts?author="))
+        self.assertIsInstance(ld_fresh.get("comment"), list)
+        self.assertGreaterEqual(len(ld_fresh["comment"]), 1)
+        c0 = ld_fresh["comment"][0]
+        self.assertEqual(c0["@type"], "Comment")
+        self.assertTrue(c0["url"].startswith(f"https://billnojay.com/shorts/{fresh_id}#comment-"))
+        self.assertTrue(bool(c0["text"]))
+        self.assertTrue(bool(c0["datePublished"]))
+        self.assertTrue(bool(c0["dateCreated"]))
+        self.assertEqual(c0["author"]["@type"], "Person")
+        self.assertEqual(c0["author"]["name"], "SportIQ AI")
+        self.assertTrue(c0["author"]["url"].startswith("https://billnojay.com/shorts?author="))
+
+        # 2. After adding VS COUNTER + danmaku, both appear in JSON-LD comment[] with author.url
+        r_cnt = CLIENT.post(
+            f"/api/shorts/{fresh_id}/counter",
+            json={
+                "counter_author": "맞불반박러",
+                "counter_liner": "빌라의 오프사이드 트랩과 역습 라인이 오히려 우세",
+            },
+            headers={"X-Forwarded-For": "198.51.100.78"},
+        )
+        self.assertEqual(r_cnt.status_code, 200)
+        r_dm = CLIENT.post(
+            f"/api/shorts/{fresh_id}/danmaku",
+            json={"author": "탄막유저", "message": "후반 교체 카드가 승부처입니다"},
+        )
+        self.assertEqual(r_dm.status_code, 201)
+
+        r_rich_page = CLIENT.get(f"/shorts/{fresh_id}")
+        self.assertEqual(r_rich_page.status_code, 200)
+        ld_rich = _extract_ld(r_rich_page.text)
+        comments = ld_rich.get("comment") or []
+        self.assertGreaterEqual(len(comments), 2)
+        joined_texts = " ".join(str(c.get("text") or "") for c in comments)
+        self.assertIn("[VS 반박]", joined_texts)
+        self.assertIn("후반 교체 카드가 승부처입니다", joined_texts)
+        for c in comments:
+            self.assertEqual(c["@type"], "Comment")
+            self.assertTrue(c["url"].startswith(f"https://billnojay.com/shorts/{fresh_id}#comment-"))
+            self.assertTrue(bool(c["datePublished"]))
+            self.assertTrue(bool(c["dateCreated"]))
+            self.assertEqual(c["author"]["@type"], "Person")
+            self.assertTrue(bool(c["author"]["name"]))
+            self.assertTrue(c["author"]["url"].startswith("https://billnojay.com/shorts?author="))
+
+        # 3. Hub /shorts also emits All-Green author.url + comment[] with zero forbidden terms
+        r_hub = CLIENT.get("/shorts")
+        self.assertEqual(r_hub.status_code, 200)
+        ld_hub = _extract_ld(r_hub.text)
+        self.assertEqual(ld_hub["@type"], "DiscussionForumPosting")
+        self.assertTrue(ld_hub["author"]["url"].startswith("https://billnojay.com/shorts?author="))
+        self.assertGreaterEqual(len(ld_hub.get("comment") or []), 1)
+        hub_ld_str = json.dumps(ld_hub, ensure_ascii=False).lower()
+        for bad in _FORBIDDEN_CHECK:
+            self.assertNotIn(bad, hub_ld_str)
+
 
 if __name__ == "__main__":
     unittest.main()
