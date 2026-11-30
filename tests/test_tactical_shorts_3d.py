@@ -513,7 +513,8 @@ class TacticalShorts3DTests(unittest.TestCase):
             short_id=77,
             league="EPL",
         )
-        self.assertIn('href="https://billnojay.com/shorts/77"', html_card)
+        self.assertIn("https://billnojay.com/shorts/77?", html_card)
+        self.assertIn("match_id=wp%3Aepl%3Aarsenal-chelsea", html_card)
         self.assertIn("sportiq-wp-shorts-cta", html_card)
         for bad in _FORBIDDEN_CHECK:
             self.assertNotIn(bad, html_card.lower())
@@ -527,7 +528,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(d_hit["sport_skin"], "basketball")
         self.assertIn(f"https://billnojay.com/shorts/{d_hit['short_id']}", d_hit["html"])
 
-        # Fallback lookup when match_id has no short yet -> links cleanly to /shorts
+        # Fallback lookup when match_id has no short yet -> links cleanly to /shorts with deep-link params
         r_fb = CLIENT.get(
             "/api/shorts/embed-snippet",
             params={"match_id": "wp:unmatched:999", "home_team": "한화 이글스", "away_team": "롯데 자이언츠", "league": "KBO"},
@@ -537,9 +538,103 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertTrue(d_fb["ok"])
         self.assertFalse(d_fb["matched"])
         self.assertIsNone(d_fb["short_id"])
-        self.assertEqual(d_fb["target_url"], "https://billnojay.com/shorts")
+        self.assertTrue(d_fb["target_url"].startswith("https://billnojay.com/shorts?"))
+        self.assertIn("match_id=wp%3Aunmatched%3A999", d_fb["target_url"])
+        self.assertIn("league=KBO", d_fb["target_url"])
         self.assertEqual(d_fb["sport_skin"], "baseball")
-        self.assertIn('href="https://billnojay.com/shorts"', d_fb["html"])
+        self.assertIn("https://billnojay.com/shorts?", d_fb["html"])
+
+    def test_12_deeplink_query_focus_and_prefill_payload(self) -> None:
+        # 1. Existing match_id focuses matched short on SSR
+        r_matched = CLIENT.get("/shorts", params={"match_id": "seed:nba:celtics-lakers"})
+        self.assertEqual(r_matched.status_code, 200)
+        self.assertIn('"matched":true', r_matched.text)
+        self.assertIn("보스턴 셀틱스", r_matched.text)
+
+        # 2. Unmatched match passes deeplink params for instant creation modal prefill
+        r_new = CLIENT.get(
+            "/shorts",
+            params={"match_id": "dl:new:nba-1", "league": "NBA", "home": "골든스테이트", "away": "덴버"},
+        )
+        self.assertEqual(r_new.status_code, 200)
+        self.assertIn('"matched":false', r_new.text)
+        self.assertIn("dl:new:nba-1", r_new.text)
+        self.assertIn("골든스테이트", r_new.text)
+        self.assertIn("handleIncomingDeepLink", r_new.text)
+
+    def test_13_viral_dynamic_og_meta_with_icon_votes_and_status(self) -> None:
+        # Locate seeded HOLY_LAND soccer short & LIVE NBA short
+        all_items = sr.list_tactical_shorts(status="ALL", limit=50)
+        holy_item = next(it for it in all_items if it["status"] == "HOLY_LAND")
+        nba_item = next(it for it in all_items if it["sport_skin"] == "basketball")
+
+        r_holy = CLIENT.get(f"/shorts/{holy_item['id']}")
+        self.assertEqual(r_holy.status_code, 200)
+        h_html = r_holy.text
+        self.assertIn('property="og:type" content="article"', h_html)
+        self.assertIn('name="twitter:card" content="summary_large_image"', h_html)
+        self.assertIn("[👑성지 등극 +100P]", h_html)
+        self.assertIn("찬성 ", h_html)
+        self.assertIn("% vs 반박 ", h_html)
+        self.assertIn("⚽", h_html)
+
+        r_nba = CLIENT.get(f"/shorts/{nba_item['id']}")
+        self.assertEqual(r_nba.status_code, 200)
+        self.assertIn("🏀", r_nba.text)
+        self.assertIn("찬성 ", r_nba.text)
+
+    def test_14_wp_auto_cta_append_dedup_and_api_enrich(self) -> None:
+        base_body = "<article><p>프리뷰 핵심 전력 분석 본문입니다.</p></article>"
+        enriched = sr.append_wp_shorts_cta_to_body(
+            base_body,
+            "seed:nba:celtics-lakers",
+            "보스턴 셀틱스",
+            "LA 레이커스",
+            league="NBA",
+        )
+        self.assertIn("sportiq-wp-shorts-cta", enriched)
+        self.assertIn("match_id=seed%3Anba%3Aceltics-lakers", enriched)
+        self.assertIn("league=NBA", enriched)
+
+        # Idempotent: calling twice never duplicates banner
+        enriched_twice = sr.append_wp_shorts_cta_to_body(
+            enriched,
+            "seed:nba:celtics-lakers",
+            "보스턴 셀틱스",
+            "LA 레이커스",
+            league="NBA",
+        )
+        self.assertEqual(enriched_twice.count("sportiq-wp-shorts-cta"), 1)
+
+        # Option flag disabled leaves body untouched
+        untouched = sr.append_wp_shorts_cta_to_body(
+            base_body,
+            "seed:nba:celtics-lakers",
+            "보스턴 셀틱스",
+            "LA 레이커스",
+            league="NBA",
+            enabled=False,
+        )
+        self.assertEqual(untouched, base_body)
+
+        # REST API POST /api/shorts/wp-enrich
+        r_api = CLIENT.post(
+            "/api/shorts/wp-enrich",
+            json={
+                "body_html": base_body,
+                "match_id": "wp:kbo:lg-doosan",
+                "home_team": "LG 트윈스",
+                "away_team": "두산 베어스",
+                "league": "KBO",
+                "include_shorts_cta": True,
+            },
+        )
+        self.assertEqual(r_api.status_code, 200)
+        d_api = r_api.json()
+        self.assertTrue(d_api["ok"])
+        self.assertTrue(d_api["cta_appended"])
+        self.assertIn("league=KBO", d_api["body_html"])
+        self.assertIn("sportiq-wp-shorts-cta", d_api["body_html"])
 
 
 if __name__ == "__main__":
