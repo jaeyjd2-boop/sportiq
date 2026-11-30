@@ -1,972 +1,2373 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>{{ meta_title }}</title>
-  <meta name="description" content="{{ meta_desc }}" />
-  <link rel="canonical" href="{{ canonical_url }}" />
-
-  <!-- OpenGraph / Kakao / Community Share -->
-  <meta property="og:type" content="article" />
-  <meta property="og:site_name" content="SportIQ · 9:16 AI 전술 숏츠" />
-  <meta property="og:title" content="{{ meta_title }}" />
-  <meta property="og:description" content="{{ meta_desc }}" />
-  <meta property="og:url" content="{{ canonical_url }}" />
-
-  {% if json_ld_str and json_ld_str != '{}' %}
-  <script type="application/ld+json">{{ json_ld_str | safe }}</script>
-  {% endif %}
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>__OG_TITLE__</title>
+  <meta name="description" content="__OG_DESC__">
+  <link rel="canonical" href="__CANONICAL_URL__">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SportIQ">
+  <meta property="og:title" content="__OG_TITLE__">
+  <meta property="og:description" content="__OG_DESC__">
+  <meta property="og:url" content="__CANONICAL_URL__">
+  <meta property="og:image" content="__OG_IMAGE__">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="__OG_TITLE__">
+  <meta name="twitter:description" content="__OG_DESC__">
+  <meta name="twitter:image" content="__OG_IMAGE__">
+  <script type="application/ld+json">__JSON_LD__</script>
   <style>
     :root {
-      --bg-deep: #050811;
-      --panel: rgba(13, 19, 34, 0.86);
-      --border: rgba(255, 255, 255, 0.12);
-      --cyan: #00f0ff;
-      --lime: #39ff88;
-      --crimson: #ff3358;
-      --gold: #ffcc33;
-      --text-main: #f8fafc;
-      --text-sub: #94a3b8;
+      --bg-deep: #0b0f17;
+      --bg-panel: #131926;
+      --bg-card: #1a2233;
+      --border: #28354d;
+      --text-main: #f4f7fb;
+      --text-sub: #9fb0c7;
+      --accent: #539bf5;
+      --accent-glow: rgba(83, 155, 245, 0.35);
+      --gold: #ffd166;
+      --gold-glow: rgba(255, 209, 102, 0.48);
+      --danger: #f43f5e;
+      --danger-glow: rgba(244, 63, 94, 0.45);
+      --cyan: #38bdf8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: radial-gradient(circle at 50% 15%, #101c38 0%, var
-# 1. 프로젝트 폴더 이동 및 templates 디렉터리 보장
-Set-Location "C:\Projects\sportiq"
-New-Item -ItemType Directory -Force -Path "templates" | Out-Null
 
-# 2. templates\shorts.html 생성 (백엔드 SSR + 실시간 API + 38도 3D 브로드캐스트 물리 엔진 완비)
-$shortsHtml = @'
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>{{ meta_title }}</title>
-  <meta name="description" content="{{ meta_desc }}" />
-  <link rel="canonical" href="{{ canonical_url }}" />
-
-  <!-- OpenGraph / Kakao / Community Share -->
-  <meta property="og:type" content="article" />
-  <meta property="og:site_name" content="SportIQ · 9:16 AI 전술 숏츠" />
-  <meta property="og:title" content="{{ meta_title }}" />
-  <meta property="og:description" content="{{ meta_desc }}" />
-  <meta property="og:url" content="{{ canonical_url }}" />
-
-  {% if json_ld_str and json_ld_str != '{}' %}
-  <script type="application/ld+json">{{ json_ld_str | safe }}</script>
-  {% endif %}
-
-  <style>
-    :root {
-      --bg-deep: #050811;
-      --panel: rgba(13, 19, 34, 0.86);
-      --border: rgba(255, 255, 255, 0.12);
-      --cyan: #00f0ff;
-      --lime: #39ff88;
-      --crimson: #ff3358;
-      --gold: #ffcc33;
-      --text-main: #f8fafc;
-      --text-sub: #94a3b8;
+    *, *::before, *::after {
+      box-sizing: border-box;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: radial-gradient(circle at 50% 15%, #101c38 0%, var(--bg-deep) 70%);
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      background: radial-gradient(circle at 50% 0%, #152238 0%, #0b0f17 65%);
       color: var(--text-main);
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    @supports (overflow-x: clip) {
+      html, body { overflow-x: clip; }
     }
 
-    /* Desktop 3-Column + Mobile 390x844 Fullscreen Shell */
-    .lounge-shell {
-      display: flex; justify-content: center; align-items: center;
-      width: 100%; height: 100dvh; gap: 24px; padding: 0 16px;
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+
+    /* Top Broadcast Header */
+    .sq-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
     }
-    .side-wing {
-      display: none; width: 290px; background: var(--panel);
-      border: 1px solid var(--border); border-radius: 20px; padding: 20px;
-      backdrop-filter: blur(16px); box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+
+    .sq-topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
-    @media (min-width: 1120px) {
-      .side-wing { display: flex; flex-direction: column; gap: 14px; }
+
+    .sq-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
     }
-    .wing-title { font-size: 14px; font-weight: 800; color: var(--cyan); letter-spacing: -0.3px; display: flex; align-items: center; gap: 6px; }
-    .wing-card {
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; padding: 12px; font-size: 13px; line-height: 1.5; color: #cbd5e1;
+
+    .sq-back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #1a2233;
+      border: 1px solid var(--border);
+      color: #cfe0f5;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
-    .out-banner {
-      display: flex; align-items: center; justify-content: space-between;
-      text-decoration: none; color: #fff; font-weight: 800; font-size: 13px;
-      padding: 12px 14px; border-radius: 12px;
-      background: linear-gradient(135deg, #2563eb, #7c3aed);
-      box-shadow: 0 8px 20px rgba(99,102,241,0.35);
+    .sq-back-link:hover {
+      background: #23304a;
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .sq-title-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .sq-new-tag {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #539bf5, #38bdf8);
+      color: #09101c;
+    }
+
+    .sq-filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+    .sq-filter-tabs::-webkit-scrollbar { display: none; }
+
+    .sq-filter-btn {
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #141c2c;
+      color: var(--text-sub);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .sq-filter-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b101b;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .sq-filter-btn[data-filter="HOLY_LAND"].active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #14161b;
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+    .sq-filter-btn[data-filter="STUFFED"].active {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      box-shadow: 0 0 14px var(--danger-glow);
+    }
+
+    .sq-create-top-btn {
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      color: #14161b;
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    }
+
+    /* Live Score Mini Ticker */
+    .sq-ticker-strip {
+      border-top: 1px solid rgba(40, 53, 77, 0.7);
+      background: #0e1420;
+      overflow: hidden;
+      height: 32px;
+      display: flex;
+      align-items: center;
+    }
+    .sq-ticker-label {
+      flex-shrink: 0;
+      padding: 0 12px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #38bdf8;
+      background: #141d2e;
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      border-right: 1px solid var(--border);
+      z-index: 2;
+    }
+    .sq-ticker-track-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      min-width: 0;
+      padding-left: 10px;
+    }
+    .sq-ticker-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 20px;
+      padding-left: 4px;
+      white-space: nowrap;
+      animation: sqTickerScroll 34s linear infinite;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .sq-ticker-track:hover { animation-play-state: paused; }
+    .sq-ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sq-ticker-lg {
+      color: #8ec0ff;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .sq-ticker-sc {
+      color: #ffd166;
+      font-weight: 900;
+    }
+    @keyframes sqTickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Main 3-Column Desktop Layout */
+    .sq-layout {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 16px 24px;
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 310px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .sq-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .sq-panel {
+      background: rgba(19, 25, 38, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .sq-panel-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: #ffffff;
+    }
+    .sq-panel-sub {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .sq-match-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 410px;
+      overflow-y: auto;
+    }
+    .sq-match-row {
+      background: #182235;
+      border: 1px solid #26344f;
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sq-match-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #8ec0ff;
+      font-weight: 800;
+    }
+    .sq-match-teams {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .sq-match-btn {
+      align-self: flex-start;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(83, 155, 245, 0.45);
+      background: rgba(83, 155, 245, 0.14);
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .sq-match-btn:hover {
+      background: var(--accent);
+      color: #0b101b;
+    }
+
+    .sq-pattern-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .sq-pattern-chip {
+      background: #172033;
+      border: 1px solid #27344d;
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #d6e2f2;
+    }
+    .sq-pattern-chip strong {
+      display: block;
+      color: #ffd166;
+      font-size: 11px;
+      margin-bottom: 2px;
     }
 
     /* Center 9:16 Stage */
-    .stage-wrap {
-      position: relative; width: 100%; max-width: 430px; height: 100dvh;
-      background: #070b14; overflow: hidden;
-      display: flex; flex-direction: column;
-    }
-    @media (min-width: 600px) {
-      .stage-wrap {
-        height: min(92dvh, 860px); border-radius: 28px;
-        border: 1px solid rgba(255,255,255,0.16);
-        box-shadow: 0 24px 80px rgba(0,0,0,0.85);
-      }
+    .sq-stage-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      position: relative;
     }
 
-    /* Top Nav + Filter Tabs */
-    .top-hud {
-      position: absolute; top: 0; left: 0; right: 0; z-index: 30;
-      padding: 12px 14px 8px;
-      background: linear-gradient(180deg, rgba(4,7,15,0.92) 0%, rgba(4,7,15,0.55) 72%, transparent 100%);
-    }
-    .hud-row1 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-    .back-btn {
-      text-decoration: none; color: #e2e8f0; font-size: 12px; font-weight: 700;
-      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
-      padding: 6px 11px; border-radius: 999px; backdrop-filter: blur(8px);
-    }
-    .live-pill {
-      font-size: 11px; font-weight: 800; color: var(--lime);
-      background: rgba(57,255,136,0.12); border: 1px solid rgba(57,255,136,0.35);
-      padding: 5px 10px; border-radius: 999px; display: flex; align-items: center; gap: 5px;
-    }
-    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: blink 1.1s infinite; }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-    .filter-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-    .filter-tabs::-webkit-scrollbar { display: none; }
-    .tab-chip {
-      border: 1px solid rgba(255,255,255,0.15); background: rgba(15,23,42,0.72);
-      color: #cbd5e1; font-size: 12px; font-weight: 700; padding: 6px 12px;
-      border-radius: 999px; cursor: pointer; white-space: nowrap; transition: 0.18s;
-    }
-    .tab-chip.active { background: var(--cyan); color: #041019; border-color: var(--cyan); font-weight: 900; }
-
-    /* Snap Vertical Feed */
-    .shorts-feed {
-      flex: 1; width: 100%; height: 100%;
-      overflow-y: scroll; scroll-snap-type: y mandatory;
-      scrollbar-width: none; position: relative;
-    }
-    .shorts-feed::-webkit-scrollbar { display: none; }
-
-    .short-slide {
-      position: relative; width: 100%; height: 100%;
-      scroll-snap-align: start; scroll-snap-stop: always;
-      overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
-      background: radial-gradient(ellipse at 50% 22%, #13294b 0%, #060a13 72%);
-    }
-    .short-slide.holy-card { box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 42px rgba(255,204,51,0.32); }
-    .short-slide.shaking { animation: impactShake 0.2s linear; }
-    @keyframes impactShake {
-      0% { transform: translate(0,0); }
-      25% { transform: translate(-4px, 3px); }
-      50% { transform: translate(4px, -3px); }
-      75% { transform: translate(-3px, -2px); }
-      100% { transform: translate(0,0); }
+    .sq-phone-shell {
+      position: relative;
+      width: min(100%, 428px);
+      height: calc(100vh - 148px);
+      min-height: 580px;
+      max-height: 760px;
+      aspect-ratio: 9 / 16;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #080d16;
+      border: 2px solid #2a3954;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      user-select: none;
     }
 
-    /* Fullscreen 3D Pitch Canvas */
-    .pitch-canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
+    .sq-phone-shell.status-holy {
+      border: 2.5px solid #ffd166;
+      box-shadow: 0 0 32px rgba(255, 209, 102, 0.42), 0 20px 55px rgba(0, 0, 0, 0.7);
+    }
+    .sq-phone-shell.status-stuffed {
+      border: 2.5px solid #f43f5e;
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.36), 0 20px 55px rgba(0, 0, 0, 0.7);
     }
 
-    /* Live Danmaku Marquee */
-    .danmaku-lane {
-      position: absolute; top: 90px; left: 0; right: 0; height: 54px;
-      z-index: 15; overflow: hidden; pointer-events: none;
-    }
-    .danmaku-item {
-      position: absolute; white-space: nowrap; font-size: 12px; font-weight: 700;
-      color: #fff; background: rgba(6,12,24,0.72); border: 1px solid rgba(0,240,255,0.32);
-      padding: 4px 10px; border-radius: 999px; text-shadow: 0 1px 3px #000;
-      animation: flyLeft 7.5s linear infinite;
-    }
-    @keyframes flyLeft {
-      from { transform: translateX(440px); }
-      to { transform: translateX(-120%); }
+    #tacticalCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
-    /* Status Stamps (HOLY_LAND / STUFFED / VS COUNTER) */
-    .status-ribbon {
-      position: absolute; top: 146px; left: 14px; z-index: 18;
-      display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
+    /* Danmaku Marquee Overlay */
+    .sq-danmaku-layer {
+      position: absolute;
+      top: 56px;
+      left: 0;
+      right: 0;
+      height: 82px;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 12;
     }
-    .badge-holy {
-      background: linear-gradient(135deg, #f59e0b, #fde047); color: #111827;
-      font-weight: 900; font-size: 12px; padding: 5px 11px; border-radius: 8px;
-      box-shadow: 0 0 18px rgba(250,204,21,0.6);
+    .sq-dm-bubble {
+      position: absolute;
+      left: 100%;
+      white-space: nowrap;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(8, 13, 22, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      animation: sqDmFly linear forwards;
     }
-    .badge-counter {
-      background: linear-gradient(135deg, #ff1e56, #ff7b00); color: #fff;
-      font-weight: 900; font-size: 12px; padding: 5px 11px; border-radius: 8px;
-      box-shadow: 0 0 16px rgba(255,30,86,0.65); animation: pulseScale 1.2s infinite;
-    }
-    @keyframes pulseScale { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-
-    .stuffed-stamp {
-      position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%) rotate(-13deg);
-      z-index: 19; border: 4px solid var(--crimson); color: var(--crimson);
-      background: rgba(15, 4, 10, 0.82); padding: 10px 20px; border-radius: 12px;
-      font-size: 22px; font-weight: 900; letter-spacing: 1px; white-space: nowrap;
-      box-shadow: 0 0 28px rgba(255,51,88,0.55); pointer-events: none;
-    }
-
-    /* Right Action Dock */
-    .right-dock {
-      position: absolute; right: 12px; bottom: 205px; z-index: 22;
-      display: flex; flex-direction: column; gap: 11px; align-items: center;
-    }
-    .dock-btn {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(10, 16, 30, 0.78); backdrop-filter: blur(10px);
-      color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      cursor: pointer; font-size: 17px; transition: transform 0.12s;
-    }
-    .dock-btn:active { transform: scale(0.88); }
-    .dock-btn span { font-size: 10px; font-weight: 800; color: #cbd5e1; margin-top: 1px; }
-    .dock-btn.counter-trigger {
-      background: linear-gradient(145deg, rgba(255,51,88,0.9), rgba(185,28,28,0.9));
-      border-color: #fda4af; box-shadow: 0 0 16px rgba(255,51,88,0.55);
+    @keyframes sqDmFly {
+      0% { transform: translateX(0); opacity: 0.98; }
+      92% { opacity: 0.98; }
+      100% { transform: translateX(-760px); opacity: 0; }
     }
 
-    /* Floating Emoji Particle */
-    .emoji-float {
-      position: absolute; right: 24px; bottom: 240px; font-size: 24px;
-      pointer-events: none; z-index: 28;
-      animation: riseFade 1.15s ease-out forwards;
+    /* Emoji Particle Layer */
+    .sq-particle-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 25;
     }
-    @keyframes riseFade {
-      0% { transform: translate(0, 0) scale(0.8); opacity: 1; }
-      100% { transform: translate(var(--dx), -150px) scale(1.35); opacity: 0; }
+    .sq-emoji-particle {
+      position: absolute;
+      font-size: 26px;
+      will-change: transform, opacity;
+      animation: sqFloatUp 1.15s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
     }
-
-    /* Bottom Story & Tug-of-War Card */
-    .bottom-overlay {
-      position: relative; z-index: 20; padding: 14px 68px 74px 14px;
-      background: linear-gradient(0deg, rgba(4,7,15,0.97) 0%, rgba(4,7,15,0.84) 68%, transparent 100%);
-    }
-    .match-chip-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-    .league-tag {
-      font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 6px;
-      background: rgba(0,240,255,0.16); color: var(--cyan); border: 1px solid rgba(0,240,255,0.35);
-    }
-    .tactic-tag {
-      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
-      background: rgba(255,255,255,0.09); color: #fde047;
-    }
-    .match-teams { font-size: 13px; font-weight: 800; color: #e2e8f0; }
-
-    .short-headline { font-size: 17px; font-weight: 900; line-height: 1.3; margin-bottom: 5px; letter-spacing: -0.4px; }
-    .short-liner { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 8px; }
-    .author-line { font-size: 11px; color: var(--text-sub); margin-bottom: 8px; }
-
-    .counter-box {
-      background: rgba(255, 51, 88, 0.14); border-left: 3px solid var(--crimson);
-      padding: 7px 10px; border-radius: 8px; margin-bottom: 9px; font-size: 12px; color: #fecdd3;
+    @keyframes sqFloatUp {
+      0% { transform: translate(0, 0) scale(0.75); opacity: 1; }
+      65% { opacity: 1; }
+      100% { transform: translate(var(--dx, 0px), -180px) scale(1.38); opacity: 0; }
     }
 
-    /* Tug of War Gauge */
-    .tug-wrap { width: 100%; }
-    .tug-btns { display: flex; gap: 7px; margin-bottom: 6px; }
-    .vote-pill {
-      flex: 1; height: 36px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
-      font-size: 12px; font-weight: 800; cursor: pointer; color: #fff;
-      display: flex; align-items: center; justify-content: center; gap: 5px;
+    /* Top Inside HUD */
+    .sq-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 16;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
     }
-    .vote-agree { background: linear-gradient(90deg, #0284c7, #00c8ff); color: #03131d; }
-    .vote-disagree { background: rgba(255,51,88,0.22); border-color: rgba(255,51,88,0.5); color: #fda4af; }
-    .tug-bar {
-      width: 100%; height: 7px; border-radius: 999px; background: rgba(255,51,88,0.45); overflow: hidden;
+    .sq-hud-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      pointer-events: auto;
     }
-    .tug-fill {
-      height: 100%; background: linear-gradient(90deg, var(--cyan), var(--lime));
-      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    .sq-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      background: rgba(11, 15, 23, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      backdrop-filter: blur(6px);
+    }
+    .sq-badge-live {
+      background: rgba(244, 63, 94, 0.92);
+      border-color: #fda4af;
+      color: #ffffff;
+    }
+    .sq-badge-holy {
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      border-color: #fef08a;
+      color: #14161b;
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.65);
+    }
+    .sq-badge-counter {
+      background: linear-gradient(135deg, #f43f5e, #fb7185);
+      border-color: #fecdd3;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.6);
     }
 
-    /* Sticky Create CTA Bar */
-    .bottom-cta-bar {
-      position: absolute; bottom: 0; left: 0; right: 0; z-index: 32;
-      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-      background: rgba(5, 8, 17, 0.94); border-top: 1px solid rgba(255,255,255,0.1);
-      display: flex; gap: 8px;
+    .sq-mode-toggle {
+      pointer-events: auto;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 209, 102, 0.65);
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 900;
+      white-space: nowrap;
     }
-    .create-main-btn {
-      flex: 1; height: 44px; border: none; border-radius: 12px; cursor: pointer;
-      background: linear-gradient(90deg, var(--cyan), var(--lime));
-      color: #041017; font-size: 14px; font-weight: 900; letter-spacing: -0.3px;
-      box-shadow: 0 6px 20px rgba(0,240,255,0.3);
+    .sq-mode-toggle.is-counter {
+      background: #f43f5e;
+      border-color: #fda4af;
+      color: #ffffff;
     }
-    .quick-danmaku-btn {
-      height: 44px; padding: 0 13px; border-radius: 12px; cursor: pointer;
-      border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.07);
-      color: #fff; font-size: 12px; font-weight: 800;
+
+    /* Stuffed Diagonal Stamp */
+    .sq-stuffed-stamp {
+      display: none;
+      position: absolute;
+      top: 78px;
+      right: 16px;
+      z-index: 18;
+      transform: rotate(14deg);
+      padding: 7px 14px;
+      border: 3px solid #f43f5e;
+      border-radius: 10px;
+      background: rgba(127, 29, 29, 0.82);
+      color: #ffe4e6;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.45);
+      pointer-events: none;
+    }
+    .sq-phone-shell.status-stuffed .sq-stuffed-stamp {
+      display: block;
+    }
+
+    /* Right Vertical Reaction Dock */
+    .sq-reaction-dock {
+      position: absolute;
+      right: 10px;
+      bottom: 178px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      align-items: center;
+    }
+    .sq-dock-btn {
+      width: 50px;
+      min-height: 50px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(11, 16, 28, 0.78);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 2px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .sq-dock-btn:active { transform: scale(0.92); }
+    .sq-dock-btn:hover { background: rgba(30, 41, 59, 0.92); }
+    .sq-dock-btn .em { font-size: 19px; line-height: 1; }
+    .sq-dock-btn .cnt { font-size: 10.5px; font-weight: 800; color: #dbeafe; }
+    .sq-dock-btn.counter-cta {
+      border-color: rgba(244, 63, 94, 0.72);
+      background: rgba(159, 18, 57, 0.82);
+    }
+
+    .sq-combo-pill {
+      position: absolute;
+      right: 68px;
+      bottom: 290px;
+      z-index: 26;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffd166;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 900;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: all 0.16s ease;
+      pointer-events: none;
+    }
+    .sq-combo-pill.show {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+
+    /* Bottom Info + Tug-of-War Vote HUD */
+    .sq-hud-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 19;
+      padding: 30px 12px 12px;
+      background: linear-gradient(to top, rgba(6, 10, 18, 0.97) 42%, rgba(6, 10, 18, 0.72) 82%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sq-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #93c5fd;
+      font-weight: 800;
+      padding-right: 54px;
+    }
+
+    .sq-headline {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 900;
+      line-height: 1.3;
+      color: #ffffff;
+      padding-right: 54px;
+      word-break: keep-all;
+    }
+
+    .sq-liner {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #dbe6f5;
+      padding-right: 54px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .sq-counter-box {
+      display: none;
+      padding: 6px 9px;
+      border-radius: 10px;
+      background: rgba(159, 18, 57, 0.32);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #ffe4e6;
+    }
+    .sq-counter-box.show { display: block; }
+
+    /* Tug-of-War Bar */
+    .sq-tug-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sq-tug-bar {
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #1e293b;
+      display: flex;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .sq-tug-agree {
+      background: linear-gradient(90deg, #38bdf8, #539bf5);
+      transition: width 0.3s ease;
+    }
+    .sq-tug-disagree {
+      background: linear-gradient(90deg, #fb7185, #f43f5e);
+      transition: width 0.3s ease;
+    }
+    .sq-tug-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .sq-vote-btn {
+      min-height: 44px;
+      border-radius: 11px;
+      border: 1px solid rgba(83, 155, 245, 0.5);
+      background: rgba(83, 155, 245, 0.18);
+      color: #e0f2fe;
+      font-size: 12.5px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .sq-vote-btn:hover { background: rgba(83, 155, 245, 0.32); }
+    .sq-vote-btn.disagree {
+      border-color: rgba(244, 63, 94, 0.52);
+      background: rgba(244, 63, 94, 0.18);
+      color: #ffe4e6;
+    }
+    .sq-vote-btn.disagree:hover { background: rgba(244, 63, 94, 0.32); }
+
+    /* Feed Nav Controls Below Phone */
+    .sq-stage-nav {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .sq-nav-btn {
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #162033;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .sq-nav-btn:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .sq-card-counter {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-sub);
+      min-width: 66px;
+      text-align: center;
+    }
+
+    /* Right Sidebar Ranking + Danmaku Composer */
+    .sq-rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sq-rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #172133;
+      border: 1px solid #26344f;
+      font-size: 12.5px;
+    }
+    .sq-rank-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .sq-rank-no {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #23314d;
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sq-rank-name {
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sq-rank-pts {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #ffd166;
+      white-space: nowrap;
+    }
+
+    .sq-dm-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .sq-input, .sq-select, .sq-textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid #2e3e5c;
+      background: #0f1624;
+      color: #f8fafc;
+      font-size: 16px;
+      font-family: inherit;
+    }
+    .sq-textarea { min-height: 76px; resize: vertical; }
+    .sq-input:focus, .sq-select:focus, .sq-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .sq-primary-btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: none;
+      background: linear-gradient(135deg, #539bf5, #38bdf8);
+      color: #09101c;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .sq-danger-btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: none;
+      background: linear-gradient(135deg, #f43f5e, #fb7185);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    /* Floating Create CTA (Mobile only — Desktop uses header button) */
+    .sq-fab-create {
+      display: none;
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 45;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 226, 138, 0.7);
+      background: linear-gradient(135deg, #ffd166, #f59e0b);
+      color: #14161b;
+      font-size: 13.5px;
+      font-weight: 900;
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.42);
     }
 
     /* Modals */
-    .modal-backdrop {
-      position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.76);
-      backdrop-filter: blur(6px); display: none; align-items: flex-end; justify-content: center;
+    .sq-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(4, 8, 16, 0.78);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
     }
-    .modal-backdrop.open { display: flex; }
-    @media (min-width: 600px) { .modal-backdrop { align-items: center; } }
-    .modal-sheet {
-      width: 100%; max-width: 420px; background: #0d1424;
-      border: 1px solid rgba(255,255,255,0.16); border-radius: 22px 22px 0 0;
-      padding: 20px; color: #fff;
+    .sq-modal-backdrop.open { display: flex; }
+    .sq-modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #131b2b;
+      border: 1px solid #304263;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
     }
-    @media (min-width: 600px) { .modal-sheet { border-radius: 22px; } }
-    .modal-sheet h3 { font-size: 16px; font-weight: 900; margin-bottom: 12px; color: var(--cyan); }
-    .form-row { margin-bottom: 10px; }
-    .form-row label { display: block; font-size: 11px; color: var(--text-sub); margin-bottom: 4px; font-weight: 700; }
-    .inp, .sel {
-      width: 100%; height: 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
-      background: #070b14; color: #fff; padding: 0 12px; font-size: 13px;
+    .sq-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
     }
-    .preset-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-    .preset-chip {
-      font-size: 11px; padding: 5px 9px; border-radius: 999px; cursor: pointer;
-      background: rgba(0,240,255,0.12); color: var(--cyan); border: 1px solid rgba(0,240,255,0.3);
+    .sq-modal-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
     }
-    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
-    .btn-cancel { flex: 1; height: 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #cbd5e1; font-weight: 700; cursor: pointer; }
-    .btn-submit { flex: 2; height: 42px; border-radius: 10px; border: none; background: var(--cyan); color: #03121c; font-weight: 900; cursor: pointer; }
+    .sq-close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b2539;
+      color: #e2e8f0;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .sq-form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sq-field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      color: #9fb0c7;
+      margin-bottom: 4px;
+    }
+    .sq-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .sq-pick-radios {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .sq-pick-pill {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid #2e3e5c;
+      background: #0f1624;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .sq-pick-pill.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b101b;
+    }
+    .sq-form-msg {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fda4af;
+      min-height: 18px;
+    }
 
-    .toast-msg {
-      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-      z-index: 120; background: rgba(15,23,42,0.95); border: 1px solid var(--cyan);
-      color: #fff; font-size: 13px; font-weight: 800; padding: 10px 18px; border-radius: 999px;
-      display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    /* Toast */
+    .sq-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 80;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sq-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive Mobile (390x844 Fullscreen Snap) */
+    @media (max-width: 1080px) {
+      .sq-layout {
+        grid-template-columns: 1fr;
+        padding: 0;
+        gap: 0;
+      }
+      .sq-sidebar {
+        display: none;
+      }
+      .sq-create-top-btn {
+        display: none;
+      }
+      .sq-topbar-inner {
+        padding: 7px 10px;
+        gap: 7px;
+      }
+      .sq-back-link {
+        min-height: 40px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .sq-title-pill {
+        font-size: 13.5px;
+      }
+      .sq-filter-tabs {
+        width: 100%;
+      }
+      .sq-filter-btn {
+        min-height: 40px;
+        padding: 6px 12px;
+        font-size: 12.5px;
+        flex: 1 0 auto;
+      }
+      .sq-phone-shell {
+        width: 100%;
+        max-width: 100%;
+        height: calc(100dvh - 196px);
+        min-height: 460px;
+        max-height: 648px;
+        aspect-ratio: auto;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+      }
+      .sq-stage-nav {
+        width: 100%;
+        padding: 6px 10px 66px;
+        margin-top: 0;
+        background: #0b0f17;
+      }
+      .sq-nav-btn {
+        min-height: 44px;
+        flex: 1;
+      }
+      .sq-fab-create {
+        display: block;
+        left: 10px;
+        right: 10px;
+        bottom: 8px;
+        width: calc(100% - 20px);
+        min-height: 44px;
+        text-align: center;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="toast-msg" id="toastBox">링크가 복사되었습니다!</div>
-
-  <div class="lounge-shell">
-    <!-- Left Desktop Wing -->
-    <aside class="side-wing">
-      <div class="wing-title">⚡ 9:16 AI 전술 숏츠 라운지</div>
-      <div class="wing-card">
-        한 줄만 입력하면 <b>0.01초 만에 38도 중계 카메라 3D 전술 루프</b>로 변환됩니다.<br/><br/>
-        • <b>⚡ 반박하기</b>: 상대 전술 1.8초 지점 패스 스틸 역습 시전<br/>
-        • <b>👑 성지 등극</b>: 경기 적중 시 황금 테두리 + <b>100P</b> 자동 지급<br/>
-        • <b>❌ 박제 놀이터</b>: 예측 실패 시 전술 파훼 도장 자동 박제
+  <header class="sq-topbar">
+    <div class="sq-topbar-inner">
+      <div class="sq-brand-row">
+        <a href="/" class="sq-back-link">← SportIQ 라운지</a>
+        <div class="sq-title-pill">
+          <span>⚡ 9:16 AI 전술 숏츠</span>
+          <span class="sq-new-tag">3D LIVE</span>
+        </div>
       </div>
-      <a class="out-banner" href="https://jjangdoltv.com/" target="_blank" rel="noopener">
-        <span>📺 짱돌티비 실시간 고화질 중계 보기</span>
-        <span>→</span>
-      </a>
-      <a class="back-btn" href="/" style="text-align:center; padding:10px;">← SportIQ 메인 대시보드 복귀</a>
+
+      <nav class="sq-filter-tabs" aria-label="전술 숏츠 필터">
+        <button type="button" class="sq-filter-btn active" data-filter="ALL">전체 LIVE</button>
+        <button type="button" class="sq-filter-btn" data-filter="HOLY_LAND">👑 성지 등극</button>
+        <button type="button" class="sq-filter-btn" data-filter="STUFFED">🤡 박제 놀이터</button>
+      </nav>
+
+      <button type="button" class="sq-create-top-btn" id="openCreateTopBtn">+ 한줄로 전술 숏츠 생성</button>
+    </div>
+
+    <div class="sq-ticker-strip" aria-label="실시간 스코어 미니 티커">
+      <div class="sq-ticker-label">● LIVE 스코어</div>
+      <div class="sq-ticker-track-wrap">
+        <div class="sq-ticker-track" id="shortsLiveTicker"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="sq-layout">
+    <!-- Left Sidebar (Desktop 1440x900) -->
+    <aside class="sq-sidebar" aria-label="오늘의 빅매치 선택">
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>🏟️ 오늘의 빅매치 원클릭</span>
+          <span class="sq-panel-sub">킥오프 전 등록</span>
+        </h2>
+        <div class="sq-match-list" id="leftMatchList"></div>
+      </section>
+
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>🎬 0.01초 AI 전술 엔진</span>
+          <span class="sq-panel-sub">4대 패턴</span>
+        </h2>
+        <div class="sq-pattern-grid">
+          <div class="sq-pattern-chip"><strong>윙 크로스</strong>측면 오버래핑 → 고공 크로스 헤더</div>
+          <div class="sq-pattern-chip"><strong>고속 역습</strong>원터치 스루 → 뒷공간 1대1 피니시</div>
+          <div class="sq-pattern-chip"><strong>전방 압박</strong>빌드업 차단 → 5초 내 슈팅</div>
+          <div class="sq-pattern-chip"><strong>컷백 피니시</strong>하프스페이스 침투 → 2선 논스톱</div>
+        </div>
+      </section>
     </aside>
 
-    <!-- Center 9:16 Mobile/Shorts Viewport -->
-    <main class="stage-wrap">
-      <header class="top-hud">
-        <div class="hud-row1">
-          <a href="/" class="back-btn">← SportIQ 홈</a>
-          <div class="live-pill"><span class="pulse-dot"></span> 3D TACTICAL LIVE</div>
+    <!-- Center 9:16 3D Broadcast Frame -->
+    <section class="sq-stage-col" aria-label="9:16 3D 브로드캐스트 뷰어">
+      <div class="sq-phone-shell" id="phoneShell">
+        <canvas id="tacticalCanvas" aria-label="38도 3D 중계 카메라 전술 시뮬레이션"></canvas>
+
+        <!-- Top HUD Badges -->
+        <div class="sq-hud-top">
+          <div class="sq-hud-badges" id="hudBadges"></div>
+          <button type="button" class="sq-mode-toggle" id="modeToggleBtn" style="display:none;">⚡ VS COUNTER</button>
         </div>
-        <div class="filter-tabs">
-          <button class="tab-chip active" data-filter="ALL">전체 LIVE</button>
-          <button class="tab-chip" data-filter="COUNTER">⚡ 맞불 대첩</button>
-          <button class="tab-chip" data-filter="HOLY_LAND">👑 성지 등극</button>
-          <button class="tab-chip" data-filter="STUFFED">🤡 박제 놀이터</button>
+
+        <!-- Live Danmaku Marquee -->
+        <div class="sq-danmaku-layer" id="danmakuLayer" aria-hidden="true"></div>
+
+        <!-- STUFFED Diagonal Stamp -->
+        <div class="sq-stuffed-stamp" id="stuffedStamp">❌ 전술 파훼 박제</div>
+
+        <!-- Emoji Particle Layer & Combo -->
+        <div class="sq-particle-layer" id="particleLayer" aria-hidden="true"></div>
+        <div class="sq-combo-pill" id="comboPill">🔥 x2 COMBO!</div>
+
+        <!-- Right Vertical Reaction Dock -->
+        <div class="sq-reaction-dock">
+          <button type="button" class="sq-dock-btn" id="btnFire" aria-label="불꽃 리액션">
+            <span class="em">🔥</span>
+            <span class="cnt" id="cntFire">0</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnClown" aria-label="박제 광대 리액션">
+            <span class="em">🤡</span>
+            <span class="cnt" id="cntClown">0</span>
+          </button>
+          <button type="button" class="sq-dock-btn counter-cta" id="btnCounter" aria-label="반박하기 VS COUNTER">
+            <span class="em">⚡</span>
+            <span class="cnt">반박</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnDanmakuModal" aria-label="한줄 탄막 입력">
+            <span class="em">💬</span>
+            <span class="cnt">탄막</span>
+          </button>
+          <button type="button" class="sq-dock-btn" id="btnShare" aria-label="링크 공유">
+            <span class="em">📤</span>
+            <span class="cnt">공유</span>
+          </button>
         </div>
-      </header>
 
-      <section class="shorts-feed" id="shortsFeed"></section>
+        <!-- Bottom Info & Tug-of-War Vote HUD -->
+        <div class="sq-hud-bottom">
+          <div class="sq-meta-line">
+            <span id="metaAuthor">@전술가</span>
+            <span id="metaMatch">EPL · 아스널 vs 첼시</span>
+          </div>
+          <h1 class="sq-headline" id="shortHeadline">로딩 중...</h1>
+          <p class="sq-liner" id="shortOneLiner"></p>
+          <div class="sq-counter-box" id="counterBox"></div>
 
-      <footer class="bottom-cta-bar">
-        <button class="create-main-btn" id="openCreateBtn">+ 한줄로 3D 전술 숏츠 생성</button>
-        <button class="quick-danmaku-btn" id="openDanmakuBtn">💬 탄막쏘기</button>
-      </footer>
-    </main>
-
-    <!-- Right Desktop Wing -->
-    <aside class="side-wing">
-      <div class="wing-title">🔥 키워드 자동 3D 전술 매핑</div>
-      <div class="wing-card">
-        한줄평에 아래 단어가 들어가면 공의 체공 궤적과 침투 동선이 즉시 바뀝니다:<br/><br/>
-        • <b>역습 / 뒷공간 / 침투</b> → 롱볼 카운터 아크<br/>
-        • <b>측면 / 크로스 / 헤더</b> → 윙 오버래핑 얼리크로스<br/>
-        • <b>압박 / 중원 / 가로채기</b> → 전방 질식 압박 슈팅<br/>
-        • <b>기본</b> → 하프스페이스 균열 & 컷백
+          <div class="sq-tug-wrap">
+            <div class="sq-tug-bar">
+              <div class="sq-tug-agree" id="tugAgreeBar" style="width:50%;"></div>
+              <div class="sq-tug-disagree" id="tugDisagreeBar" style="width:50%;"></div>
+            </div>
+            <div class="sq-tug-actions">
+              <button type="button" class="sq-vote-btn" id="btnAgree">
+                <span>👍 동의</span>
+                <span id="pctAgree">50%</span>
+              </button>
+              <button type="button" class="sq-vote-btn disagree" id="btnDisagree">
+                <span>⚡ 반박</span>
+                <span id="pctDisagree">50%</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="wing-card" id="desktopStatsBox">
-        현재 로드된 숏츠: <b id="totalCountTxt">0</b>개
+
+      <!-- Feed Navigation Controls -->
+      <div class="sq-stage-nav">
+        <button type="button" class="sq-nav-btn" id="prevShortBtn">↑ 이전 숏츠</button>
+        <span class="sq-card-counter" id="cardCounter">1 / 1</span>
+        <button type="button" class="sq-nav-btn" id="nextShortBtn">↓ 다음 숏츠</button>
+        <button type="button" class="sq-nav-btn" id="pauseBtn">⏸ 일시정지</button>
       </div>
+    </section>
+
+    <!-- Right Sidebar (Desktop 1440x900) -->
+    <aside class="sq-sidebar" aria-label="성지 랭킹 및 탄막 전송">
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>👑 성지 등극 랭킹 TOP</span>
+          <span class="sq-panel-sub">적중 +100P</span>
+        </h2>
+        <div class="sq-rank-list" id="rankingList"></div>
+      </section>
+
+      <section class="sq-panel">
+        <h2 class="sq-panel-title">
+          <span>💬 실시간 관중 탄막 쏘기</span>
+          <span class="sq-panel-sub">화면에 즉시 흐릅니다</span>
+        </h2>
+        <form class="sq-dm-form" id="desktopDanmakuForm">
+          <input type="text" class="sq-input" id="dmAuthor" placeholder="닉네임 (예: 북런던팬)" maxlength="20">
+          <input type="text" class="sq-input" id="dmMessage" placeholder="전술 한줄평 탄막 입력..." maxlength="80" required>
+          <button type="submit" class="sq-primary-btn">🚀 실시간 탄막 발사</button>
+        </form>
+      </section>
     </aside>
-  </div>
+  </main>
+
+  <button type="button" class="sq-fab-create" id="fabCreateBtn">+ 한줄로 전술 숏츠 생성</button>
 
   <!-- Create Short Modal -->
-  <div class="modal-backdrop" id="createModal">
-    <div class="modal-sheet">
-      <h3>⚡ 10초 한줄 → 3D 전술 숏츠 발행</h3>
-      <div class="form-row">
-        <label>매치업 선택</label>
-        <select class="sel" id="cMatchSel">
-          <option value="EPL|EPL_ARS_MCI|아스널|맨체스터 시티">EPL · 아스널 vs 맨체스터 시티</option>
-          <option value="UCL|UCL_RMA_INT|레알 마드리드|인터 밀란">UCL · 레알 마드리드 vs 인터 밀란</option>
-          <option value="EPL|EPL_TOT_CHE|토트넘|첼시">EPL · 토트넘 vs 첼시</option>
-          <option value="UCL|UCL_BAY_PSG|바이에른 뮌헨|파리 생제르맹">UCL · 바이에른 뮌헨 vs 파리 생제르맹</option>
-        </select>
+  <div class="sq-modal-backdrop" id="createModal" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="createModalTitle">⚡ 한줄로 9:16 3D 전술 숏츠 생성</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="createModal">✕</button>
       </div>
-      <div class="form-row" style="display:flex; gap:8px;">
-        <div style="flex:1;">
-          <label>승부 픽</label>
-          <select class="sel" id="cPickSide">
-            <option value="HOME">홈팀 승</option>
-            <option value="AWAY">원정팀 승 (역배)</option>
-            <option value="DRAW">무승부</option>
+      <form class="sq-form-grid" id="createShortForm">
+        <div>
+          <label class="sq-field-label" for="cMatchSelect">오늘의 빅매치 빠른 선택</label>
+          <select class="sq-select" id="cMatchSelect"></select>
+        </div>
+        <div class="sq-two-col">
+          <div>
+            <label class="sq-field-label" for="cHomeTeam">홈 팀</label>
+            <input type="text" class="sq-input" id="cHomeTeam" required maxlength="40" placeholder="예: 아스널">
+          </div>
+          <div>
+            <label class="sq-field-label" for="cAwayTeam">원정 팀</label>
+            <input type="text" class="sq-input" id="cAwayTeam" required maxlength="40" placeholder="예: 첼시">
+          </div>
+        </div>
+        <div class="sq-two-col">
+          <div>
+            <label class="sq-field-label" for="cLeague">리그</label>
+            <input type="text" class="sq-input" id="cLeague" value="EPL" maxlength="24">
+          </div>
+          <div>
+            <label class="sq-field-label" for="cAuthor">작성자 닉네임</label>
+            <input type="text" class="sq-input" id="cAuthor" required maxlength="24" placeholder="2자 이상">
+          </div>
+        </div>
+        <div>
+          <span class="sq-field-label">승부 픽 방향</span>
+          <div class="sq-pick-radios" id="cPickRadios">
+            <button type="button" class="sq-pick-pill selected" data-pick="HOME">홈 승</button>
+            <button type="button" class="sq-pick-pill" data-pick="DRAW">무승부</button>
+            <button type="button" class="sq-pick-pill" data-pick="AWAY">원정 승</button>
+          </div>
+        </div>
+        <div>
+          <label class="sq-field-label" for="cPattern">전술 패턴 (비우면 키워드 자동 감지)</label>
+          <select class="sq-select" id="cPattern">
+            <option value="">✨ 한줄평 키워드 자동 감지</option>
+            <option value="wing_cross">측면 돌파 · 고공 크로스</option>
+            <option value="counter_through">원터치 스루 · 고속 역습</option>
+            <option value="high_press">전방 압박 · 빌드업 차단</option>
+            <option value="halfspace_cutback">하프스페이스 · 컷백 피니시</option>
           </select>
         </div>
-        <div style="flex:1;">
-          <label>감독 닉네임</label>
-          <input class="inp" id="cNick" placeholder="익명전술가" maxlength="20" />
+        <div>
+          <label class="sq-field-label" for="cOneLiner">한줄 전술 코멘트 (0.01초 내 3D 키프레임 변환)</label>
+          <textarea class="sq-textarea" id="cOneLiner" required maxlength="180" placeholder="예: 우측 윙어 오버래핑 후 파포스트 크로스로 선제골 공략한다"></textarea>
         </div>
-      </div>
-      <div class="preset-chips">
-        <span class="preset-chip" data-text="측면 오버래핑 크로스 폭격으로 전반 내 선제골 각">#측면크로스폭격</span>
-        <span class="preset-chip" data-text="수비 라인 높을 때 직선 뒷공간 역습 한 방이면 끝난다">#뒷공간역습한방</span>
-        <span class="preset-chip" data-text="중원 전방 압박으로 빌드업 가로채기 후 박스 타격">#전방압박스틸</span>
-      </div>
-      <div class="form-row">
-        <label>전술 한 줄 코멘트 (4~90자)</label>
-        <input class="inp" id="cOneLiner" placeholder="예: 사카 우측 하프스페이스 침투 후 컷백 폭격!" maxlength="90" />
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" onclick="closeModals()">취소</button>
-        <button class="btn-submit" id="submitCreateBtn">3D 숏츠 즉시 발행</button>
-      </div>
+        <input type="hidden" id="cMatchId" value="">
+        <input type="hidden" id="cKickoffAt" value="">
+        <div class="sq-form-msg" id="createFormMsg"></div>
+        <button type="submit" class="sq-primary-btn">🎬 3D 전술 숏츠 즉시 생성</button>
+      </form>
     </div>
   </div>
 
-  <!-- VS Counter Modal -->
-  <div class="modal-backdrop" id="counterModal">
-    <div class="modal-sheet">
-      <h3 style="color:#ff5470;">⚡ VS COUNTER · 이 전술 맞불 반박하기</h3>
-      <div class="form-row">
-        <label>반박 닉네임</label>
-        <input class="inp" id="cntNick" placeholder="반박장인" maxlength="20" />
+  <!-- Counter (VS COUNTER) Modal -->
+  <div class="sq-modal-backdrop" id="counterModal" role="dialog" aria-modal="true" aria-labelledby="counterModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="counterModalTitle">⚡ 반박하기 (VS COUNTER 인터셉트)</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="counterModal">✕</button>
       </div>
-      <div class="form-row">
-        <label>반박 한 줄 논리 (등록 즉시 1.8초 패스 인터셉트 역습으로 전환)</label>
-        <input class="inp" id="cntLiner" placeholder="예: 풀백 뒷공간 비어서 역습 한 방에 바로 털림ㅋㅋ" maxlength="90" />
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" onclick="closeModals()">취소</button>
-        <button class="btn-submit" style="background:#ff3358; color:#fff;" id="submitCounterBtn">역습 카운터 꽂기</button>
-      </div>
+      <p style="margin:0 0 10px;font-size:12.5px;color:#cbd5e1;line-height:1.45;">
+        등록 즉시 <strong>t = 1.80초 지점</strong>에서 수비수가 패스를 가로채 반대편 골문으로 역습 골을 꽂는 3D 반박 모드가 활성화됩니다.
+      </p>
+      <form class="sq-form-grid" id="counterForm">
+        <div>
+          <label class="sq-field-label" for="ctAuthor">반박러 닉네임</label>
+          <input type="text" class="sq-input" id="ctAuthor" required maxlength="24" placeholder="예: 역습장인">
+        </div>
+        <div>
+          <label class="sq-field-label" for="ctLiner">반박 전술 한줄평</label>
+          <textarea class="sq-textarea" id="ctLiner" required maxlength="180" placeholder="예: 중원 인터셉트 직후 원터치 롱패스로 뒷공간 역습 골!"></textarea>
+        </div>
+        <div class="sq-form-msg" id="counterFormMsg"></div>
+        <button type="submit" class="sq-danger-btn">⚡ VS COUNTER 반박 꽂기</button>
+      </form>
     </div>
   </div>
 
-  <!-- Danmaku Modal -->
-  <div class="modal-backdrop" id="danmakuModal">
-    <div class="modal-sheet">
-      <h3>💬 현재 숏츠에 실시간 탄막 날리기</h3>
-      <div class="form-row">
-        <label>닉네임</label>
-        <input class="inp" id="dmNick" placeholder="관중석" maxlength="16" />
+  <!-- Mobile Danmaku Modal -->
+  <div class="sq-modal-backdrop" id="danmakuModal" role="dialog" aria-modal="true" aria-labelledby="danmakuModalTitle">
+    <div class="sq-modal">
+      <div class="sq-modal-head">
+        <h2 id="danmakuModalTitle">💬 실시간 한줄 탄막 발사</h2>
+        <button type="button" class="sq-close-btn" data-close-modal="danmakuModal">✕</button>
       </div>
-      <div class="form-row">
-        <label>실시간 한 줄 톡 (2~50자)</label>
-        <input class="inp" id="dmText" placeholder="예: 오늘 이 라인업이면 무조건 다득점 터진다🔥" maxlength="50" />
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" onclick="closeModals()">취소</button>
-        <button class="btn-submit" id="submitDanmakuBtn">화면에 즉시 발사</button>
-      </div>
+      <form class="sq-form-grid" id="mobileDanmakuForm">
+        <div>
+          <label class="sq-field-label" for="mDmAuthor">닉네임</label>
+          <input type="text" class="sq-input" id="mDmAuthor" maxlength="20" placeholder="관중">
+        </div>
+        <div>
+          <label class="sq-field-label" for="mDmMessage">탄막 메시지</label>
+          <input type="text" class="sq-input" id="mDmMessage" required maxlength="80" placeholder="실시간 화면 위로 날아갑니다!">
+        </div>
+        <div class="sq-form-msg" id="mDmMsg"></div>
+        <button type="submit" class="sq-primary-btn">🚀 탄막 발사</button>
+      </form>
     </div>
   </div>
 
+  <div class="sq-toast" id="sqToast" role="status" aria-live="polite"></div>
+
+  <script>window.__SHORTS_INIT__ = __INIT_DATA_JSON__;</script>
   <script>
-    const INITIAL_SHORTS = {{ shorts_json | safe }};
-    const FOCUSED_ID = Number({{ focused_id }});
+  (function () {
+    "use strict";
 
-    let allShorts = Array.isArray(INITIAL_SHORTS) ? INITIAL_SHORTS : [];
-    let currentFilter = 'ALL';
-    let activeShortId = allShorts.length ? (FOCUSED_ID || allShorts[0].id) : 0;
-    const canvasRegistry = new Map();
+    var INIT = window.__SHORTS_INIT__ || { items: [], matches: [], ticker: [], ranking: [], active_short_id: null };
+    var state = {
+      allItems: Array.isArray(INIT.items) ? INIT.items.slice() : [],
+      filteredItems: [],
+      matches: Array.isArray(INIT.matches) ? INIT.matches.slice() : [],
+      ticker: Array.isArray(INIT.ticker) ? INIT.ticker.slice() : [],
+      ranking: Array.isArray(INIT.ranking) ? INIT.ranking.slice() : [],
+      filter: "ALL",
+      idx: 0,
+      counterView: false,
+      paused: false,
+      simTime: 0,
+      lastFrameTs: 0,
+      comboCount: 0,
+      comboTimer: null,
+      danmakuTimer: null,
+      danmakuCursor: 0,
+      trailPoints: [],
+      selectedPick: "HOME"
+    };
+
+    var canvas = document.getElementById("tacticalCanvas");
+    var ctx = canvas.getContext("2d");
+    var phoneShell = document.getElementById("phoneShell");
+    var toastTimer = null;
+
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
 
     function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      box.textContent = msg;
-      box.style.display = 'block';
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { box.style.display = 'none'; }, 2100);
+      var el = document.getElementById("sqToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2300);
     }
 
-    function closeModals() {
-      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+    function currentShort() {
+      return state.filteredItems[state.idx] || null;
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    function applyFilter(filterKey, keepId) {
+      state.filter = filterKey || "ALL";
+      document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-filter") === state.filter);
+      });
+      if (state.filter === "ALL") {
+        state.filteredItems = state.allItems.slice();
+      } else {
+        state.filteredItems = state.allItems.filter(function (it) {
+          return String(it.status || "").toUpperCase() === state.filter;
+        });
+      }
+      if (!state.filteredItems.length && state.allItems.length) {
+        showToast("해당 분류의 숏츠가 아직 없어 전체 목록을 표시합니다.");
+        state.filter = "ALL";
+        document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-filter") === "ALL");
+        });
+        state.filteredItems = state.allItems.slice();
+      }
+      var targetIdx = 0;
+      if (keepId) {
+        var found = state.filteredItems.findIndex(function (it) { return Number(it.id) === Number(keepId); });
+        if (found >= 0) targetIdx = found;
+      }
+      selectIndex(targetIdx);
     }
 
-    function spawnEmoji(slideEl, emoji) {
-      for (let i = 0; i < 3; i++) {
-        const sp = document.createElement('div');
-        sp.className = 'emoji-float';
-        sp.textContent = emoji;
-        sp.style.setProperty('--dx', `${(Math.random() - 0.5) * 64}px`);
-        sp.style.animationDelay = `${i * 0.08}s`;
-        slideEl.appendChild(sp);
-        setTimeout(() => sp.remove(), 1250);
+    function selectIndex(nextIdx) {
+      if (!state.filteredItems.length) return;
+      var len = state.filteredItems.length;
+      state.idx = ((nextIdx % len) + len) % len;
+      var item = currentShort();
+      state.counterView = Boolean(item && item.has_counter);
+      state.simTime = 0;
+      state.trailPoints = [];
+      state.danmakuCursor = 0;
+      renderCardHUD();
+      restartDanmakuLoop();
+      if (item && window.history && window.history.replaceState) {
+        try {
+          window.history.replaceState(null, "", "/shorts/" + item.id);
+        } catch (e) {}
       }
     }
 
-    function renderFeed() {
-      const feed = document.getElementById('shortsFeed');
-      canvasRegistry.clear();
-      feed.innerHTML = '';
-
-      const filtered = allShorts.filter(item => {
-        if (currentFilter === 'COUNTER') return Boolean(item.counter_liner);
-        if (currentFilter === 'HOLY_LAND') return item.status === 'HOLY_LAND';
-        if (currentFilter === 'STUFFED') return item.status === 'STUFFED';
-        return true;
-      });
-
-      document.getElementById('totalCountTxt').textContent = filtered.length;
-
-      if (!filtered.length) {
-        feed.innerHTML = `<div class="short-slide" style="align-items:center;justify-content:center;text-align:center;padding:30px;">
-          <p style="font-size:16px;font-weight:800;margin-bottom:8px;">아직 해당 카테고리의 전술 숏츠가 없습니다.</p>
-          <p style="font-size:13px;color:#94a3b8;">하단 [+ 한줄로 3D 전술 숏츠 생성] 버튼으로 첫 주인공이 되어보세요!</p>
-        </div>`;
+    function renderTicker() {
+      var el = document.getElementById("shortsLiveTicker");
+      if (!el) return;
+      var list = state.ticker.length ? state.ticker : state.matches;
+      if (!list.length) {
+        el.innerHTML = '<span class="sq-ticker-item">실시간 스포츠 매치 허브 연동 중</span>';
         return;
       }
+      var htmlOnce = list.map(function (m) {
+        return '<span class="sq-ticker-item">'
+          + '<span class="sq-ticker-lg">[' + esc(m.league) + ']</span>'
+          + '<span>' + esc(m.home_team) + '</span>'
+          + '<span class="sq-ticker-sc">' + esc(m.score || "vs") + '</span>'
+          + '<span>' + esc(m.away_team) + '</span>'
+          + '<span style="color:#64748b;">(' + esc(m.status_text || "예정") + ')</span>'
+          + '</span>';
+      }).join("");
+      el.innerHTML = htmlOnce + htmlOnce;
+    }
 
-      filtered.forEach(item => {
-        const totalVotes = Math.max(1, (item.agree_votes || 0) + (item.disagree_votes || 0));
-        const agreePct = Math.round(((item.agree_votes || 0) / totalVotes) * 100);
-        const tactic = item.tactic || {};
-        const danmakuArr = (item.danmaku && item.danmaku.length)
-          ? item.danmaku
-          : [
-              { nickname: '실시간톡', comment: `${item.home_team} 오늘 전방 압박 강도 미쳤다🔥` },
-              { nickname: '배당추적러', comment: item.counter_liner ? `⚡ 역습 반박 논리도 일리 있음` : `이 전술 적중하면 성지 예약ㅋㅋ` }
-            ];
-
-        const slide = document.createElement('article');
-        slide.className = `short-slide ${item.status === 'HOLY_LAND' ? 'holy-card' : ''}`;
-        slide.dataset.id = item.id;
-
-        slide.innerHTML = `
-          <canvas class="pitch-canvas"></canvas>
-
-          <div class="danmaku-lane">
-            ${danmakuArr.slice(0, 4).map((d, idx) => `
-              <div class="danmaku-item" style="top:${(idx % 2) * 26}px; animation-delay:${idx * 1.7}s;">
-                💬 <b>${escapeHtml(d.nickname)}</b>: ${escapeHtml(d.comment)}
-              </div>
-            `).join('')}
-          </div>
-
-          <div class="status-ribbon">
-            ${item.status === 'HOLY_LAND' ? `<span class="badge-holy">👑 성지 등극 · ${escapeHtml(item.final_score || '')} (+100P)</span>` : ''}
-            ${item.counter_liner ? `<span class="badge-counter">⚡ VS COUNTER 역습 발동</span>` : ''}
-          </div>
-
-          ${item.status === 'STUFFED' ? `<div class="stuffed-stamp">❌ 전술 파훼 박제 (${escapeHtml(item.final_score || 'FT')})</div>` : ''}
-
-          <div class="right-dock">
-            <button class="dock-btn" data-act="FIRE" title="성지예약 불꽃">🔥<span class="cnt-fire">${item.fire_count || 0}</span></button>
-            <button class="dock-btn" data-act="CLOWN" title="축알못 도발">🤡<span class="cnt-clown">${item.clown_count || 0}</span></button>
-            <button class="dock-btn counter-trigger" data-act="OPEN_COUNTER" title="이 전술 반박하기">⚡<span>반박</span></button>
-            <button class="dock-btn" data-act="SHARE" title="공유 링크 복사">🔗<span>공유</span></button>
-          </div>
-
-          <div class="bottom-overlay">
-            <div class="match-chip-row">
-              <span class="league-tag">${escapeHtml(item.league)}</span>
-              <span class="tactic-tag">${escapeHtml(tactic.tactical_badge || '📐 3D AI 전술 시뮬')}</span>
-              <span class="match-teams">${escapeHtml(item.home_team)} vs ${escapeHtml(item.away_team)}</span>
-            </div>
-            <h2 class="short-headline">${escapeHtml(item.headline)}</h2>
-            <p class="short-liner">${escapeHtml(item.one_liner)}</p>
-            <div class="author-line">감독 <b>@${escapeHtml(item.author_nick)}</b> ${item.is_ai_seed ? '· 🤖 AI 샌드백' : ''}</div>
-
-            ${item.counter_liner ? `
-              <div class="counter-box">
-                ⚡ <b>@${escapeHtml(item.counter_author || '반박장인')} 맞불 반박:</b> ${escapeHtml(item.counter_liner)}
-              </div>
-            ` : ''}
-
-            <div class="tug-wrap">
-              <div class="tug-btns">
-                <button class="vote-pill vote-agree" data-act="AGREE">👍 전술 인정 <span class="pct-agree">${agreePct}%</span></button>
-                <button class="vote-pill vote-disagree" data-act="DISAGREE">👎 개소리 반박 <span class="pct-disagree">${100 - agreePct}%</span></button>
-              </div>
-              <div class="tug-bar"><div class="tug-fill" style="width:${agreePct}%;"></div></div>
-            </div>
-          </div>
-        `;
-
-        // Bind Actions
-        slide.querySelectorAll('[data-act]').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const act = btn.dataset.act;
-            activeShortId = item.id;
-
-            if (act === 'OPEN_COUNTER') {
-              document.getElementById('counterModal').classList.add('open');
-              return;
-            }
-            if (act === 'SHARE') {
-              const shareUrl = `${window.location.origin}/shorts/${item.id}`;
-              if (navigator.clipboard) await navigator.clipboard.writeText(shareUrl);
-              showToast('🔗 전술 숏츠 고유 링크가 복사되었습니다!');
-              return;
-            }
-            // Vote / Reaction API
-            const emojiMap = { FIRE: '🔥', CLOWN: '🤡', AGREE: '⚡', DISAGREE: '💥' };
-            spawnEmoji(slide, emojiMap[act] || '🔥');
-
-            try {
-              const res = await fetch(`/api/shorts/${item.id}/vote`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: act })
-              });
-              const data = await res.json();
-              if (data.ok && data.counts) {
-                Object.assign(item, data.counts);
-                const tot = Math.max(1, item.agree_votes + item.disagree_votes);
-                const ap = Math.round((item.agree_votes / tot) * 100);
-                slide.querySelector('.cnt-fire').textContent = item.fire_count;
-                slide.querySelector('.cnt-clown').textContent = item.clown_count;
-                slide.querySelector('.pct-agree').textContent = `${ap}%`;
-                slide.querySelector('.pct-disagree').textContent = `${100 - ap}%`;
-                slide.querySelector('.tug-fill').style.width = `${ap}%`;
-              }
-            } catch (e) { console.error(e); }
+    function renderLeftMatches() {
+      var listEl = document.getElementById("leftMatchList");
+      var selEl = document.getElementById("cMatchSelect");
+      if (listEl) {
+        listEl.innerHTML = state.matches.map(function (m, i) {
+          return '<div class="sq-match-row">'
+            + '<div class="sq-match-top"><span>' + esc(m.league) + '</span><span>' + esc(m.status_text || "예정") + '</span></div>'
+            + '<div class="sq-match-teams">' + esc(m.home_team) + ' ' + esc(m.score || "vs") + ' ' + esc(m.away_team) + '</div>'
+            + '<button type="button" class="sq-match-btn" data-match-idx="' + i + '">⚡ 이 경기 숏츠 만들기</button>'
+            + '</div>';
+        }).join("");
+        listEl.querySelectorAll(".sq-match-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var m = state.matches[Number(btn.getAttribute("data-match-idx"))];
+            openCreateModalWithMatch(m);
           });
         });
-
-        feed.appendChild(slide);
-        canvasRegistry.set(item.id, { canvas: slide.querySelector('.pitch-canvas'), slide, item, lastShakeCycle: -1 });
-      });
-
-      // Scroll to focused short if specified via /shorts/{id}
-      if (FOCUSED_ID) {
-        const targetSlide = [...feed.children].find(el => Number(el.dataset?.id) === FOCUSED_ID);
-        if (targetSlide) targetSlide.scrollIntoView();
+      }
+      if (selEl) {
+        selEl.innerHTML = '<option value="">직접 입력 / 아래 경기 선택</option>' + state.matches.map(function (m, i) {
+          return '<option value="' + i + '">[' + esc(m.league) + '] ' + esc(m.home_team) + ' vs ' + esc(m.away_team) + '</option>';
+        }).join("");
       }
     }
 
-    // Track active visible slide for Danmaku / Counter
-    document.getElementById('shortsFeed').addEventListener('scroll', (e) => {
-      const feed = e.target;
-      const idx = Math.round(feed.scrollTop / Math.max(1, feed.clientHeight));
-      const slide = feed.children[idx];
-      if (slide && slide.dataset.id) activeShortId = Number(slide.dataset.id);
-    });
+    function renderRanking() {
+      var el = document.getElementById("rankingList");
+      if (!el) return;
+      if (!state.ranking.length) {
+        el.innerHTML = '<div style="font-size:12px;color:#94a3b8;">첫 성지 등극 예측가를 기다리고 있습니다.</div>';
+        return;
+      }
+      el.innerHTML = state.ranking.slice(0, 6).map(function (r, idx) {
+        return '<div class="sq-rank-row">'
+          + '<div class="sq-rank-left"><span class="sq-rank-no">' + (idx + 1) + '</span>'
+          + '<span class="sq-rank-name">' + esc(r.author) + '</span></div>'
+          + '<span class="sq-rank-pts">👑 ' + Number(r.holy_count || 0) + ' · +' + Number(r.points_earned || 0) + 'P</span>'
+          + '</div>';
+      }).join("");
+    }
 
-    // 38-Degree Broadcast 3D Projection Helper
-    function project3D(nx, ny, nz, w, h) {
-      const topY = h * 0.17;
-      const botY = h * 0.69;
-      const perspectiveT = Math.pow(ny, 1.12);
-      const py = topY + (botY - topY) * perspectiveT;
-      const halfSpan = (w * 0.25) + (w * 0.22) * perspectiveT;
-      const px = (w * 0.5) + (nx - 0.5) * 2 * halfSpan;
-      const scale = 0.62 + 0.52 * perspectiveT;
-      const lift = nz * 68 * scale;
-      return { x: px, y: py - lift, groundY: py, scale };
+    function renderCardHUD() {
+      var item = currentShort();
+      if (!item) return;
+
+      var st = String(item.status || "LIVE").toUpperCase();
+      phoneShell.classList.toggle("status-holy", st === "HOLY_LAND");
+      phoneShell.classList.toggle("status-stuffed", st === "STUFFED");
+
+      var badges = [];
+      if (st === "HOLY_LAND") {
+        badges.push('<span class="sq-badge sq-badge-holy">👑 성지 등극 +100P</span>');
+        if (item.final_score) badges.push('<span class="sq-badge">FT ' + esc(item.final_score) + '</span>');
+      } else if (st === "STUFFED") {
+        badges.push('<span class="sq-badge sq-badge-live">🤡 전술 파훼</span>');
+        if (item.final_score) badges.push('<span class="sq-badge">FT ' + esc(item.final_score) + '</span>');
+      } else {
+        badges.push('<span class="sq-badge sq-badge-live">● LIVE 3D</span>');
+      }
+      badges.push('<span class="sq-badge">' + esc(item.pattern_label || item.tactic_pattern) + '</span>');
+      badges.push('<span class="sq-badge">' + esc(item.pick_label || item.pick_direction) + '</span>');
+      if (item.has_counter && state.counterView) {
+        badges.push('<span class="sq-badge sq-badge-counter">⚡ VS COUNTER</span>');
+      }
+      document.getElementById("hudBadges").innerHTML = badges.join("");
+
+      var modeBtn = document.getElementById("modeToggleBtn");
+      if (item.has_counter) {
+        modeBtn.style.display = "inline-flex";
+        modeBtn.classList.toggle("is-counter", state.counterView);
+        modeBtn.textContent = state.counterView ? "⚡ 반박 재생 중 (원본 보기)" : "🎬 원본 재생 중 (반박 보기)";
+      } else {
+        modeBtn.style.display = "none";
+      }
+
+      document.getElementById("metaAuthor").textContent = "@" + item.author;
+      document.getElementById("metaMatch").textContent = item.league + " · " + item.home_team + " vs " + item.away_team;
+      document.getElementById("shortHeadline").textContent = item.headline;
+      document.getElementById("shortOneLiner").textContent = item.one_liner;
+
+      var cBox = document.getElementById("counterBox");
+      if (item.has_counter) {
+        cBox.classList.add("show");
+        cBox.innerHTML = '<strong>⚡ VS COUNTER (@' + esc(item.counter_author) + '):</strong> ' + esc(item.counter_liner);
+      } else {
+        cBox.classList.remove("show");
+        cBox.innerHTML = "";
+      }
+
+      document.getElementById("cntFire").textContent = Number(item.fire_count || 0);
+      document.getElementById("cntClown").textContent = Number(item.clown_count || 0);
+      updateTugBar(item.agree_pct, item.disagree_pct);
+      document.getElementById("cardCounter").textContent = (state.idx + 1) + " / " + state.filteredItems.length;
+    }
+
+    function updateTugBar(agreePct, disagreePct) {
+      var a = Math.max(8, Math.min(92, Number(agreePct || 50)));
+      var d = Math.round((100 - Number(agreePct || 50)) * 10) / 10;
+      document.getElementById("tugAgreeBar").style.width = a + "%";
+      document.getElementById("tugDisagreeBar").style.width = (100 - a) + "%";
+      document.getElementById("pctAgree").textContent = Number(agreePct || 50).toFixed(0) + "%";
+      document.getElementById("pctDisagree").textContent = d.toFixed(0) + "%";
+    }
+
+    /* Live Danmaku Engine */
+    function spawnDanmaku(author, message, color) {
+      var layer = document.getElementById("danmakuLayer");
+      if (!layer) return;
+      var el = document.createElement("div");
+      el.className = "sq-dm-bubble";
+      var lane = (state.danmakuCursor++ % 3);
+      el.style.top = (lane * 26 + 4) + "px";
+      el.style.color = color || "#8ec0ff";
+      el.style.animationDuration = (5.4 + Math.random() * 2.2).toFixed(2) + "s";
+      el.textContent = (author ? author + ": " : "") + message;
+      layer.appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 8200);
+    }
+
+    function restartDanmakuLoop() {
+      clearInterval(state.danmakuTimer);
+      var layer = document.getElementById("danmakuLayer");
+      if (layer) layer.innerHTML = "";
+      var item = currentShort();
+      if (!item || !Array.isArray(item.danmaku) || !item.danmaku.length) return;
+      var idx = 0;
+      spawnDanmaku(item.danmaku[0].author, item.danmaku[0].message, item.danmaku[0].color);
+      idx = 1;
+      state.danmakuTimer = setInterval(function () {
+        var cur = currentShort();
+        if (!cur || !cur.danmaku || !cur.danmaku.length) return;
+        var dm = cur.danmaku[idx % cur.danmaku.length];
+        idx++;
+        spawnDanmaku(dm.author, dm.message, dm.color);
+      }, 2400);
+    }
+
+    function spawnReactionParticles(emoji) {
+      var layer = document.getElementById("particleLayer");
+      if (!layer) return;
+      for (var i = 0; i < 6; i++) {
+        var p = document.createElement("span");
+        p.className = "sq-emoji-particle";
+        p.textContent = emoji;
+        p.style.right = (18 + Math.random() * 38) + "px";
+        p.style.bottom = (210 + Math.random() * 50) + "px";
+        p.style.setProperty("--dx", ((Math.random() - 0.5) * 90).toFixed(0) + "px");
+        layer.appendChild(p);
+        setTimeout(function (node) {
+          return function () { if (node.parentNode) node.parentNode.removeChild(node); };
+        }(p), 1200);
+      }
+      state.comboCount += 1;
+      var pill = document.getElementById("comboPill");
+      if (state.comboCount >= 2) {
+        pill.textContent = emoji + " x" + state.comboCount + " COMBO!";
+        pill.classList.add("show");
+      }
+      clearTimeout(state.comboTimer);
+      state.comboTimer = setTimeout(function () {
+        state.comboCount = 0;
+        pill.classList.remove("show");
+      }, 1400);
+    }
+
+    /* =====================================================================
+       60fps 38° Broadcast Camera 3D Stadium & Tactical Physics Engine
+       ===================================================================== */
+    function resizeCanvas() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var rect = phoneShell.getBoundingClientRect();
+      var w = Math.max(300, Math.round(rect.width));
+      var h = Math.max(480, Math.round(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: w, h: h };
+    }
+
+    function project3D(wx, wy, wz, W, H) {
+      var tiltRad = (38 * Math.PI) / 180;
+      var ny = (wy + 34) / 68;
+      var depthScale = 0.64 + ny * 0.50;
+      var horizonY = H * 0.27;
+      var pitchH = H * 0.43;
+      var perspY = Math.pow(ny, 0.88);
+      var syGround = horizonY + perspY * pitchH;
+      var halfPitchW = (W * 0.445) * depthScale;
+      var sx = W * 0.5 + (wx / 52) * halfPitchW;
+      var zLift = wz * Math.cos(tiltRad) * 6.8 * depthScale;
+      return { x: sx, y: syGround - zLift, gy: syGround, scale: depthScale };
     }
 
     function lerp(a, b, t) { return a + (b - a) * t; }
+    function smoothStep(t) { return t * t * (3 - 2 * t); }
 
-    function sampleKeyframes(frames, t) {
-      if (!frames || frames.length < 2) return [0.5, 0.5, 0];
-      const segs = frames.length - 1;
-      const scaled = Math.min(segs - 0.0001, Math.max(0, t * segs));
-      const idx = Math.floor(scaled);
-      const frac = scaled - idx;
-      const p0 = frames[idx];
-      const p1 = frames[idx + 1];
-      const arcBoost = Math.sin(frac * Math.PI) * (p1[2] || 0.18);
-      return [lerp(p0[0], p1[0], frac), lerp(p0[1], p1[1], frac), lerp(p0[2], p1[2], frac) + arcBoost];
+    function samplePath(path, t) {
+      if (!path || !path.length) return [0, 0];
+      if (t <= path[0][0]) return [path[0][1], path[0][2]];
+      for (var i = 0; i < path.length - 1; i++) {
+        var k0 = path[i], k1 = path[i + 1];
+        if (t >= k0[0] && t <= k1[0]) {
+          var span = Math.max(0.001, k1[0] - k0[0]);
+          var u = smoothStep((t - k0[0]) / span);
+          return [lerp(k0[1], k1[1], u), lerp(k0[2], k1[2], u)];
+        }
+      }
+      var last = path[path.length - 1];
+      return [last[1], last[2]];
     }
 
-    // 60FPS 3D Stadium & Physics Loop
-    function renderLoop(now) {
-      canvasRegistry.forEach((entry) => {
-        const { canvas, slide, item } = entry;
-        const rect = slide.getBoundingClientRect();
-        if (rect.bottom < -50 || rect.top > window.innerHeight + 50) return;
-
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = slide.clientWidth || 390;
-        const h = slide.clientHeight || 800;
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
+    function sampleBall(segments, t) {
+      if (!segments || !segments.length) return { x: 0, y: 0, z: 0, type: "pass" };
+      for (var i = 0; i < segments.length; i++) {
+        var s = segments[i];
+        if (t >= s.t0 && t <= s.t1) {
+          var u = (t - s.t0) / Math.max(0.001, s.t1 - s.t0);
+          var x = lerp(s.from[0], s.to[0], u);
+          var y = lerp(s.from[1], s.to[1], u);
+          var z = 4 * (s.peak || 0) * u * (1 - u);
+          return { x: x, y: y, z: z, type: s.type || "pass" };
         }
-        const ctx = canvas.getContext('2d');
+      }
+      var last = segments[segments.length - 1];
+      return { x: last.to[0], y: last.to[1], z: 0.4, type: "goal" };
+    }
+
+    function drawStadiumAndPitch(W, H, t, impactAge, goalSide) {
+      var skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, "#050914");
+      skyGrad.addColorStop(0.26, "#0d1b32");
+      skyGrad.addColorStop(0.65, "#08141c");
+      skyGrad.addColorStop(1, "#05080f");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(14, 24, 42, 0.9)";
+      ctx.fillRect(0, H * 0.14, W, H * 0.15);
+      for (var b = 0; b < 36; b++) {
+        var bx = ((b * 41.7) % W);
+        var by = H * 0.165 + ((b * 19.3) % (H * 0.095));
+        var pulse = 0.25 + 0.2 * Math.sin(t * 2.5 + b);
+        ctx.fillStyle = (b % 5 === 0) ? ("rgba(255, 209, 102," + pulse + ")") : ("rgba(148, 197, 255," + (pulse * 0.7) + ")");
+        ctx.beginPath();
+        ctx.arc(bx, by, (b % 3 === 0) ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      var lights = [
+        { x: W * 0.14, y: H * 0.10 },
+        { x: W * 0.36, y: H * 0.07 },
+        { x: W * 0.64, y: H * 0.07 },
+        { x: W * 0.86, y: H * 0.10 }
+      ];
+      lights.forEach(function (lt, idx) {
+        var rGrad = ctx.createRadialGradient(lt.x, lt.y, 2, lt.x, lt.y, 74);
+        rGrad.addColorStop(0, "rgba(255, 252, 235, 0.92)");
+        rGrad.addColorStop(0.25, "rgba(186, 224, 255, 0.34)");
+        rGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = rGrad;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, 74, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, w, h);
-
-        // 1. Stadium Floodlight Bokeh
-        const lights = [[0.18, 0.11, '#00f0ff'], [0.82, 0.11, '#38bdf8'], [0.5, 0.08, '#ffffff']];
-        lights.forEach(([lx, ly, col], i) => {
-          const pulse = 0.85 + 0.15 * Math.sin(now * 0.003 + i);
-          const g = ctx.createRadialGradient(w * lx, h * ly, 2, w * lx, h * ly, 95 * pulse);
-          g.addColorStop(0, col + '44');
-          g.addColorStop(1, 'transparent');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, w, h * 0.32);
-        });
-
-        // 2. 38-deg 3D Trapezoid Turf Stripes
-        const stripes = 8;
-        for (let s = 0; s < stripes; s++) {
-          const y0 = s / stripes, y1 = (s + 1) / stripes;
-          const tl = project3D(0, y0, 0, w, h), tr = project3D(1, y0, 0, w, h);
-          const bl = project3D(0, y1, 0, w, h), br = project3D(1, y1, 0, w, h);
-          ctx.beginPath();
-          ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y);
-          ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
-          ctx.closePath();
-          ctx.fillStyle = s % 2 === 0 ? 'rgba(16, 88, 58, 0.88)' : 'rgba(12, 68, 46, 0.88)';
-          ctx.fill();
-        }
-
-        // Pitch Lines & Penalty Box
-        ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-        ctx.lineWidth = 1.6;
-        const cTL = project3D(0, 0, 0, w, h), cTR = project3D(1, 0, 0, w, h);
-        const cBL = project3D(0, 1, 0, w, h), cBR = project3D(1, 1, 0, w, h);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.032)";
         ctx.beginPath();
-        ctx.moveTo(cTL.x, cTL.y); ctx.lineTo(cTR.x, cTR.y);
-        ctx.lineTo(cBR.x, cBR.y); ctx.lineTo(cBL.x, cBL.y);
-        ctx.closePath(); ctx.stroke();
-
-        const mL = project3D(0, 0.5, 0, w, h), mR = project3D(1, 0.5, 0, w, h);
-        ctx.beginPath(); ctx.moveTo(mL.x, mL.y); ctx.lineTo(mR.x, mR.y); ctx.stroke();
-
-        // Top 3D Goal Frame + Net Ripple
-        const loopMs = 4200;
-        const cycle = Math.floor(now / loopMs);
-        const t = (now % loopMs) / loopMs;
-        const hasCounter = Boolean(item.counter_liner);
-
-        const impactWindow = (!hasCounter && t > 0.84 && t < 0.96) || (hasCounter && t > 0.86 && t < 0.97);
-        if (impactWindow && entry.lastShakeCycle !== cycle) {
-          entry.lastShakeCycle = cycle;
-          slide.classList.remove('shaking');
-          void slide.offsetWidth;
-          slide.classList.add('shaking');
-        }
-
-        const netBulge = (!hasCounter && t > 0.84) ? Math.sin((t - 0.84) * 26) * 0.025 : 0;
-        const gL = project3D(0.36, 0, 0, w, h), gR = project3D(0.64, 0, 0, w, h);
-        const gLT = project3D(0.36, -0.02 - netBulge, 0.22, w, h), gRT = project3D(0.64, -0.02 - netBulge, 0.22, w, h);
-        ctx.strokeStyle = !hasCounter && t > 0.84 ? '#39ff88' : '#ffffff';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(gL.x, gL.y); ctx.lineTo(gLT.x, gLT.y);
-        ctx.lineTo(gRT.x, gRT.y); ctx.lineTo(gR.x, gR.y);
-        ctx.stroke();
-
-        // 3. Ball Trajectory (Normal vs 1.8s VS COUNTER Intercept)
-        const baseFrames = (item.tactic && item.tactic.ball_keyframes) || [[0.62,0.6,0],[0.72,0.25,0.1],[0.5,0.18,0.08],[0.49,0.04,0.28]];
-        let bx, by, bz;
-        let trailColor = '#00f0ff';
-
-        if (hasCounter && t >= 0.43) {
-          trailColor = '#ff3358';
-          const ct = (t - 0.43) / 0.57;
-          const interceptPt = sampleKeyframes(baseFrames, 0.43);
-          const counterFrames = [interceptPt, [0.32, 0.55, 0.22], [0.48, 0.82, 0.45], [0.50, 0.96, 0.20]];
-          [bx, by, bz] = sampleKeyframes(counterFrames, ct);
-        } else {
-          const nt = hasCounter ? t : Math.min(1, t / 0.88);
-          [bx, by, bz] = sampleKeyframes(baseFrames, nt);
-        }
-
-        // 4. Players (Kit Tokens + Radar Ring + Nameplate)
-        const attackers = [
-          { name: `${item.home_team.slice(0,3)} #7`, x: lerp(0.72, 0.64, t), y: lerp(0.56, 0.20, t), color: '#ef4444' },
-          { name: `${item.home_team.slice(0,3)} #9`, x: lerp(0.46, 0.50, t), y: lerp(0.48, 0.13, t), color: '#ef4444' }
-        ];
-        const defenders = [
-          { name: `${item.away_team.slice(0,3)} #4`, x: lerp(0.54, bx, hasCounter && t >= 0.43 ? 0.85 : 0.35), y: lerp(0.28, hasCounter && t >= 0.43 ? 0.72 : 0.18, t), color: '#3b82f6' },
-          { name: `GK`, x: lerp(0.50, bx, 0.35), y: 0.04, color: '#eab308' }
-        ];
-
-        [...defenders, ...attackers].forEach((pl, idx) => {
-          const p = project3D(pl.x, pl.y, 0, w, h);
-          const r = 11 * p.scale;
-
-          // Radar Pulse Ring
-          const ringR = r + ((now * 0.03 + idx * 8) % 16);
-          ctx.strokeStyle = pl.color + '66';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.ellipse(p.x, p.groundY, ringR, ringR * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
-
-          // Jersey Token
-          ctx.fillStyle = pl.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y - r * 0.5, r, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
-
-          // Korean Nameplate
-          ctx.font = `800 ${Math.round(10 * p.scale)}px Pretendard, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(pl.name, p.x, p.y - r * 1.9);
-        });
-
-        // 5. Neon Comet Trail + Shadow + 3D Ball
-        for (let k = 6; k >= 1; k--) {
-          const pastT = Math.max(0, t - k * 0.018);
-          let px, py, pz;
-          if (hasCounter && pastT >= 0.43) {
-            const interceptPt = sampleKeyframes(baseFrames, 0.43);
-            [px, py, pz] = sampleKeyframes([interceptPt, [0.32, 0.55, 0.22], [0.48, 0.82, 0.45], [0.50, 0.96, 0.20]], (pastT - 0.43) / 0.57);
-          } else {
-            [px, py, pz] = sampleKeyframes(baseFrames, hasCounter ? pastT : Math.min(1, pastT / 0.88));
-          }
-          const tp = project3D(px, py, pz, w, h);
-          ctx.fillStyle = trailColor + (k === 1 ? '88' : '33');
-          ctx.beginPath(); ctx.arc(tp.x, tp.y, (8 - k) * tp.scale, 0, Math.PI * 2); ctx.fill();
-        }
-
-        const bp = project3D(bx, by, bz, w, h);
-        // Ground Shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.beginPath(); ctx.ellipse(bp.x, bp.groundY, 7 * bp.scale, 3.5 * bp.scale, 0, 0, Math.PI * 2); ctx.fill();
-        // Ball Sphere
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = trailColor; ctx.shadowBlur = 14;
-        ctx.beginPath(); ctx.arc(bp.x, bp.y, 6.8 * bp.scale, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-
+        ctx.moveTo(lt.x - 6, lt.y);
+        ctx.lineTo(lt.x + 6, lt.y);
+        ctx.lineTo(lt.x + (idx < 2 ? 95 : -95), H * 0.56);
+        ctx.lineTo(lt.x + (idx < 2 ? 15 : -15), H * 0.56);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       });
 
-      requestAnimationFrame(renderLoop);
+      var pTL = project3D(-56, -37, 0, W, H);
+      var pTR = project3D(56, -37, 0, W, H);
+      var pBR = project3D(56, 37, 0, W, H);
+      var pBL = project3D(-56, 37, 0, W, H);
+      ctx.fillStyle = "#0e3120";
+      ctx.beginPath();
+      ctx.moveTo(pTL.x, pTL.y);
+      ctx.lineTo(pTR.x, pTR.y);
+      ctx.lineTo(pBR.x, pBR.y);
+      ctx.lineTo(pBL.x, pBL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      var stripeCount = 12;
+      var sw = 104 / stripeCount;
+      for (var s = 0; s < stripeCount; s++) {
+        var x0 = -52 + s * sw;
+        var x1 = x0 + sw;
+        var a = project3D(x0, -34, 0, W, H);
+        var b2 = project3D(x1, -34, 0, W, H);
+        var c = project3D(x1, 34, 0, W, H);
+        var d = project3D(x0, 34, 0, W, H);
+        ctx.fillStyle = (s % 2 === 0) ? "#165232" : "#1d663f";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b2.x, b2.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.lineTo(d.x, d.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      var sheen = ctx.createRadialGradient(W * 0.5, H * 0.45, 10, W * 0.5, H * 0.46, W * 0.56);
+      sheen.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+      sheen.addColorStop(1, "rgba(0, 0, 0, 0.26)");
+      ctx.fillStyle = sheen;
+      ctx.beginPath();
+      ctx.moveTo(pTL.x, pTL.y);
+      ctx.lineTo(pTR.x, pTR.y);
+      ctx.lineTo(pBR.x, pBR.y);
+      ctx.lineTo(pBL.x, pBL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(241, 248, 255, 0.78)";
+      ctx.lineWidth = 1.5;
+
+      function drawPoly(pts, close) {
+        ctx.beginPath();
+        pts.forEach(function (pt, idx) {
+          var pr = project3D(pt[0], pt[1], 0, W, H);
+          if (idx === 0) ctx.moveTo(pr.x, pr.y);
+          else ctx.lineTo(pr.x, pr.y);
+        });
+        if (close) ctx.closePath();
+        ctx.stroke();
+      }
+
+      drawPoly([[-52, -34], [52, -34], [52, 34], [-52, 34]], true);
+      drawPoly([[0, -34], [0, 34]], false);
+
+      ctx.beginPath();
+      for (var deg = 0; deg <= 360; deg += 10) {
+        var rad = (deg * Math.PI) / 180;
+        var cp = project3D(Math.cos(rad) * 9.15, Math.sin(rad) * 9.15, 0, W, H);
+        if (deg === 0) ctx.moveTo(cp.x, cp.y);
+        else ctx.lineTo(cp.x, cp.y);
+      }
+      ctx.stroke();
+
+      drawPoly([[-52, -20.1], [-35.5, -20.1], [-35.5, 20.1], [-52, 20.1]], false);
+      drawPoly([[52, -20.1], [35.5, -20.1], [35.5, 20.1], [52, 20.1]], false);
+      drawPoly([[-52, -9.2], [-46.5, -9.2], [-46.5, 9.2], [-52, 9.2]], false);
+      drawPoly([[52, -9.2], [46.5, -9.2], [46.5, 9.2], [52, 9.2]], false);
+
+      drawGoal3D("left", W, H, goalSide === "left" ? impactAge : -1);
+      drawGoal3D("right", W, H, goalSide === "right" ? impactAge : -1);
     }
 
-    // Filter Tabs
-    document.querySelectorAll('.tab-chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        document.querySelectorAll('.tab-chip').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        currentFilter = chip.dataset.filter;
-        renderFeed();
-      });
-    });
+    function drawGoal3D(side, W, H, impactAge) {
+      var xLine = side === "right" ? 52 : -52;
+      var xBack = side === "right" ? 56.2 : -56.2;
+      var yTop = -4.6;
+      var yBot = 4.6;
+      var gH = 3.2;
 
-    // Preset Chips
-    document.querySelectorAll('.preset-chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        document.getElementById('cOneLiner').value = chip.dataset.text;
-      });
-    });
-
-    // Modal Triggers
-    document.getElementById('openCreateBtn').addEventListener('click', () => {
-      document.getElementById('createModal').classList.add('open');
-    });
-    document.getElementById('openDanmakuBtn').addEventListener('click', () => {
-      document.getElementById('danmakuModal').classList.add('open');
-    });
-
-    // POST /api/shorts
-    document.getElementById('submitCreateBtn').addEventListener('click', async () => {
-      const [league, match_id, home_team, away_team] = document.getElementById('cMatchSel').value.split('|');
-      const pick_side = document.getElementById('cPickSide').value;
-      const author_nick = document.getElementById('cNick').value.trim() || '익명전술가';
-      const one_liner = document.getElementById('cOneLiner').value.trim();
-      if (one_liner.length < 4) return showToast('전술 한 줄 코멘트를 4자 이상 입력해 주세요.');
-
-      const res = await fetch('/api/shorts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_id, league, home_team, away_team, author_nick, pick_side, one_liner })
-      });
-      const data = await res.json();
-      if (!res.ok) return showToast(data.detail || '생성 실패');
-
-      allShorts.unshift({
-        id: data.id, match_id, league, home_team, away_team, author_nick,
-        is_ai_seed: 0, pick_side, one_liner, headline: data.tactic.headline,
-        tactic: data.tactic, agree_votes: 1, disagree_votes: 0, fire_count: 1, clown_count: 0,
-        status: 'LIVE', danmaku: []
-      });
-      closeModals();
-      document.getElementById('cOneLiner').value = '';
-      currentFilter = 'ALL';
-      renderFeed();
-      document.getElementById('shortsFeed').scrollTo({ top: 0, behavior: 'smooth' });
-      showToast('⚡ 새 3D 전술 숏츠가 발행되었습니다!');
-    });
-
-    // POST /api/shorts/{id}/counter
-    document.getElementById('submitCounterBtn').addEventListener('click', async () => {
-      const counter_author = document.getElementById('cntNick').value.trim() || '반박장인';
-      const counter_liner = document.getElementById('cntLiner').value.trim();
-      if (counter_liner.length < 4) return showToast('반박 내용을 4자 이상 입력해 주세요.');
-
-      const res = await fetch(`/api/shorts/${activeShortId}/counter`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ counter_author, counter_liner })
-      });
-      const data = await res.json();
-      if (!res.ok) return showToast(data.detail || '반박 등록 실패');
-
-      const target = allShorts.find(s => s.id === activeShortId);
-      if (target) {
-        target.counter_author = counter_author;
-        target.counter_liner = counter_liner;
-        target.disagree_votes = (target.disagree_votes || 0) + 1;
+      var ripple = 0;
+      if (impactAge >= 0 && impactAge < 1.1) {
+        ripple = Math.sin(impactAge * 32) * Math.exp(-impactAge * 3.4) * 2.4;
       }
-      closeModals();
-      document.getElementById('cntLiner').value = '';
-      renderFeed();
-      showToast('⚡ VS COUNTER 역습 시뮬레이션이 발동되었습니다!');
-    });
+      var dir = side === "right" ? 1 : -1;
 
-    // POST /api/shorts/{id}/danmaku
-    document.getElementById('submitDanmakuBtn').addEventListener('click', async () => {
-      const nickname = document.getElementById('dmNick').value.trim() || '관중석';
-      const comment = document.getElementById('dmText').value.trim();
-      if (comment.length < 2) return showToast('탄막 내용을 2자 이상 입력해 주세요.');
+      var fTL = project3D(xLine, yTop, gH, W, H);
+      var fTR = project3D(xLine, yBot, gH, W, H);
+      var fBL = project3D(xLine, yTop, 0, W, H);
+      var fBR = project3D(xLine, yBot, 0, W, H);
 
-      const res = await fetch(`/api/shorts/${activeShortId}/danmaku`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nickname, comment })
-      });
-      if (!res.ok) return showToast('탄막 전송 실패');
+      var bTL = project3D(xBack + ripple * dir, yTop, gH * 0.85, W, H);
+      var bTR = project3D(xBack + ripple * dir, yBot, gH * 0.85, W, H);
+      var bBL = project3D(xBack + ripple * 0.7 * dir, yTop, 0, W, H);
+      var bBR = project3D(xBack + ripple * 0.7 * dir, yBot, 0, W, H);
 
-      const target = allShorts.find(s => s.id === activeShortId);
-      if (target) {
-        target.danmaku = target.danmaku || [];
-        target.danmaku.unshift({ nickname, comment });
+      ctx.fillStyle = impactAge >= 0 && impactAge < 0.75
+        ? "rgba(255, 209, 102, 0.24)"
+        : "rgba(226, 232, 240, 0.14)";
+      ctx.beginPath();
+      ctx.moveTo(fTL.x, fTL.y);
+      ctx.lineTo(bTL.x, bTL.y);
+      ctx.lineTo(bBL.x, bBL.y);
+      ctx.lineTo(bBR.x, bBR.y);
+      ctx.lineTo(bTR.x, bTR.y);
+      ctx.lineTo(fTR.x, fTR.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = impactAge >= 0 && impactAge < 0.75
+        ? "rgba(255, 226, 130, 0.72)"
+        : "rgba(226, 232, 240, 0.36)";
+      ctx.lineWidth = 0.85;
+      for (var i = 1; i <= 4; i++) {
+        var u = i / 5;
+        var wave = ripple * Math.sin(u * Math.PI) * dir;
+        var p1 = project3D(xBack + wave, lerp(yTop, yBot, u), gH * 0.85, W, H);
+        var p2 = project3D(xBack + wave * 0.7, lerp(yTop, yBot, u), 0, W, H);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        var h1 = project3D(xBack + wave, yTop, gH * 0.85 * u, W, H);
+        var h2 = project3D(xBack + wave, yBot, gH * 0.85 * u, W, H);
+        ctx.beginPath();
+        ctx.moveTo(h1.x, h1.y);
+        ctx.lineTo(h2.x, h2.y);
+        ctx.stroke();
       }
-      closeModals();
-      document.getElementById('dmText').value = '';
-      renderFeed();
-      showToast('💬 실시간 탄막이 화면에 발사되었습니다!');
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(fBL.x, fBL.y);
+      ctx.lineTo(fTL.x, fTL.y);
+      ctx.lineTo(fTR.x, fTR.y);
+      ctx.lineTo(fBR.x, fBR.y);
+      ctx.stroke();
+    }
+
+    function drawPlayerToken(wx, wy, label, role, jerseyColors, isHighlight, t, W, H) {
+      var pr = project3D(wx, wy, 0, W, H);
+      var r = 9.5 * pr.scale;
+      var primary = (jerseyColors && jerseyColors[0]) || "#539bf5";
+      var secondary = (jerseyColors && jerseyColors[1]) || "#ffffff";
+
+      var pulsePhase = ((t * 1.4) % 1);
+      var ringR = r * (1.15 + pulsePhase * (isHighlight ? 1.55 : 0.95));
+      ctx.save();
+      ctx.strokeStyle = isHighlight ? "rgba(255, 209, 102, " + (0.85 * (1 - pulsePhase)) + ")" : "rgba(56, 189, 248, " + (0.55 * (1 - pulsePhase)) + ")";
+      ctx.lineWidth = isHighlight ? 2.2 : 1.3;
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y + 2, ringR, ringR * 0.45, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.y + 2.5, r * 0.95, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      var cy = pr.y - r * 0.95;
+      ctx.fillStyle = primary;
+      ctx.strokeStyle = isHighlight ? "#ffd166" : "#ffffff";
+      ctx.lineWidth = isHighlight ? 2.3 : 1.5;
+      ctx.beginPath();
+      ctx.arc(pr.x, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = secondary;
+      ctx.font = "900 " + Math.max(8, Math.round(8.5 * pr.scale)) + "px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(role || "").slice(0, 2), pr.x, cy + 0.5);
+
+      if (label) {
+        var txt = String(label).slice(0, 10);
+        ctx.font = "800 10px Pretendard, sans-serif";
+        var tw = ctx.measureText(txt).width + 10;
+        var py = cy - r - 13;
+        ctx.fillStyle = "rgba(8, 13, 24, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(pr.x - tw / 2, py - 7, tw, 14, 7);
+        ctx.fill();
+        ctx.fillStyle = isHighlight ? "#ffd166" : "#f1f5f9";
+        ctx.fillText(txt, pr.x, py + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawBallAndTrail(ballState, isCounter, W, H) {
+      var pr = project3D(ballState.x, ballState.y, ballState.z, W, H);
+      state.trailPoints.push({ x: pr.x, y: pr.y, gx: pr.x, gy: pr.gy });
+      if (state.trailPoints.length > 22) state.trailPoints.shift();
+
+      if (state.trailPoints.length > 2) {
+        for (var i = 1; i < state.trailPoints.length; i++) {
+          var p0 = state.trailPoints[i - 1];
+          var p1 = state.trailPoints[i];
+          var alpha = (i / state.trailPoints.length) * 0.82;
+          ctx.strokeStyle = isCounter
+            ? ("rgba(251, 113, 133, " + alpha + ")")
+            : ("rgba(56, 189, 248, " + alpha + ")");
+          ctx.lineWidth = (i / state.trailPoints.length) * 5.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      var heightFactor = Math.max(0.38, 1 - ballState.z / 14);
+      var shR = 6.2 * pr.scale * heightFactor;
+      ctx.fillStyle = "rgba(0, 0, 0, " + (0.55 * heightFactor) + ")";
+      ctx.beginPath();
+      ctx.ellipse(pr.x, pr.gy + 1, shR, shR * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (ballState.z > 1.2) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.setLineDash([2, 3]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.gy);
+        ctx.lineTo(pr.x, pr.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      var br = 5.4 * pr.scale * (1 + ballState.z * 0.035);
+      var glow = ctx.createRadialGradient(pr.x, pr.y, 1, pr.x, pr.y, br * 2.5);
+      glow.addColorStop(0, isCounter ? "rgba(255, 209, 102, 0.9)" : "rgba(56, 189, 248, 0.85)");
+      glow.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, br * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT) {
+      var barW = W - 28;
+      var barX = 14;
+      var barY = H * 0.72;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 5, 3);
+      ctx.fill();
+
+      var pct = Math.min(1, t / dur);
+      ctx.fillStyle = isCounter ? "#f43f5e" : "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW * pct, 5, 3);
+      ctx.fill();
+
+      if (isCounter) {
+        var ix = barX + (interceptT / dur) * barW;
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.arc(ix, barY + 2.5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      var gx = barX + (impactT / dur) * barW;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(gx, barY + 2.5, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isCounter && t >= interceptT && t <= interceptT + 0.65) {
+        var flashAlpha = 1 - (t - interceptT) / 0.65;
+        ctx.save();
+        ctx.fillStyle = "rgba(244, 63, 94, " + (0.88 * flashAlpha) + ")";
+        ctx.beginPath();
+        ctx.roundRect(W * 0.5 - 92, H * 0.29, 184, 30, 15);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 13px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("⚡ 1.8초 인터셉트 역습!", W * 0.5, H * 0.29 + 15);
+        ctx.restore();
+      }
+
+      if (t >= impactT && t <= impactT + 0.75) {
+        var gAlpha = 1 - (t - impactT) / 0.75;
+        ctx.save();
+        ctx.fillStyle = isCounter
+          ? ("rgba(244, 63, 94, " + (0.92 * gAlpha) + ")")
+          : ("rgba(255, 209, 102, " + (0.94 * gAlpha) + ")");
+        ctx.beginPath();
+        ctx.roundRect(W * 0.5 - 88, H * 0.35, 176, 34, 17);
+        ctx.fill();
+        ctx.fillStyle = isCounter ? "#ffffff" : "#111827";
+        ctx.font = "900 15px Pretendard, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isCounter ? "⚡ COUNTER GOAL!" : "⚽ TACTICAL GOAL!", W * 0.5, H * 0.35 + 17);
+        ctx.restore();
+      }
+    }
+
+    function renderFrame(ts) {
+      if (!state.lastFrameTs) state.lastFrameTs = ts;
+      var dt = Math.min(0.05, (ts - state.lastFrameTs) / 1000);
+      state.lastFrameTs = ts;
+
+      var size = resizeCanvas();
+      var W = size.w, H = size.h;
+      var item = currentShort();
+      if (!item || !item.keyframes) {
+        requestAnimationFrame(renderFrame);
+        return;
+      }
+
+      var kf = item.keyframes;
+      var dur = Number(kf.duration || 4.2);
+      if (!state.paused) {
+        state.simTime += dt;
+        if (state.simTime >= dur) {
+          state.simTime = state.simTime % dur;
+          state.trailPoints = [];
+        }
+      }
+      var t = state.simTime;
+      var isCounter = Boolean(state.counterView && item.has_counter && kf.counter);
+      var counterObj = kf.counter || {};
+      var interceptT = Number(counterObj.intercept_t || 1.80);
+      var impactT = isCounter ? Number(counterObj.impact_t || 3.55) : Number(kf.impact_t || 3.40);
+      var goalSide = isCounter ? (counterObj.goal_side || "left") : (kf.goal_side || "right");
+      var impactAge = t - impactT;
+
+      ctx.save();
+      if (impactAge >= 0 && impactAge <= 0.18) {
+        var mag = (1 - impactAge / 0.18) * 7.5;
+        ctx.translate(Math.sin(impactAge * 130) * mag, Math.cos(impactAge * 165) * mag);
+      }
+
+      drawStadiumAndPitch(W, H, t, impactAge, goalSide);
+
+      var drawables = [];
+      (kf.attackers || []).forEach(function (pl, i) {
+        var pos = samplePath(pl.path, t);
+        drawables.push({
+          x: pos[0], y: pos[1], label: pl.label, role: pl.role,
+          colors: kf.atk_color, hi: !isCounter && i === 2
+        });
+      });
+      (kf.defenders || []).forEach(function (pl) {
+        var pos = samplePath(pl.path, t);
+        drawables.push({
+          x: pos[0], y: pos[1], label: pl.label, role: pl.role,
+          colors: kf.def_color, hi: false
+        });
+      });
+      if (isCounter) {
+        if (counterObj.interceptor) {
+          var ip = samplePath(counterObj.interceptor.path, t);
+          drawables.push({
+            x: ip[0], y: ip[1], label: counterObj.interceptor.label, role: counterObj.interceptor.role,
+            colors: ["#f43f5e", "#ffffff"], hi: t >= interceptT - 0.15 && t <= interceptT + 0.7
+          });
+        }
+        if (counterObj.counter_runner) {
+          var cp = samplePath(counterObj.counter_runner.path, t);
+          drawables.push({
+            x: cp[0], y: cp[1], label: counterObj.counter_runner.label, role: counterObj.counter_runner.role,
+            colors: ["#f43f5e", "#ffffff"], hi: t >= interceptT
+          });
+        }
+      }
+      drawables.sort(function (a, b) { return a.y - b.y; });
+      drawables.forEach(function (d) {
+        drawPlayerToken(d.x, d.y, d.label, d.role, d.colors, d.hi, t, W, H);
+      });
+
+      if (isCounter && t >= interceptT && t <= interceptT + 0.55) {
+        var iu = (t - interceptT) / 0.55;
+        var intPos = samplePath(counterObj.interceptor ? counterObj.interceptor.path : [[0, 0, 0]], interceptT);
+        var ipr = project3D(intPos[0], intPos[1], 0, W, H);
+        ctx.strokeStyle = "rgba(255, 209, 102, " + (1 - iu) + ")";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(ipr.x, ipr.y, 12 + iu * 44, (12 + iu * 44) * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      var ballSegs = isCounter ? (counterObj.ball || kf.ball) : kf.ball;
+      var ballState = sampleBall(ballSegs, t);
+      drawBallAndTrail(ballState, isCounter, W, H);
+
+      drawTimelineHUD(W, H, t, dur, isCounter, interceptT, impactT);
+      ctx.restore();
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    async function sendVote(action, emoji) {
+      var item = currentShort();
+      if (!item) return;
+      if (emoji) spawnReactionParticles(emoji);
+      try {
+        var resp = await fetch("/api/shorts/" + item.id + "/vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: action })
+        });
+        var data = await resp.json();
+        if (resp.ok && data.ok) {
+          item.agree_votes = data.agree_votes;
+          item.disagree_votes = data.disagree_votes;
+          item.agree_pct = data.agree_pct;
+          item.disagree_pct = data.disagree_pct;
+          item.fire_count = data.fire_count;
+          item.clown_count = data.clown_count;
+          renderCardHUD();
+        }
+      } catch (e) {
+        showToast("네트워크 상태를 확인해 주세요.");
+      }
+    }
+
+    async function submitDanmaku(author, message) {
+      var item = currentShort();
+      if (!item) return false;
+      var colors = ["#8ec0ff", "#ffd166", "#fda4af", "#38bdf8", "#f8fafc"];
+      var col = colors[Math.floor(Math.random() * colors.length)];
+      var resp = await fetch("/api/shorts/" + item.id + "/danmaku", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ author: author || "관중", message: message, color: col })
+      });
+      var data = await resp.json();
+      if (!resp.ok) {
+        showToast(data.detail || "탄막 등록에 실패했습니다.");
+        return false;
+      }
+      if (!Array.isArray(item.danmaku)) item.danmaku = [];
+      item.danmaku.unshift(data.item);
+      spawnDanmaku(data.item.author, data.item.message, data.item.color);
+      showToast("🚀 실시간 탄막이 화면에 발사되었습니다!");
+      return true;
+    }
+
+    function openModal(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.add("open");
+    }
+    function closeModal(id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+    }
+
+    function openCreateModalWithMatch(m) {
+      if (m) {
+        document.getElementById("cHomeTeam").value = m.home_team || "";
+        document.getElementById("cAwayTeam").value = m.away_team || "";
+        document.getElementById("cLeague").value = m.league || "EPL";
+        document.getElementById("cMatchId").value = m.match_id || "";
+        document.getElementById("cKickoffAt").value = m.kickoff_at || "";
+      }
+      document.getElementById("createFormMsg").textContent = "";
+      openModal("createModal");
+    }
+
+    document.querySelectorAll(".sq-filter-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyFilter(btn.getAttribute("data-filter"));
+      });
     });
 
-    renderFeed();
-    requestAnimationFrame(renderLoop);
+    document.getElementById("modeToggleBtn").addEventListener("click", function () {
+      state.counterView = !state.counterView;
+      state.simTime = 0;
+      state.trailPoints = [];
+      renderCardHUD();
+    });
+
+    document.getElementById("btnFire").addEventListener("click", function () { sendVote("fire", "🔥"); });
+    document.getElementById("btnClown").addEventListener("click", function () { sendVote("clown", "🤡"); });
+    document.getElementById("btnAgree").addEventListener("click", function () { sendVote("agree", "👍"); });
+    document.getElementById("btnDisagree").addEventListener("click", function () { sendVote("disagree", "⚡"); });
+    document.getElementById("btnCounter").addEventListener("click", function () {
+      document.getElementById("counterFormMsg").textContent = "";
+      openModal("counterModal");
+    });
+    document.getElementById("btnDanmakuModal").addEventListener("click", function () {
+      document.getElementById("mDmMsg").textContent = "";
+      openModal("danmakuModal");
+    });
+    document.getElementById("btnShare").addEventListener("click", function () {
+      var item = currentShort();
+      if (!item) return;
+      var shareUrl = window.location.origin + "/shorts/" + item.id;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(function () {
+          showToast("🔗 전술 숏츠 링크가 복사되었습니다! " + shareUrl);
+        }).catch(function () {
+          showToast("🔗 공유 주소: " + shareUrl);
+        });
+      } else {
+        showToast("🔗 공유 주소: " + shareUrl);
+      }
+    });
+
+    document.getElementById("prevShortBtn").addEventListener("click", function () { selectIndex(state.idx - 1); });
+    document.getElementById("nextShortBtn").addEventListener("click", function () { selectIndex(state.idx + 1); });
+    document.getElementById("pauseBtn").addEventListener("click", function (e) {
+      state.paused = !state.paused;
+      e.currentTarget.textContent = state.paused ? "▶ 재생" : "⏸ 일시정지";
+    });
+
+    document.getElementById("openCreateTopBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
+    document.getElementById("fabCreateBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
+
+    document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+      btn.addEventListener("click", function () { closeModal(btn.getAttribute("data-close-modal")); });
+    });
+    document.querySelectorAll(".sq-modal-backdrop").forEach(function (bd) {
+      bd.addEventListener("click", function (e) {
+        if (e.target === bd) bd.classList.remove("open");
+      });
+    });
+
+    document.getElementById("cMatchSelect").addEventListener("change", function (e) {
+      var v = e.target.value;
+      if (v === "") {
+        document.getElementById("cMatchId").value = "";
+        document.getElementById("cKickoffAt").value = "";
+        return;
+      }
+      var m = state.matches[Number(v)];
+      if (m) {
+        document.getElementById("cHomeTeam").value = m.home_team || "";
+        document.getElementById("cAwayTeam").value = m.away_team || "";
+        document.getElementById("cLeague").value = m.league || "EPL";
+        document.getElementById("cMatchId").value = m.match_id || "";
+        document.getElementById("cKickoffAt").value = m.kickoff_at || "";
+      }
+    });
+
+    document.querySelectorAll("#cPickRadios .sq-pick-pill").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.selectedPick = btn.getAttribute("data-pick");
+        document.querySelectorAll("#cPickRadios .sq-pick-pill").forEach(function (b) {
+          b.classList.toggle("selected", b === btn);
+        });
+      });
+    });
+
+    document.getElementById("createShortForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var msgEl = document.getElementById("createFormMsg");
+      msgEl.textContent = "";
+      var payload = {
+        match_id: document.getElementById("cMatchId").value.trim(),
+        kickoff_at: document.getElementById("cKickoffAt").value.trim(),
+        league: document.getElementById("cLeague").value.trim() || "EPL",
+        home_team: document.getElementById("cHomeTeam").value.trim(),
+        away_team: document.getElementById("cAwayTeam").value.trim(),
+        author: document.getElementById("cAuthor").value.trim(),
+        pick_direction: state.selectedPick,
+        tactic_pattern: document.getElementById("cPattern").value,
+        one_liner: document.getElementById("cOneLiner").value.trim()
+      };
+      try {
+        var resp = await fetch("/api/shorts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        var data = await resp.json();
+        if (!resp.ok) {
+          msgEl.textContent = data.detail || "생성에 실패했습니다.";
+          return;
+        }
+        state.allItems.unshift(data.item);
+        closeModal("createModal");
+        document.getElementById("cOneLiner").value = "";
+        applyFilter("ALL", data.item.id);
+        showToast("🎬 3D 전술 숏츠가 즉시 생성되었습니다!");
+      } catch (err) {
+        msgEl.textContent = "서버 통신 중 오류가 발생했습니다.";
+      }
+    });
+
+    document.getElementById("counterForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var item = currentShort();
+      if (!item) return;
+      var msgEl = document.getElementById("counterFormMsg");
+      msgEl.textContent = "";
+      try {
+        var resp = await fetch("/api/shorts/" + item.id + "/counter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            counter_author: document.getElementById("ctAuthor").value.trim(),
+            counter_liner: document.getElementById("ctLiner").value.trim()
+          })
+        });
+        var data = await resp.json();
+        if (!resp.ok) {
+          msgEl.textContent = data.detail || "반박 등록에 실패했습니다.";
+          return;
+        }
+        var updated = data.item;
+        var allPos = state.allItems.findIndex(function (x) { return Number(x.id) === Number(updated.id); });
+        if (allPos >= 0) state.allItems[allPos] = updated;
+        state.filteredItems[state.idx] = updated;
+        state.counterView = true;
+        state.simTime = 0;
+        state.trailPoints = [];
+        closeModal("counterModal");
+        document.getElementById("ctLiner").value = "";
+        renderCardHUD();
+        restartDanmakuLoop();
+        showToast("⚡ VS COUNTER 인터셉트 역습 모드가 활성화되었습니다!");
+      } catch (err) {
+        msgEl.textContent = "서버 통신 중 오류가 발생했습니다.";
+      }
+    });
+
+    document.getElementById("desktopDanmakuForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var author = document.getElementById("dmAuthor").value.trim() || "관중";
+      var msg = document.getElementById("dmMessage").value.trim();
+      if (!msg) return;
+      if (await submitDanmaku(author, msg)) {
+        document.getElementById("dmMessage").value = "";
+      }
+    });
+
+    document.getElementById("mobileDanmakuForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var author = document.getElementById("mDmAuthor").value.trim() || "관중";
+      var msg = document.getElementById("mDmMessage").value.trim();
+      if (!msg) return;
+      if (await submitDanmaku(author, msg)) {
+        document.getElementById("mDmMessage").value = "";
+        closeModal("danmakuModal");
+      }
+    });
+
+    var touchStartY = null;
+    phoneShell.addEventListener("touchstart", function (e) {
+      if (e.touches && e.touches.length === 1) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    phoneShell.addEventListener("touchend", function (e) {
+      if (touchStartY === null || !e.changedTouches || !e.changedTouches.length) return;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = null;
+      if (Math.abs(dy) > 58) {
+        selectIndex(dy < 0 ? state.idx + 1 : state.idx - 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener("keydown", function (e) {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); selectIndex(state.idx + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selectIndex(state.idx - 1); }
+      else if (e.key === " ") {
+        e.preventDefault();
+        state.paused = !state.paused;
+        document.getElementById("pauseBtn").textContent = state.paused ? "▶ 재생" : "⏸ 일시정지";
+      }
+    });
+
+    renderTicker();
+    renderLeftMatches();
+    renderRanking();
+    applyFilter("ALL", INIT.active_short_id);
+    requestAnimationFrame(renderFrame);
+  })();
   </script>
 </body>
 </html>

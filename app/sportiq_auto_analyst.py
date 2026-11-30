@@ -26,7 +26,17 @@ def _now_kst() -> datetime:
 
 
 def _get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+    try:
+        import os as _os
+        _db_dir = _os.path.dirname(_os.path.abspath(DB_PATH))
+        if _db_dir:
+            _os.makedirs(_db_dir, exist_ok=True)
+        conn = sqlite3.connect(DB_PATH, timeout=30.0, check_same_thread=False)
+    except sqlite3.OperationalError:
+        from pathlib import Path as _P
+        _fb = _P(__file__).resolve().parent.parent / 'data' / 'sportiq_fallback.db'
+        _fb.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(_fb), timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     return conn
