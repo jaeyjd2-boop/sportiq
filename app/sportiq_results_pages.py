@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -104,16 +105,27 @@ def _ensure_table() -> None:
     _READY[0] = True
 
 
-def _load(day: date) -> Optional[Dict[str, Any]]:
+_SWR_LOCK = threading.Lock()
+_SWR_INFLIGHT: set = set()
+_SWR_FRESH_TTL = 1800.0
+_SWR_STALE_MAX = 7200.0
+
+
+def _load_with_ts(day: date) -> Tuple[Optional[Dict[str, Any]], float]:
     _ensure_table()
     with _conn() as c:
-        row = c.execute(f"SELECT payload FROM {TABLE} WHERE day = ?", (day.isoformat(),)).fetchone()
+        row = c.execute(f"SELECT payload, fetched_at FROM {TABLE} WHERE day = ?", (day.isoformat(),)).fetchone()
     if not row:
-        return None
+        return None, 0.0
     try:
-        return json.loads(row[0])
+        return json.loads(row[0]), float(row[1] or 0.0)
     except (TypeError, ValueError):
-        return None
+        return None, 0.0
+
+
+def _load(day: date) -> Optional[Dict[str, Any]]:
+    data, _ts = _load_with_ts(day)
+    return data
 
 
 def _save(day: date, payload: Dict[str, Any]) -> None:
@@ -183,44 +195,138 @@ def _parse(data: Optional[Dict[str, Any]], day: date) -> List[Dict[str, Any]]:
     return out
 
 
+def _backfill_day_matches_to_hub(day: date, res: Optional[Dict[str, Any]]) -> None:
+    """Backfills finished archive matches for `day` into pro_hub_matches without IndexNow ping."""
+    if not isinstance(res, dict) or not res.get("leagues"):
+        return
+    try:
+        from app import sportiq_pro_hub as ph
+        from app import sportiq_team_pages as tp
+        day_iso = day.isoformat()
+        meta = {k: (path, sport, name, tl) for k, path, sport, name, tl in RESULT_LEAGUES}
+        to_upsert: List[Dict[str, Any]] = []
+        for lg in (res.get("leagues") or []):
+            lg_key = str(lg.get("key") or "")
+            if lg_key not in meta:
+                continue
+            _path, sport, lg_name, _tl = meta[lg_key]
+            for g in (lg.get("games") or []):
+                h_raw = str((g.get("home") or {}).get("name") or "").strip()
+                a_raw = str((g.get("away") or {}).get("name") or "").strip()
+                if not h_raw or not a_raw:
+                    continue
+                h_ko = tp.korean_name(h_raw, sport) or h_raw
+                a_ko = tp.korean_name(a_raw, sport) or a_raw
+                gid = str(g.get("id") or f"{h_raw}:{a_raw}")
+                m_key = f"espn:{lg_key.lower()}:{gid}"
+                to_upsert.append({
+                    "match_key": m_key,
+                    "sport": sport,
+                    "league": lg_name,
+                    "home_team": h_ko,
+                    "away_team": a_ko,
+                    "home_score": str(g.get("hs")) if g.get("hs") is not None else "",
+                    "away_score": str(g.get("as")) if g.get("as") is not None else "",
+                    "state": "post",
+                    "status_text": str(g.get("detail") or "종료"),
+                    "kickoff_kst": str(g.get("start") or day_iso)[:16].replace("T", " "),
+                    "match_date": day_iso,
+                })
+        if to_upsert:
+            ph.upsert_matches_to_hub(to_upsert, notify_indexnow=False)
+    except Exception:
+        pass
+
+
+def _collect_league_day(args: Tuple[str, str, date]) -> Tuple[str, int, List[Dict[str, Any]]]:
+    key, path, day = args
+    games: Dict[str, Dict[str, Any]] = {}
+    ok = 0
+    for d in (day - timedelta(days=1), day):
+        data = _fetch(f"{ESPN_SITE}/{path}/scoreboard?dates={d.strftime('%Y%m%d')}&limit=200")
+        if data is not None:
+            ok += 1
+        for g in _parse(data, day):
+            games[g["id"]] = g
+    return key, ok, sorted(games.values(), key=lambda g: g["start"])
+
+
 def _collect(day: date) -> Optional[Dict[str, Any]]:
     """All finished games of one KST day, or None when every request failed."""
+    from app import sportiq_team_pages as tp
+    tasks = [(key, path, day) for key, path, _sport, _name, _tl in RESULT_LEAGUES]
     leagues: List[Dict[str, Any]] = []
     ok = 0
-    for key, path, _sport, _name, _tl in RESULT_LEAGUES:
-        games: Dict[str, Dict[str, Any]] = {}
-        for d in (day - timedelta(days=1), day):
-            data = _fetch(f"{ESPN_SITE}/{path}/scoreboard?dates={d.strftime('%Y%m%d')}&limit=200")
-            if data is not None:
-                ok += 1
-            for g in _parse(data, day):
-                games[g["id"]] = g
-        if games:
-            leagues.append({"key": key, "games": sorted(games.values(), key=lambda g: g["start"])})
+    if tp._espn_is_mocked():
+        results = [_collect_league_day(t) for t in tasks]
+    else:
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            results = list(ex.map(_collect_league_day, tasks))
+    for key, lg_ok, lg_games in results:
+        ok += lg_ok
+        if lg_games:
+            leagues.append({"key": key, "games": lg_games})
     if ok == 0:
         return None
     return {"day": day.isoformat(), "leagues": leagues, "finished": sum(len(l["games"]) for l in leagues)}
 
 
+def _refresh_day_results_bg(day: date) -> None:
+    day_iso = day.isoformat()
+    try:
+        res = _collect(day)
+        if res is not None:
+            _MEM[day_iso] = (time.time(), res)
+            _save(day, res)
+            _backfill_day_matches_to_hub(day, res)
+    except Exception:
+        pass
+    finally:
+        with _SWR_LOCK:
+            _SWR_INFLIGHT.discard(day_iso)
+
+
 def day_results(day: date) -> Optional[Dict[str, Any]]:
-    """Stored results; days that are not final yet (yesterday) come from a short memory cache."""
+    """Stored results with SQLite SWR for recent days (fresh <= 1800s, stale-while-revalidate 1800..7200s)."""
+    day_iso = day.isoformat()
     final = day <= today_kst() - timedelta(days=2)
     if final:
         hit = _load(day)
         if hit is not None:
+            _backfill_day_matches_to_hub(day, hit)
             return hit
     else:
-        mem = _MEM.get(day.isoformat())
-        if mem and time.time() - mem[0] < _MEM_TTL:
+        now_t = time.time()
+        mem = _MEM.get(day_iso)
+        if mem and (now_t - mem[0]) < _MEM_TTL:
             return mem[1]
+        stored, fetched_at = _load_with_ts(day)
+        if stored is not None and fetched_at > 0:
+            age = now_t - fetched_at
+            if age < _SWR_FRESH_TTL:
+                _MEM[day_iso] = (fetched_at, stored)
+                return stored
+            if age <= _SWR_STALE_MAX:
+                _MEM[day_iso] = (now_t, stored)
+                with _SWR_LOCK:
+                    if day_iso not in _SWR_INFLIGHT:
+                        _SWR_INFLIGHT.add(day_iso)
+                        threading.Thread(
+                            target=_refresh_day_results_bg,
+                            args=(day,),
+                            daemon=True,
+                            name=f"sq-res-swr-{day_iso}",
+                        ).start()
+                return stored
     res = _collect(day)
     if res is None:
         return _load(day)
     if final:
         _save(day, res)
     else:
-        _MEM[day.isoformat()] = (time.time(), res)
+        _MEM[day_iso] = (time.time(), res)
         _save(day, res)          # replaced once the day is final
+    _backfill_day_matches_to_hub(day, res)
     return res
 
 
@@ -296,8 +402,9 @@ def zynktv_note(day: date, today: Optional[date] = None) -> str:
             f'<a href="{ZYNKTV}/schedule/{day.isoformat()}">징크 ZYNK</a>에서 볼 수 있습니다.</p>')
 
 
-def _load_archive_enrichment(day: date) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Local-only lookup for persisted hub matches and settled quick picks near `day`."""
+def _load_archive_enrichment(day: date, res: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Local-only lookup for persisted hub matches and settled quick picks near `day`.
+    If no persisted hub matches exist for `day` yet, backfills them from `res` immediately."""
     day_iso = day.isoformat()
     hub_rows: List[Dict[str, Any]] = []
     pick_rows: List[Dict[str, Any]] = []
@@ -306,6 +413,11 @@ def _load_archive_enrichment(day: date) -> Tuple[List[Dict[str, Any]], List[Dict
         for m in (ph.list_persisted_matches(limit=240) or []):
             if str(m.get("match_date") or "")[:10] == day_iso:
                 hub_rows.append(m)
+        if not hub_rows and res and res.get("leagues"):
+            _backfill_day_matches_to_hub(day, res)
+            for m in (ph.list_persisted_matches(limit=240) or []):
+                if str(m.get("match_date") or "")[:10] == day_iso:
+                    hub_rows.append(m)
     except Exception:
         hub_rows = []
     try:
@@ -400,7 +512,7 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     meta = {k: (path, sport, name, tl) for k, path, sport, name, tl in RESULT_LEAGUES}
     finished = int(res.get("finished") or 0)
     indexable = INDEX_DATE_PAGES and finished >= MIN_FINISHED
-    hub_rows, pick_rows = _load_archive_enrichment(day)
+    hub_rows, pick_rows = _load_archive_enrichment(day, res)
     blocks, samples = [], []
     for lg in res.get("leagues") or []:
         if lg["key"] not in meta:
@@ -475,7 +587,7 @@ def result_page(day: str, request: Request):
     if res is None:
         res = {"day": d.isoformat(), "leagues": [], "finished": 0}
     html_text, indexable = build_page(d, res)
-    headers = {"Cache-Control": "public, max-age=600"}
+    headers = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600"}
     if not indexable:
         headers["X-Robots-Tag"] = seo.NOINDEX
     return HTMLResponse(html_text, headers=headers)
