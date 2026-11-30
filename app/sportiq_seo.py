@@ -20,8 +20,11 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
 from typing import Any, Dict, List, Optional, Tuple
+
+KST = timezone(timedelta(hours=9))
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
@@ -370,6 +373,109 @@ def _stream_note(slug: str, name: str) -> str:
     )
 
 
+_STANDINGS_MATCH_ALIASES: Dict[str, Tuple[str, ...]] = {
+    "epl": ("epl", "프리미어리그", "premier league"),
+    "laliga": ("laliga", "la liga", "라리가"),
+    "bundesliga": ("bundesliga", "분데스리가"),
+    "seriea": ("serie a", "seriea", "세리에"),
+    "ligue1": ("ligue 1", "ligue1", "리그 1", "리그1"),
+    "ucl": ("ucl", "챔피언스리그", "champions league"),
+    "kleague": ("kleague", "k리그", "k league"),
+    "jleague": ("jleague", "j1리그", "j리그", "j1 league", "j.league"),
+    "mls": ("mls", "major league soccer"),
+    "mlb": ("mlb",),
+    "nba": ("nba",),
+    "wnba": ("wnba",),
+    "nhl": ("nhl",),
+    "nfl": ("nfl",),
+}
+
+
+def _standings_match_belongs(slug: str, code: str, name: str, raw_league: str) -> bool:
+    lg = str(raw_league or "").strip().lower()
+    if not lg:
+        return False
+    if slug == "nba" and "wnba" in lg:
+        return False
+    aliases = _STANDINGS_MATCH_ALIASES.get(slug, (code.lower(), name.lower()))
+    return any(a in lg for a in aliases)
+
+
+def _standings_today_matches_box_html(slug: str, code: str, name: str) -> str:
+    try:
+        from urllib.parse import quote
+        from app import sportiq_pro_hub as ph
+        today_s = datetime.now(KST).strftime("%Y-%m-%d")
+        persisted = ph.list_persisted_matches(limit=120) or []
+        matched = []
+        for m in persisted:
+            st = str(m.get("state") or "").strip().lower()
+            if st not in ("pre", "in"):
+                continue
+            m_date = str(m.get("match_date") or "").strip()
+            if m_date and m_date != today_s:
+                continue
+            if not _standings_match_belongs(slug, code, name, str(m.get("league") or "")):
+                continue
+            matched.append(m)
+            if len(matched) >= 6:
+                break
+        if not matched:
+            return ""
+        pick_leagues = {"EPL", "LALIGA", "BUNDESLIGA", "SERIEA", "LIGUE1", "UCL", "KLEAGUE", "NBA", "MLB", "NHL", "NFL", "VLEAGUE", "KBL"}
+        cards = []
+        for m in matched:
+            st = str(m.get("state") or "pre").strip().lower()
+            h_t = str(m.get("home_team") or "").strip()
+            a_t = str(m.get("away_team") or "").strip()
+            if not h_t or not a_t:
+                continue
+            m_slug = str(m.get("slug") or "")
+            m_href = str(m.get("canonical_path") or f"/match/{quote(m_slug, safe='-._~')}")
+            st_badge = (
+                '<span style="color:#fca5a5;font-weight:800;font-size:.78rem">🔴 LIVE</span>'
+                if st == "in"
+                else '<span style="color:#8ec0ff;font-weight:700;font-size:.78rem">⏳ 예정</span>'
+            )
+            hs, aws = str(m.get("home_score") or "").strip(), str(m.get("away_score") or "").strip()
+            meta_txt = f"{hs} : {aws}" if (st == "in" and hs and aws) else str(m.get("kickoff_kst") or today_s)
+            pick_btn = ""
+            if st == "pre":
+                lg_qs = f"league={quote(code, safe='')}&" if code in pick_leagues else ""
+                p_href = (
+                    f"/picks?{lg_qs}match={quote(f'{h_t} vs {a_t}', safe='')}"
+                    f"&mkey={quote(str(m.get('match_key') or ''), safe='')}"
+                )
+                pick_btn = (
+                    f'<a href="{_e(p_href)}" style="display:inline-flex;align-items:center;justify-content:center;min-height:32px;'
+                    f'padding:5px 11px;border-radius:8px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.5);'
+                    f'color:#ffd166;font-size:.82rem;font-weight:700;text-decoration:none;box-sizing:border-box">✍️ 3줄 픽 쓰기</a>'
+                )
+            cards.append(
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;'
+                'padding:10px 12px;border-radius:10px;background:#171a21;border:1px solid #2e3440">'
+                f'<div style="min-width:0"><div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">{st_badge}'
+                f'<span class="muted" style="font-size:.78rem">{_e(meta_txt)}</span></div>'
+                f'<div style="font-weight:700;font-size:.94rem">{_e(h_t)} vs {_e(a_t)}</div></div>'
+                '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+                f'<a href="{_e(m_href)}" style="display:inline-flex;align-items:center;justify-content:center;min-height:32px;'
+                f'padding:5px 11px;border-radius:8px;background:#22262e;border:1px solid #3c4352;'
+                f'color:#8ec0ff;font-size:.82rem;font-weight:700;text-decoration:none;box-sizing:border-box">🏟️ 매치 허브</a>'
+                f'{pick_btn}</div></div>'
+            )
+        if not cards:
+            return ""
+        return (
+            '<section id="stTodayMatchesBox" style="background:#22262e;border:1px solid #343a46;border-radius:12px;padding:14px 16px;margin:12px 0 16px" '
+            f'aria-label="오늘 {_e(name)} 경기 매치 허브">'
+            f'<h2 style="margin:0 0 10px;font-size:1.05rem;color:#ffd166">🏟️ 오늘 {_e(name)} 경기 · 매치 허브</h2>'
+            f'<div style="display:grid;gap:8px">{"".join(cards)}</div>'
+            '</section>'
+        )
+    except Exception:
+        return ""
+
+
 def build_standings_league_html(slug: str) -> Optional[str]:
     if slug not in STANDINGS_LEAGUES:
         return None
@@ -435,12 +541,13 @@ def build_standings_league_html(slug: str) -> Optional[str]:
         '<a href="/tools/win-expectancy" style="display:inline-block;padding:7px 12px;border-radius:8px;background:#22262e;border:1px solid #343a46;color:#d2dae6;font-size:.86rem;font-weight:700;text-decoration:none">📐 기대승률 계산기</a>'
         '</div>'
     )
+    today_matches_box = _standings_today_matches_box_html(slug, code, name)
     page = _page(
         f"/standings/{slug}",
         title,
         desc,
         f"{name} 순위표",
-        intro + funnel_bar + body + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
+        intro + funnel_bar + today_matches_box + body + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
         ld,
     )
     # No real table (source failed, example data, or no source at all, as for
@@ -993,10 +1100,55 @@ def _get_rss_pages_cached() -> List[Tuple[str, str, str]]:
     return list(pages)
 
 
+def _rss_pick_items(pub_rfc_xml: str, limit: int = 15) -> List[str]:
+    out: List[str] = []
+    try:
+        from email.utils import format_datetime
+        from app import sportiq_quick_picks as qp
+        picks = qp.list_recent_picks(limit=max(limit * 2, 20)) or []
+        for p in picks:
+            if not qp.is_indexable_pick(p):
+                continue
+            st = str(p.get("settlement_status") or "pending").strip().lower()
+            prefix = "[실측 적중] " if st == "hit" else ""
+            raw_title = re.sub(r"분석", "정리", str(p.get("headline") or p.get("match_label") or "").strip())
+            lg_name = qp.ALLOWED_LEAGUES.get(str(p.get("league") or ""), str(p.get("league") or ""))
+            raw_desc = re.sub(
+                r"분석",
+                "정리",
+                f"[{lg_name}] {p.get('match_label', '')} — {p.get('line1_reason', '')} / {p.get('line3_pick', '')}",
+            )[:240]
+            pub_str = pub_rfc_xml
+            try:
+                dt_raw = str(p.get("created_at") or "").strip()
+                if dt_raw:
+                    dt_obj = datetime.fromisoformat(dt_raw.replace("Z", "+00:00"))
+                    if dt_obj.tzinfo is None:
+                        dt_obj = dt_obj.replace(tzinfo=KST)
+                    pub_str = _e(format_datetime(dt_obj.astimezone(KST)))
+            except Exception:
+                pub_str = pub_rfc_xml
+            link = f"{SITE}/picks/{int(p['id'])}"
+            out.append(
+                "    <item>\n"
+                f"      <title>{_e(prefix + raw_title)}</title>\n"
+                f"      <link>{link}</link>\n"
+                f'      <guid isPermaLink="true">{link}</guid>\n'
+                f"      <description>{_e(raw_desc)}</description>\n"
+                f"      <pubDate>{pub_str}</pubDate>\n"
+                "    </item>"
+            )
+            if len(out) >= limit:
+                break
+    except Exception:
+        return []
+    return out
+
+
 def rss_items(pub_rfc_xml: str) -> List[str]:
-    """Feed items for the public pages (pub_rfc_xml is already XML-escaped)."""
+    """Feed items for the public pages and indexable quick picks (pub_rfc_xml is already XML-escaped)."""
     pages = _get_rss_pages_cached()
-    return [
+    base_items = [
         "    <item>\n"
         f"      <title>{_e(t)}</title>\n"
         f"      <link>{SITE}{p}</link>\n"
@@ -1006,6 +1158,7 @@ def rss_items(pub_rfc_xml: str) -> List[str]:
         "    </item>"
         for p, t, d in pages
     ]
+    return base_items + _rss_pick_items(pub_rfc_xml)
 
 
 class ForwardedProtoMiddleware:
