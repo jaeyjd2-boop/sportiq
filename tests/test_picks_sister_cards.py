@@ -127,7 +127,9 @@ class PageTests(unittest.TestCase):
         card = {"id": 38147, "sport": "football", "league": "Premier League", "home": "입스위치", "away": "아스톤 빌라",
                 "kickoff": (NOW + timedelta(hours=12)).isoformat(), "pick_league": "EPL", "match_label": "입스위치 vs 아스톤 빌라",
                 "links": {"ergrow": "https://ergrow.com/a/", "zynktv": "https://zynktv.com/match/38147", "gyeonggipan": None}}
-        with patch.object(sl, "upcoming_match_cards", return_value=[card]), patch.object(qp, "list_recent_picks", return_value=[]):
+        with patch.object(sl, "upcoming_match_cards", return_value=[card]), \
+             patch.object(sl, "supplement_upcoming_match_cards", side_effect=lambda c, limit=8, active_lg="": list(c or [])), \
+             patch.object(qp, "list_recent_picks", return_value=[]):
             html = CLIENT.get("/picks").text
             nba = CLIENT.get("/picks?league=NBA").text
         self.assertIn('id="qpMatchCards"', html)
@@ -137,13 +139,17 @@ class PageTests(unittest.TestCase):
         self.assertNotIn('id="qpMatchCards"', nba)               # league filter hides other leagues
 
     def test_hub_without_cards_has_no_section(self):
-        with patch.object(sl, "upcoming_match_cards", side_effect=RuntimeError("x")), patch.object(qp, "list_recent_picks", return_value=[]):
+        with patch.object(sl, "upcoming_match_cards", side_effect=RuntimeError("x")), \
+             patch.object(sl, "supplement_upcoming_match_cards", return_value=[]), \
+             patch.object(qp, "list_recent_picks", return_value=[]):
             html = CLIENT.get("/picks").text
         self.assertNotIn("qpMatchCardsTitle", html)
         self.assertIn("qpWriteForm", html)
 
     def test_hub_prefills_match_from_query(self):
-        with patch.object(sl, "upcoming_match_cards", return_value=[]), patch.object(qp, "list_recent_picks", return_value=[]):
+        with patch.object(sl, "upcoming_match_cards", return_value=[]), \
+             patch.object(sl, "supplement_upcoming_match_cards", return_value=[]), \
+             patch.object(qp, "list_recent_picks", return_value=[]):
             r = CLIENT.get("/picks", params={"league": "NBA", "match": "워싱턴 위저즈  vs 올랜도 매직\"><script>"})
         self.assertIn('value="워싱턴 위저즈 vs 올랜도 매직&quot;&gt;&lt;script&gt;"', r.text)
         self.assertIn('<option value="NBA" selected>', r.text)
@@ -151,7 +157,9 @@ class PageTests(unittest.TestCase):
         self.assertIn("noindex", r.headers.get("X-Robots-Tag", ""))
 
     def test_hub_without_match_has_empty_composer(self):
-        with patch.object(sl, "upcoming_match_cards", return_value=[]), patch.object(qp, "list_recent_picks", return_value=[]):
+        with patch.object(sl, "upcoming_match_cards", return_value=[]), \
+             patch.object(sl, "supplement_upcoming_match_cards", return_value=[]), \
+             patch.object(qp, "list_recent_picks", return_value=[]):
             html = CLIENT.get("/picks").text
         self.assertIn('required value="" />', html)
         self.assertNotIn("scrollIntoView({block", html)

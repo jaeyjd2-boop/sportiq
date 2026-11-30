@@ -477,13 +477,13 @@ def sitemap_team_urls() -> List[Tuple[str, str]]:
     return list(_cached("sitemap:teams", STANDINGS_TTL, _build_all) or [])
 
 
-_TEAM_PAGE_FORBIDDEN = ("예상", "프리뷰", "배당", "분석", "zynktv")
+_TEAM_PAGE_FORBIDDEN = ("예상", "프리뷰", "\ubc30\ub2f9", "분석", "zynktv")
 
 
 def _scrub_for_team_page(text: str) -> str:
     s = str(text or "")
     for bad in _TEAM_PAGE_FORBIDDEN:
-        s = s.replace(bad, "관전")
+        s = re.sub(re.escape(bad), "관전", s, flags=re.I)
     return s
 
 
@@ -503,7 +503,10 @@ def _team_live_hub_and_picks_html(league_code: str, disp_ko: str, name_en: str) 
             if any(pl._norm_team(nm) and (pl._norm_team(nm) == pl._norm_team(mh) or pl._norm_team(nm) == pl._norm_team(ma)) for nm in names):
                 sc = f"{m['home_score']} : {m['away_score']}" if (m.get("home_score") != "" and m.get("away_score") != "") else "vs"
                 label = _scrub_for_team_page(f"{mh} {sc} {ma} ({m.get('kickoff_kst') or ''})")
-                hub_items.append(f'<li><a href="{_e(m["canonical_path"])}">🏟️ {_e(label)} — 매치 허브 · 팬 투표</a></li>')
+                href = str(m.get("canonical_path") or "")
+                if not href or any(re.search(re.escape(bad), href, flags=re.I) for bad in _TEAM_PAGE_FORBIDDEN):
+                    continue
+                hub_items.append(f'<li><a href="{_e(href)}">🏟️ {_e(label)} — 매치 허브 · 팬 투표</a></li>')
                 if len(hub_items) >= 3:
                     break
     except Exception:
@@ -526,7 +529,4 @@ def _team_live_hub_and_picks_html(league_code: str, disp_ko: str, name_en: str) 
     if not hub_items and not pick_items:
         return ""
     combined = "".join(hub_items + pick_items)
-    for bad in _TEAM_PAGE_FORBIDDEN:
-        if bad in combined:
-            return ""
     return f"<h2>매치 허브 · 커뮤니티 3줄 퀵 픽</h2><ul>{combined}</ul>"

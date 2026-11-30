@@ -488,7 +488,7 @@ def seo_robots_txt() -> Response:
         # not indexed". Every /api/ path is blocked; only the scripts the pages load stay
         # open (the longer Allow wins), plus the public scorecard CSV linked from home.
         "Allow: /api/member/p0p1-upgrade-bundle\nAllow: /api/member/p0p1-upgrade.js\n"
-        "Allow: /api/datacenter/widget.js\nAllow: /api/autonomous/scorecard.csv\n"
+        "Allow: /api/datacenter/widget.js\nAllow: /api/pro-hub/enhancer.js\nAllow: /api/autonomous/scorecard.csv\n"
         "Disallow: /api/\n"
         f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-matches.xml\n"
     )
@@ -716,8 +716,7 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
 
 # "results" (/livescore/{date}) is left out while those pages are noindex
 # (sportiq_results_pages.INDEX_DATE_PAGES); /sitemap-results.xml stays as an empty set.
-# /sitemap-matches.xml is declared separately in /robots.txt.
-SITEMAP_KINDS = ("pages", "teams", "picks")
+SITEMAP_KINDS = ("pages", "teams", "picks", "matches")
 
 
 def sitemap_url_blocks(now_iso: str) -> List[str]:
@@ -742,7 +741,7 @@ def _xml(body: str) -> Response:
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap_index():
-    """Sitemap index: pages, teams, and picks."""
+    """Sitemap index: pages, teams, picks, and matches."""
     from datetime import datetime as _dt, timedelta as _td, timezone as _tz
     now_kst = _dt.now(_tz(_td(hours=9)))
     today = now_kst.date().isoformat()
@@ -832,11 +831,12 @@ def home_links_html() -> str:
         f"#{HOME_LINKS_ID} a.sq-qp-cta{{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;"
         "border-radius:999px;background:#ff4d5e;color:#14161b;font-weight:800}"
         f"#{HOME_LINKS_ID} a.sq-qp-cta:hover{{background:#ff6372;color:#fff}}"
-        "#sqTopQuickPickBtn{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:999px;"
+        "#sqTopQuickPickBtn{min-height:32px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;gap:4px;padding:6px 11px;border-radius:999px;"
         "background:rgba(255,77,94,.16);border:1px solid rgba(255,77,94,.55);color:#ff8590;font-size:12.5px;"
         "font-weight:700;letter-spacing:-0.01em;text-decoration:none;white-space:nowrap;flex-shrink:0}"
         "#sqTopQuickPickBtn:hover{background:#ff4d5e;color:#14161b}"
-        "@media(max-width:640px){#sqTopQuickPickBtn{padding:5px 8px;font-size:11px}}"
+        "@media(max-width:640px){#sqTopQuickPickBtn{min-height:32px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;padding:5px 8px;font-size:11px}}"
+        "header .mx-auto{flex-wrap:wrap !important}"
         "html,body{max-width:100%;overflow-x:hidden}@supports(overflow-x:clip){html,body{overflow-x:clip}}"
         "#sqProHubTopFunnel{grid-column:1 / -1 !important;width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important}"
         "main.grid>*,#sqV4618SportTabs,#sqV31DateCalendarBar,.sq-v39-sf-group,#dcLauncherGrid{min-width:0;max-width:100%;box-sizing:border-box}"

@@ -6939,7 +6939,7 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
   if (window.__SPORTIQ_V15_DOCK_MOBILE__) return;
   window.__SPORTIQ_V15_DOCK_MOBILE__ = true;
 
-  var WATCH_URL = "https://gyeonggipan.com/watch/";
+  var JJANGDOL_TV_URL = "https://jjangdoltv.com/";
   var LS_DOCK_MIN = "sq_mobile_dock_minimized";
 
   function isDockMinimized() {
@@ -7019,9 +7019,14 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "}",
     ".sq-dock-pill:hover { transform: translateY(-2px) scale(1.02) !important; filter: brightness(1.07) !important; }",
     ".sq-dock-pill:active { transform: scale(0.98) !important; }",
-    ".sq-dock-pill--tv {",
+    ".sq-dock-pill--tv,",
+    ".sq-dock-pill--tv:visited,",
+    ".sq-dock-pill--tv:hover,",
+    ".sq-dock-pill--tv:focus,",
+    ".sq-dock-pill--tv:active {",
     "  background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 48%, #10b981 100%) !important;",
     "  color: #020617 !important;",
+    "  text-decoration: none !important;",
     "}",
     ".sq-dock-pill--ai {",
     "  background: linear-gradient(135deg, #06b6d4 0%, #14b8a6 52%, #22c55e 100%) !important;",
@@ -7068,19 +7073,21 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  padding: 3px 6px !important;",
     "  border-radius: 999px !important;",
     "}",
-    "/* Minimize / Expand toggle button (shown on mobile so user can tuck dock away anytime) */",
+    "/* Single unified Minimize / Expand toggle controller (32px+ touch target on mobile & desktop) */",
     "#sqDockMinToggleBtn {",
-    "  display: none;",
+    "  display: inline-flex;",
     "  pointer-events: auto !important;",
     "  align-items: center;",
     "  justify-content: center;",
+    "  min-height: 32px;",
+    "  box-sizing: border-box;",
     "  gap: 4px;",
     "  background: rgba(15, 23, 42, .92);",
     "  color: #93c5fd;",
     "  border: 1px solid rgba(56, 189, 248, .45);",
     "  border-radius: 999px;",
-    "  padding: 3px 9px;",
-    "  font-size: 10.5px;",
+    "  padding: 5px 11px;",
+    "  font-size: 11px;",
     "  font-weight: 800;",
     "  cursor: pointer;",
     "  box-shadow: 0 4px 12px rgba(0, 0, 0, .45);",
@@ -7091,7 +7098,9 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  align-items: center;",
     "  justify-content: center;",
     "  gap: 4px;",
+    "  min-height: 36px;",
     "  height: 36px;",
+    "  box-sizing: border-box;",
     "  padding: 0 12px;",
     "  border-radius: 999px;",
     "  background: linear-gradient(135deg, #0ea5e9, #10b981);",
@@ -7101,6 +7110,16 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "  font-weight: 900;",
     "  cursor: pointer;",
     "  box-shadow: 0 6px 18px rgba(6, 182, 212, .45);",
+    "}",
+    "#sqDualFloatingDock.sq-dock-minimized .sq-dock-items-wrap,",
+    "#sqDualFloatingDock.sq-dock-minimized #sqDockMinToggleBtn {",
+    "  display: none !important;",
+    "}",
+    "#sqDualFloatingDock.sq-dock-minimized #sqDockRestoreFab {",
+    "  display: inline-flex !important;",
+    "}",
+    "#sqFloatingDockMinBtnV382 {",
+    "  display: none !important;",
     "}",
     "",
     "/* Desktop comfortable bottom cushion */",
@@ -7184,22 +7203,6 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     "    max-height: calc(85dvh - env(safe-area-inset-bottom, 0px)) !important;",
     "    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;",
     "  }",
-    "}",
-    ".sq-watch-cta {",
-    "  display: flex;",
-    "  align-items: center;",
-    "  justify-content: center;",
-    "  gap: 8px;",
-    "  width: 100%;",
-    "  background: linear-gradient(135deg, #06b6d4, #10b981);",
-    "  color: #020617 !important;",
-    "  text-decoration: none !important;",
-    "  border: 1.5px solid rgba(224, 242, 254, .7);",
-    "  border-radius: 13px;",
-    "  padding: 14px 18px;",
-    "  font-size: 15.5px;",
-    "  font-weight: 900;",
-    "  box-shadow: 0 10px 26px rgba(16, 185, 129, .36);",
     "}"
   ].join("\n");
   document.head.appendChild(st);
@@ -7241,7 +7244,7 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     for (var i = 0; i < cands.length; i++) {
       var el = cands[i];
       if (!el || el.id === "sqDualFloatingDock" || el.closest("#sqDualFloatingDock")) continue;
-      if (el.closest("#sqAiIqModal") || el.closest("#sqIqTvModal") || el.closest("#sqP3FeedToolbar") || el.closest("header")) continue;
+      if (el.closest("#sqAiIqModal") || el.closest("#sqP3FeedToolbar") || el.closest("header")) continue;
       if (el.id === "sqFeedAiIqBtn" || el.id === "sqHeaderAiIqBtn") continue;
       if (el.id === "sqAiIqFloatingFab" || el.id === "sqIqTvFloatingFab") {
         el.style.setProperty("display", "none", "important");
@@ -7274,72 +7277,12 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
     }
   }
 
-  function buildIqTvModalIfNeeded() {
-    var m = document.getElementById("sqIqTvModal");
-    if (m) return m;
-
-    m = document.createElement("div");
-    m.id = "sqIqTvModal";
-    m.className = "sq-modal-backdrop";
-    m.style.zIndex = "100060";
-    m.innerHTML = [
-      "<div class='sq-modal-panel' style='max-width:440px;padding:22px;border-color:rgba(6,182,212,.6);'>",
-      "  <div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;'>",
-      "    <div style='display:flex;align-items:center;gap:8px;'>",
-      "      <span style='background:linear-gradient(135deg,#06b6d4,#10b981);color:#020617;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:900;'>📺 중계 안내</span>",
-      "      <h3 style='margin:0;font-size:16.5px;font-weight:900;color:#f8fafc;'>어디서 보나 · 공식 중계처</h3>",
-      "    </div>",
-      "    <button type='button' id='sqCloseIqTvModalBtn' style='background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:800;'>✕ 닫기 (Esc)</button>",
-      "  </div>",
-      "  <div style='background:linear-gradient(145deg,rgba(6,182,212,.14),rgba(15,23,42,.98));border:1px solid rgba(56,189,248,.4);border-radius:15px;padding:18px;text-align:left;'>",
-      "    <ul style='margin:0 0 14px;padding-left:18px;font-size:13px;color:#cbd5e1;line-height:1.8;'>",
-      "      <li><strong style='color:#f8fafc;'>K리그 · 프리미어리그 · NBA</strong> — 쿠팡플레이</li>",
-      "      <li><strong style='color:#f8fafc;'>KBO</strong> — 티빙 (TV: 지상파 3사·스포츠 케이블)</li>",
-      "      <li><strong style='color:#f8fafc;'>V리그</strong> — 네이버 스포츠·SOOP (TV: KBS N SPORTS·SBS Sports)</li>",
-      "    </ul>",
-      "    <a id='sqGoWatchGuideLink' href='" + WATCH_URL + "' target='_blank' rel='noopener' class='sq-watch-cta'>",
-      "      <span>리그별 중계 안내 보기 (경기판)</span>",
-      "      <span style='font-size:14px;'>↗</span>",
-      "    </a>",
-      "    <div style='margin-top:10px;font-size:11px;color:#64748b;'>중계처는 시즌마다 바뀝니다. 경기판(gyeonggipan.com)에서 확인한 날짜와 경기별 편성을 볼 수 있습니다.</div>",
-      "  </div>",
-      "</div>"
-    ].join("");
-    document.body.appendChild(m);
-
-    document.getElementById("sqCloseIqTvModalBtn").onclick = function () { m.style.display = "none"; };
-    m.addEventListener("click", function (ev) { if (ev.target === m) m.style.display = "none"; });
-    document.getElementById("sqGoWatchGuideLink").addEventListener("click", function () {
-      setTimeout(function () { m.style.display = "none"; }, 180);
-    });
-    return m;
-  }
-
-  // Official broadcasters only (no unofficial streams): the league's 경기판 watch guide when it
-  // has one (sportiq_seo.GYEONGGIPAN_WATCH), else its index of league guides.
-  var WATCH_PAGES = { kleague: "kleague", epl: "premier-league", nba: "nba" };
-  function currentLeagueSlug(explicit) {
-    if (explicit) return String(explicit).toLowerCase();
-    var mm = location.pathname.match(/^\/(?:standings|team)\/([a-z0-9]+)/);
-    return mm ? mm[1] : "";
-  }
-  function applyWatchHref(slug) {
-    var a = document.getElementById("sqGoWatchGuideLink");
-    if (!a) return;
-    a.href = WATCH_PAGES[slug] ? WATCH_URL + WATCH_PAGES[slug] + "/" : WATCH_URL;
-  }
-
-  function openIqTvModal(leagueSlug) {
-    var m = buildIqTvModalIfNeeded();
-    applyWatchHref(currentLeagueSlug(leagueSlug));
-    m.style.display = "flex";
-  }
-  window.__openSportiqIqTv = openIqTvModal;
-
   function ensureUnifiedDualDock() {
     if (!document.body) return;
     hideStandaloneLegacyFabs();
     measureBottomNavBarHeight();
+    var legacyMinBtn = document.getElementById("sqFloatingDockMinBtnV382");
+    if (legacyMinBtn) legacyMinBtn.style.setProperty("display", "none", "important");
 
     var dock = document.getElementById("sqDualFloatingDock");
     if (!dock) {
@@ -7349,23 +7292,18 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
       dock.innerHTML = [
         "<button type='button' id='sqDockMinToggleBtn' title='플로팅 탭 작게 접기'>▾ 탭 접기</button>",
         "<div class='sq-dock-items-wrap'>",
-        "  <button type='button' id='sqDockIqTvBtn' class='sq-dock-pill sq-dock-pill--tv' title='중계 안내 — 공식 중계처 (경기판)'>",
-        "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>📺</span><span>중계 안내</span></span>",
-        "  </button>",
+        '  <a id="sqDockIqTvBtn" class="sq-dock-pill sq-dock-pill--tv" href="https://jjangdoltv.com/" target="_blank" rel="noopener noreferrer" aria-label="📺 짱돌티비" title="📺 짱돌티비">',
+        '    <span class="sq-dock-pill-main"><span class="sq-dock-pill-icon">📺</span><span>짱돌티비</span></span>',
+        "  </a>",
         "  <button type='button' id='sqDockAiIqBtn' class='sq-dock-pill sq-dock-pill--ai' data-sq-ai-iq-trigger='1' title='AI 아이큐 — 실시간 온라인 AI 검색 (Ctrl+K)'>",
         "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>🤖</span><span>AI 아이큐</span></span>",
         "    <span class='sq-dock-badge-ai'>검색</span>",
         "  </button>",
         "</div>",
-        "<button type='button' id='sqDockRestoreFab' title='중계 안내 · AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
+        "<button type='button' id='sqDockRestoreFab' title='짱돌티비 · AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
       ].join("");
       document.body.appendChild(dock);
 
-      document.getElementById("sqDockIqTvBtn").addEventListener("click", function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openIqTvModal();
-      });
       document.getElementById("sqDockAiIqBtn").addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -7397,7 +7335,7 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
 
     // 2. Modal check
     var modalIds = [
-      "sqAiIqModal", "sqIqTvModal", "sqMemberHubModal", "sqMyPageModal",
+      "sqAiIqModal", "sqMemberHubModal", "sqMyPageModal",
       "sqNotifModal", "sqAdminRaffleModal", "sqPwaIosModal",
       "writeModal", "commentModal", "dcMatchModal", "dcMatchDetailModal"
     ];
@@ -7467,17 +7405,6 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
   window.addEventListener("resize", function () {
     measureBottomNavBarHeight();
   });
-
-  window.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" || ev.keyCode === 27) {
-      var m = document.getElementById("sqIqTvModal");
-      if (m && m.style.display === "flex") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        m.style.display = "none";
-      }
-    }
-  }, true);
 
   setTimeout(function () {
     ensureUnifiedDualDock();
@@ -7609,7 +7536,7 @@ MOBILE_NAV_ENHANCER_V16_JS = r"""
   }
 
   function closeOpenOverlaysOnNavTap() {
-    ["sqAiIqModal", "sqIqTvModal", "sqMemberHubModal", "sqMyPageModal", "sqNotifModal", "sqAdminRaffleModal", "sqPwaIosModal"].forEach(function (id) {
+    ["sqAiIqModal", "sqMemberHubModal", "sqMyPageModal", "sqNotifModal", "sqAdminRaffleModal", "sqPwaIosModal"].forEach(function (id) {
       var m = document.getElementById(id);
       if (m && m.style.display === "flex") m.style.display = "none";
     });

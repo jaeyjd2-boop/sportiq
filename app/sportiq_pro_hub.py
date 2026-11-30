@@ -24,6 +24,7 @@ import math
 import os
 import re
 import sqlite3
+import threading
 import time
 import urllib.parse
 from contextlib import contextmanager
@@ -272,12 +273,53 @@ def build_canonical_match_slug(match_date: str, league: str, home: str, away: st
     return f"{dt_s}-{_slug_token(league, 'lg')}-{_slug_token(home, 'home')}-vs-{_slug_token(away, 'away')}--{short_h}"
 
 
+def _notify_new_match_urls_indexnow_async(urls: List[str]) -> None:
+    """Non-blocking IndexNow push for newly persisted /match/{slug} pages (0ms main latency)."""
+    if not urls:
+        return
+    try:
+        from app import sportiq_indexnow as ix
+        if not ix.enabled():
+            return
+        clean = list(dict.fromkeys(u for u in urls if isinstance(u, str) and u.startswith(SITE + "/")))
+        if not clean:
+            return
+        threading.Thread(
+            target=ix.submit,
+            args=(clean,),
+            daemon=True,
+            name="sq-pro-hub-indexnow",
+        ).start()
+    except Exception:
+        pass
+
+
 def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
     if not matches:
         return
     now_ts = time.time()
     _init_tables()
+    prepared_keys: List[str] = []
+    for m in matches:
+        if m.get("is_sample"):
+            continue
+        mk = str(m.get("match_key") or m.get("id") or "").strip()[:80]
+        if mk:
+            prepared_keys.append(mk)
+
+    new_urls: List[str] = []
     with _hub_conn(write=True) as conn:
+        existing_keys: set = set()
+        if prepared_keys:
+            uniq_keys = list(dict.fromkeys(prepared_keys))
+            placeholders = ",".join("?" for _ in uniq_keys)
+            existing_keys = {
+                str(r["match_key"])
+                for r in conn.execute(
+                    f"SELECT match_key FROM pro_hub_matches WHERE match_key IN ({placeholders})",
+                    uniq_keys,
+                ).fetchall()
+            }
         for m in matches:
             if m.get("is_sample"):
                 continue
@@ -293,6 +335,9 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
             st = str(m.get("state") or "pre")
             hs = str(m.get("home_score") if m.get("home_score") is not None and st in ("in", "post") else (m.get("home_score") if m.get("home_score") not in (None, "") and "home_team" in m else ""))
             aws = str(m.get("away_score") if m.get("away_score") is not None and st in ("in", "post") else (m.get("away_score") if m.get("away_score") not in (None, "") and "away_team" in m else ""))
+            if m_key not in existing_keys:
+                existing_keys.add(m_key)
+                new_urls.append(f"{SITE}/match/{urllib.parse.quote(slug, safe='-._~')}")
             conn.execute(
                 """
                 INSERT INTO pro_hub_matches (
@@ -324,6 +369,8 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
                     now_ts,
                 ),
             )
+    if new_urls:
+        _notify_new_match_urls_indexnow_async(new_urls)
 
 
 _LAST_HARVEST_BY_DB: Dict[str, float] = {}
@@ -1495,7 +1542,7 @@ def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
     now_kst = datetime.now(KST)
     hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
     matches = harvest_live_matches()
-    out: List[Tuple[str, str, str, str]] = [("/matches", hour_iso, "hourly", "0.8")]
+    out: List[Tuple[str, str, str, str]] = []
     for m in matches[:100]:
         out.append((m["canonical_path"], hour_iso, "hourly", "0.7"))
     return out
@@ -1505,7 +1552,7 @@ def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
 def sitemap_matches_xml() -> Response:
     now_iso = datetime.now(KST).strftime("%Y-%m-%dT%H:00:00+09:00")
     matches = harvest_live_matches()
-    rows = [f"  <url>\n    <loc>{SITE}/matches</loc>\n    <lastmod>{now_iso}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>0.8</priority>\n  </url>\n"]
+    rows = []
     for m in matches[:100]:
         rows.append(f"  <url>\n    <loc>{SITE}{m['canonical_path']}</loc>\n    <lastmod>{now_iso}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>0.7</priority>\n  </url>\n")
     return seo._xml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(rows) + "</urlset>\n")

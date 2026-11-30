@@ -413,6 +413,161 @@ def upcoming_match_cards(limit: int = 8, now: Optional[datetime] = None) -> List
     return cards[:limit]
 
 
+_FALLBACK_LEAGUE_MAP: Dict[str, str] = {
+    "epl": "EPL", "premier league": "EPL", "프리미어리그": "EPL", "프리미어리그(epl)": "EPL",
+    "kleague": "KLEAGUE", "k league 1": "KLEAGUE", "k리그1": "KLEAGUE", "k리그": "KLEAGUE",
+    "laliga": "LALIGA", "la liga": "LALIGA", "primera division": "LALIGA", "라리가": "LALIGA",
+    "bundesliga": "BUNDESLIGA", "분데스리가": "BUNDESLIGA",
+    "seriea": "SERIEA", "serie a": "SERIEA", "세리에 a": "SERIEA", "세리에a": "SERIEA",
+    "ligue1": "LIGUE1", "ligue 1": "LIGUE1", "리그 1": "LIGUE1", "리그1": "LIGUE1",
+    "ucl": "UCL", "champions league": "UCL", "uefa champions league": "UCL", "챔피언스리그": "UCL",
+    "nba": "NBA", "mlb": "MLB", "nhl": "NHL", "nfl": "NFL",
+    "vleague": "VLEAGUE", "vleague_m": "VLEAGUE", "vleague_w": "VLEAGUE", "v-리그": "VLEAGUE", "v리그": "VLEAGUE",
+    "kbl": "KBL", "wkbl": "KBL", "kbl·wkbl": "KBL",
+}
+
+
+def _resolve_fallback_pick_league(sport: str, lg_raw: str) -> Optional[str]:
+    low = (lg_raw or "").strip().lower()
+    if low in _FALLBACK_LEAGUE_MAP:
+        return _FALLBACK_LEAGUE_MAP[low]
+    sp = "football" if (sport or "").strip().lower() == "soccer" else (sport or "").strip().lower()
+    return pick_league_code(sp, lg_raw)
+
+
+def _pair_key(home: str, away: str) -> Tuple[str, str]:
+    try:
+        from app import sportiq_pick_ledger as pl
+        nh, na = pl._norm_team(home), pl._norm_team(away)
+        if nh and na:
+            return (nh, na)
+    except Exception:
+        pass
+    return (_norm(home), _norm(away))
+
+
+def supplement_upcoming_match_cards(
+    existing_cards: Optional[List[Dict[str, Any]]] = None,
+    limit: int = 8,
+    active_lg: str = "",
+) -> List[Dict[str, Any]]:
+    """When ergrow preview cards are fewer than `limit`, fill up to `limit` cards with today's
+    scheduled (pre) matches from sportiq_pro_hub.harvest_live_matches() and
+    sportiq_datacenter.get_live_scores(date_offset=0), deduplicating matchups."""
+    cards: List[Dict[str, Any]] = list(existing_cards or [])
+    if len(cards) >= limit:
+        return cards[:limit]
+
+    seen: set = set()
+    for c in cards:
+        pk = _pair_key(str(c.get("home") or ""), str(c.get("away") or ""))
+        if pk[0] and pk[1]:
+            seen.add(pk)
+            seen.add((pk[1], pk[0]))
+
+    today_s = datetime.now(KST).strftime("%Y-%m-%d")
+
+    def _try_add(
+        *,
+        sport: str,
+        lg_raw: str,
+        home: str,
+        away: str,
+        kickoff: str,
+        match_key: str,
+        hub_path: str,
+        votes_total: int = 0,
+    ) -> None:
+        if len(cards) >= limit:
+            return
+        h, a = (home or "").strip(), (away or "").strip()
+        if not h or not a:
+            return
+        pick_lg = _resolve_fallback_pick_league(sport, lg_raw)
+        if active_lg and pick_lg != active_lg:
+            return
+        pk = _pair_key(h, a)
+        if not pk[0] or not pk[1] or pk in seen:
+            return
+        seen.add(pk)
+        seen.add((pk[1], pk[0]))
+        sp_db = "football" if (sport or "").lower() == "soccer" else (sport or "football").lower()
+        lg_disp = _LEAGUE_KO.get(pick_lg or "", "") or league_ko(sp_db, lg_raw) or (lg_raw or "스포츠")
+        cards.append({
+            "id": None,
+            "match_key": match_key,
+            "sport": sp_db,
+            "league": lg_disp,
+            "home": h,
+            "away": a,
+            "kickoff": kickoff,
+            "pick_league": pick_lg,
+            "match_label": f"{h} vs {a}",
+            "hub_path": hub_path,
+            "votes_total": int(votes_total or 0),
+            "links": {"ergrow": None, "zynktv": None, "gyeonggipan": None},
+            "source": "live_fallback",
+        })
+
+    # 1. Scheduled (pre) matches from pro hub
+    try:
+        from app import sportiq_pro_hub as ph
+        for m in (ph.harvest_live_matches() or []):
+            if len(cards) >= limit:
+                break
+            if not isinstance(m, dict) or m.get("is_sample"):
+                continue
+            if str(m.get("state") or "").strip().lower() != "pre":
+                continue
+            _try_add(
+                sport=str(m.get("sport") or "soccer"),
+                lg_raw=str(m.get("league") or ""),
+                home=str(m.get("home_team") or m.get("home") or ""),
+                away=str(m.get("away_team") or m.get("away") or ""),
+                kickoff=str(m.get("kickoff_kst") or m.get("match_date") or ""),
+                match_key=str(m.get("match_key") or ""),
+                hub_path=str(m.get("canonical_path") or ""),
+                votes_total=int(m.get("total_votes") or 0),
+            )
+    except Exception:
+        pass
+
+    # 2. Scheduled (pre) matches from today's live scoreboard
+    if len(cards) < limit:
+        try:
+            from app import sportiq_datacenter as dc
+            from app import sportiq_pro_hub as ph
+            res = dc.get_live_scores(sport="all", league="all", date_offset=0) or {}
+            for m in (res.get("matches") or res.get("items") or []):
+                if len(cards) >= limit:
+                    break
+                if not isinstance(m, dict) or m.get("is_sample"):
+                    continue
+                if str(m.get("state") or "").strip().lower() != "pre":
+                    continue
+                h = str(m.get("home") or m.get("home_team") or "").strip()
+                a = str(m.get("away") or m.get("away_team") or "").strip()
+                lg_raw = str(m.get("league_code") or m.get("league_key") or m.get("league") or m.get("league_full") or "").strip()
+                mk = str(m.get("id") or m.get("match_key") or f"{today_s}:{lg_raw}:{h}:{a}")
+                slug = ph.build_canonical_match_slug(today_s, lg_raw or "lg", h, a, mk) if (h and a) else ""
+                hub_p = f"/match/{urllib.parse.quote(slug, safe='-._~')}" if slug else ""
+                ko_val = str(m.get("match_dt_full_kst") or m.get("kickoff_at") or m.get("match_dt_kst") or "").strip()
+                _try_add(
+                    sport=str(m.get("sport") or "soccer"),
+                    lg_raw=lg_raw,
+                    home=h,
+                    away=a,
+                    kickoff=ko_val,
+                    match_key=mk,
+                    hub_path=hub_p,
+                    votes_total=0,
+                )
+        except Exception:
+            pass
+
+    return cards[:limit]
+
+
 def split_match_label(label: str) -> Tuple[str, str]:
     """'아스널 vs 첼시' -> ('아스널', '첼시'); ('', '') when the label has no 'vs'."""
     parts = _VS.split((label or "").strip(), maxsplit=1)
