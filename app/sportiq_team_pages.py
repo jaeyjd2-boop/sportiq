@@ -364,7 +364,22 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
     ]
     if nxt:
         n = nxt[0]
-        body.append(f"<p>다음 경기: {_e(_date_ko(n['when']))} vs {_e(opp_name(n['opp_en']))} ({'홈' if n['home'] else '원정'})</p>")
+        opp_disp = opp_name(n["opp_en"])
+        body.append(f"<p>다음 경기: {_e(_date_ko(n['when']))} vs {_e(opp_disp)} ({'홈' if n['home'] else '원정'})</p>")
+        try:
+            import urllib.parse as _up_tp
+            from app import sportiq_quick_picks as _qp_tp
+            if _code in _qp_tp.ALLOWED_LEAGUES:
+                h_lbl, a_lbl = (disp, opp_disp) if n.get("home") else (opp_disp, disp)
+                q_nxt = _up_tp.urlencode({"league": _code, "match": f"{h_lbl} vs {a_lbl}"})
+                body.append(
+                    f'<p style="margin:6px 0 12px"><a href="/picks?{_e(q_nxt)}" '
+                    'style="min-height:32px;display:inline-flex;align-items:center;padding:5px 12px;border-radius:8px;'
+                    'background:#22262e;border:1px solid #354156;color:#8ec0ff;font-size:.82rem;font-weight:700;'
+                    'text-decoration:none;box-sizing:border-box">✍️ 3줄 퀵 픽 쓰기</a></p>'
+                )
+        except Exception:
+            pass
     if recent:
         trs = "".join(
             f"<tr><td>{_e(_date_ko(r['when']))}</td><td>{_e(opp_name(r['opp_en']))}</td>"
@@ -452,7 +467,7 @@ def team_page(league: str, slug: str, request: Request):
             return HTMLResponse(seo.set_robots(page, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
         html_text, indexable = build_team_page(league, team)
         _PAGE_CACHE[key] = (now, html_text, indexable)
-    headers = {"Cache-Control": "public, max-age=300"}
+    headers = {"Cache-Control": "public, max-age=300, stale-while-revalidate=3600"}
     if not indexable:
         headers["X-Robots-Tag"] = seo.NOINDEX
     return HTMLResponse(html_text, headers=headers)

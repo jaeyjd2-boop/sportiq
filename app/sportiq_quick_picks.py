@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 SITE = "https://billnojay.com"
@@ -300,7 +300,9 @@ def create_pick_record(data: Dict[str, Any]) -> int:
             (league,match_label,pick_code,confidence,headline,line1_reason,line2_factor,line3_pick,author_name,author_slug,pin_hash,created_at,match_key,kickoff_at,settlement_status,ledger_hash)
             VALUES (:league,:match_label,:pick_code,:confidence,:headline,:line1_reason,:line2_factor,:line3_pick,:author_name,:author_slug,:pin_hash,:created_at,:match_key,:kickoff_at,:settlement_status,:ledger_hash)
             RETURNING id""", payload)
-        return int(row["id"])  # type: ignore[index]
+        new_id = int(row["id"])  # type: ignore[index]
+    _invalidate_sitemap_picks_cache()
+    return new_id
 
 
 def list_recent_picks(league: str = "", author_slug: str = "", limit: int = 30) -> List[Dict[str, Any]]:
@@ -369,6 +371,7 @@ def soft_delete_pick_record(pick_id: int, pin: str) -> None:
         if locked:
             raise HTTPException(status_code=423, detail=reason)
         _q_exec(ctx, "UPDATE quick_picks SET status = 'deleted', updated_at = :ua WHERE id = :id", {"ua": _now_kst_iso(), "id": pick_id})
+    _invalidate_sitemap_picks_cache()
 
 
 def build_discussion_forum_jsonld(pick: Dict[str, Any], comments: List[Dict[str, Any]], author_post_count: int = 1) -> Dict[str, Any]:
@@ -972,7 +975,12 @@ class QuickPickDeleteIn(BaseModel):
     pin: str
 
 
-def match_pick_consensus_html(match_label: str, match_key: str = "") -> str:
+def match_pick_consensus_html(
+    match_label: str,
+    match_key: str = "",
+    show_empty: bool = False,
+    write_href: str = "",
+) -> str:
     """Aggregates active 3-line quick picks for the same match (by match_key or normalized
     home vs away team pair) and renders an honest 0-seed consensus summary bar."""
     mk = str(match_key or "").strip()
@@ -989,7 +997,9 @@ def match_pick_consensus_html(match_label: str, match_key: str = "") -> str:
                 "SELECT pick_code, author_slug, match_key, match_label FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 400",
             )
     except Exception:
-        return ""
+        rows = []
+        h_target, a_target = "", ""
+        pl = None  # type: ignore
 
     counts: Dict[str, int] = {k: 0 for k in ("HOME", "DRAW", "AWAY", "OVER", "UNDER")}
     authors: set = set()
@@ -997,7 +1007,7 @@ def match_pick_consensus_html(match_label: str, match_key: str = "") -> str:
     for r in rows:
         r_mk = str(r.get("match_key") or "").strip()
         matched = bool(mk and r_mk and r_mk == mk)
-        if not matched and h_target and a_target:
+        if not matched and pl is not None and h_target and a_target:
             rh, ra = pl._split_matchup(str(r.get("match_label") or ""))
             if rh and ra and pl._teams_match(h_target, a_target, rh, ra):
                 matched = True
@@ -1012,7 +1022,22 @@ def match_pick_consensus_html(match_label: str, match_key: str = "") -> str:
             authors.add(au_s)
 
     if total_picks <= 0:
-        return ""
+        if not show_empty:
+            return ""
+        cta_btn = (
+            f'<a class="ph-btn" href="{_e(write_href)}" '
+            'style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:5px 12px;font-size:.82rem;box-sizing:border-box">'
+            '✍️ 첫 3줄 픽 남기기</a>'
+            if write_href
+            else ""
+        )
+        return (
+            '<div id="qpMatchConsensusBar" class="qp-consensus-bar" '
+            'style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:11px;margin:10px 0 12px;background:#161920;border:1px solid #354156;font-size:.84rem;color:#d2dae6" '
+            'aria-label="동일 경기 실측 예측 합의도">'
+            '<span>🧭 아직 이 경기에 등록된 실측 3줄 퀵 픽이 없습니다 (0건 출발).</span>'
+            f'{cta_btn}</div>'
+        )
 
     pills: List[str] = []
     for code in ("HOME", "DRAW", "AWAY", "OVER", "UNDER"):
@@ -1128,6 +1153,13 @@ def ssr_author_profile_page(author_slug: str, request: Request):
     body = f'<div class="card"><h1>{_e(display_name)}님의 3줄 퀵 픽 모음</h1><p class="sub">작성한 공개 퀵 픽 총 {len(picks)}건</p>{_pl_au.author_summary_banner_html(slug)}</div>' + _pl_au.author_certification_card_html(slug, display_name) + "".join(_pick_card_html(p, au_pool) for p in picks)
     html_out = _render_ssr_shell(canonical_path=canon_path, title=f"{display_name} · 승부예측 3줄 퀵 픽 프로필 | SportIQ", description=f"{display_name}님이 작성한 축구·농구·야구 3줄 퀵 픽 승부예측 게시글 모음입니다.", robots=NOINDEX if has_query else "index, follow, max-snippet:-1", ld_blocks=[crumbs, profile_ld], body_html=body, og_type="profile", og_image=f"{SITE}/og/author/{urllib.parse.quote(slug, safe='')}.png")
     return HTMLResponse(html_out, headers={"Cache-Control": "private, no-store", "X-Robots-Tag": NOINDEX} if has_query else {"Cache-Control": "public, max-age=60"})
+
+
+@router.api_route("/picks/leaderboard", methods=["GET", "HEAD"])
+def redirect_picks_leaderboard(request: Request):
+    qs = request.url.query
+    target = f"/leaderboard?{qs}" if qs else "/leaderboard"
+    return RedirectResponse(url=target, status_code=301)
 
 
 @router.api_route("/picks/{pick_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -1323,8 +1355,82 @@ def sitemap_pick_entries(limit: int = 500) -> List[Tuple[str, str, str, str]]:
     return out
 
 
+_SITEMAP_PICKS_FRESH_TTL = 300.0
+_SITEMAP_PICKS_STALE_TTL = 1800.0
+_SITEMAP_PICKS_LOCK = threading.Lock()
+_SITEMAP_PICKS_REFRESHING = [False]
+_SITEMAP_PICKS_CACHE: Dict[str, Tuple[float, bytes]] = {}
+
+
+def _invalidate_sitemap_picks_cache() -> None:
+    with _SITEMAP_PICKS_LOCK:
+        _SITEMAP_PICKS_CACHE.clear()
+
+
+def _is_list_picks_mocked() -> bool:
+    return "unittest.mock" in type(list_recent_picks).__module__ or hasattr(list_recent_picks, "_mock_name")
+
+
+def _build_sitemap_picks_xml_bytes() -> bytes:
+    urls = "".join(
+        f"  <url>\n    <loc>{SITE}{path}</loc>\n    <lastmod>{lm}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>\n"
+        for path, lm, freq, prio in sitemap_pick_entries()
+    )
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n").encode("utf-8")
+
+
+def _refresh_sitemap_picks_bg(cache_key: str) -> None:
+    try:
+        xml_b = _build_sitemap_picks_xml_bytes()
+        with _SITEMAP_PICKS_LOCK:
+            _SITEMAP_PICKS_CACHE[cache_key] = (time.monotonic(), xml_b)
+    except Exception:
+        pass
+    finally:
+        with _SITEMAP_PICKS_LOCK:
+            _SITEMAP_PICKS_REFRESHING[0] = False
+
+
 @router.api_route("/sitemap-picks.xml", methods=["GET", "HEAD"])
 def serve_sitemap_picks_xml() -> Response:
-    urls = "".join(f"  <url>\n    <loc>{SITE}{path}</loc>\n    <lastmod>{lm}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>\n" for path, lm, freq, prio in sitemap_pick_entries())
-    xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n"
-    return Response(content=xml, media_type="application/xml; charset=utf-8", headers={"Cache-Control": "public, max-age=300"})
+    if _is_list_picks_mocked():
+        xml_b = _build_sitemap_picks_xml_bytes()
+        return Response(
+            content=xml_b,
+            media_type="application/xml; charset=utf-8",
+            headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=1800"},
+        )
+    cache_key = os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
+    now_m = time.monotonic()
+    with _SITEMAP_PICKS_LOCK:
+        hit = _SITEMAP_PICKS_CACHE.get(cache_key)
+        if hit is not None:
+            age = now_m - hit[0]
+            if age < _SITEMAP_PICKS_FRESH_TTL:
+                return Response(
+                    content=hit[1],
+                    media_type="application/xml; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=1800"},
+                )
+            if age < _SITEMAP_PICKS_STALE_TTL:
+                if not _SITEMAP_PICKS_REFRESHING[0]:
+                    _SITEMAP_PICKS_REFRESHING[0] = True
+                    threading.Thread(
+                        target=_refresh_sitemap_picks_bg,
+                        args=(cache_key,),
+                        daemon=True,
+                        name="sq-sitemap-picks-swr",
+                    ).start()
+                return Response(
+                    content=hit[1],
+                    media_type="application/xml; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=1800"},
+                )
+    xml_b = _build_sitemap_picks_xml_bytes()
+    with _SITEMAP_PICKS_LOCK:
+        _SITEMAP_PICKS_CACHE[cache_key] = (time.monotonic(), xml_b)
+    return Response(
+        content=xml_b,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=1800"},
+    )

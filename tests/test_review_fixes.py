@@ -105,6 +105,14 @@ class VoteDedupeTests(unittest.TestCase):
         matches = cls.client.get("/api/rankings/global-matches").json()["matches"]
         cls.mid = matches[0]["id"]
 
+    def setUp(self):
+        lr._GM_VOTE_DEDUPE_READY[0] = False
+        try:
+            with lr._db_session(write=True) as conn:
+                conn.execute(f"DELETE FROM {lr._GM_VOTE_DEDUPE_TABLE}")
+        except Exception:
+            pass
+
     def vote(self, xff, mid=None):
         return self.client.post(f"/api/rankings/global-matches/{mid or self.mid}/vote", headers={"x-forwarded-for": xff})
 

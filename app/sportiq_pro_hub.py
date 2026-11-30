@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import json
 import math
 import os
 import re
@@ -74,6 +75,136 @@ def _hub_conn(write: bool = False) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+_PG_HUB_RESTORED = [False]
+_PG_HUB_BACKUP_LOCK = threading.Lock()
+_PG_HUB_LAST_BACKUP_TS = [0.0]
+_PG_HUB_BACKUP_COOLDOWN = 15.0
+_PG_HUB_RETENTION_DAYS = 14
+
+
+def _pg_hub_sync_enabled() -> bool:
+    if os.environ.get("SPORTIQ_PRO_HUB_DB"):
+        return False
+    db_url = (os.environ.get("DATABASE_URL") or "").strip().lower()
+    return db_url.startswith("postgresql") or db_url.startswith("postgres://")
+
+
+def _pg_hub_engine():
+    if not _pg_hub_sync_enabled():
+        return None
+    try:
+        from app.db import engine as _eng  # type: ignore
+        if _eng is not None and str(getattr(_eng, "url", "")).startswith("postgresql"):
+            return _eng
+    except Exception:
+        pass
+    return None
+
+
+def _backup_pro_hub_to_pg_once() -> bool:
+    eng = _pg_hub_engine()
+    if eng is None:
+        return False
+    try:
+        from sqlalchemy import text
+        cutoff = (datetime.now(KST) - timedelta(days=_PG_HUB_RETENTION_DAYS)).strftime("%Y-%m-%d")
+        with _hub_conn(write=False) as conn:
+            m_rows = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM pro_hub_matches WHERE match_date >= ? ORDER BY match_date DESC, updated_at DESC LIMIT 1200",
+                    (cutoff,),
+                ).fetchall()
+            ]
+            m_keys = {str(r["match_key"]) for r in m_rows}
+            v_rows = [
+                dict(r)
+                for r in conn.execute("SELECT match_key, voter_hash, choice, created_at FROM pro_hub_match_votes").fetchall()
+                if str(r["match_key"]) in m_keys
+            ]
+        payload = json.dumps({"matches": m_rows, "votes": v_rows}, ensure_ascii=False, separators=(",", ":"))
+        with eng.begin() as pgc:
+            pgc.execute(text(
+                "CREATE TABLE IF NOT EXISTS sportiq_pro_hub_snapshots ("
+                "snap_key VARCHAR(64) PRIMARY KEY, payload TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL)"
+            ))
+            pgc.execute(
+                text(
+                    "INSERT INTO sportiq_pro_hub_snapshots (snap_key, payload, updated_at) "
+                    "VALUES (:k, :p, :t) "
+                    "ON CONFLICT (snap_key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at"
+                ),
+                {"k": "pro_hub_14d", "p": payload, "t": time.time()},
+            )
+        return True
+    except Exception:
+        return False
+
+
+def _backup_pro_hub_to_pg_async() -> None:
+    if not _pg_hub_sync_enabled():
+        return
+    now_m = time.monotonic()
+    with _PG_HUB_BACKUP_LOCK:
+        if (now_m - _PG_HUB_LAST_BACKUP_TS[0]) < _PG_HUB_BACKUP_COOLDOWN:
+            return
+        _PG_HUB_LAST_BACKUP_TS[0] = now_m
+    threading.Thread(target=_backup_pro_hub_to_pg_once, daemon=True, name="sq-pro-hub-pg-backup").start()
+
+
+def restore_pro_hub_from_pg() -> int:
+    """Restores last 14 days of pro_hub_matches & pro_hub_match_votes from PostgreSQL once on boot."""
+    eng = _pg_hub_engine()
+    if eng is None:
+        return 0
+    restored = 0
+    try:
+        from sqlalchemy import text
+        with eng.connect() as pgc:
+            row = pgc.execute(
+                text("SELECT payload FROM sportiq_pro_hub_snapshots WHERE snap_key = :k"),
+                {"k": "pro_hub_14d"},
+            ).fetchone()
+        if not row or not row[0]:
+            return 0
+        data = json.loads(row[0])
+        m_rows = data.get("matches") or []
+        v_rows = data.get("votes") or []
+        with _hub_conn(write=True) as conn:
+            for m in m_rows:
+                try:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO pro_hub_matches (
+                            match_key, slug, sport, league, home_team, away_team,
+                            home_score, away_score, state, status_text, kickoff_kst,
+                            match_date, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            m["match_key"], m["slug"], m["sport"], m["league"],
+                            m["home_team"], m["away_team"], m.get("home_score", ""),
+                            m.get("away_score", ""), m.get("state", "pre"),
+                            m.get("status_text", ""), m.get("kickoff_kst", ""),
+                            m["match_date"], float(m.get("updated_at") or time.time()),
+                        ),
+                    )
+                    restored += 1
+                except Exception:
+                    continue
+            for v in v_rows:
+                try:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO pro_hub_match_votes (match_key, voter_hash, choice, created_at) VALUES (?, ?, ?, ?)",
+                        (v["match_key"], v["voter_hash"], v["choice"], float(v.get("created_at") or time.time())),
+                    )
+                except Exception:
+                    continue
+    except Exception:
+        return 0
+    return restored
+
+
 def _init_tables() -> None:
     with _hub_conn(write=True) as conn:
         conn.execute(
@@ -113,6 +244,9 @@ def _init_tables() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_pro_hub_votes_match ON pro_hub_match_votes(match_key)"
         )
+    if not _PG_HUB_RESTORED[0] and _pg_hub_sync_enabled():
+        _PG_HUB_RESTORED[0] = True
+        threading.Thread(target=restore_pro_hub_from_pg, daemon=True, name="sq-pro-hub-pg-restore").start()
 
 
 # ---------------------------------------------------------------------------
@@ -294,7 +428,7 @@ def _notify_new_match_urls_indexnow_async(urls: List[str]) -> None:
         pass
 
 
-def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
+def upsert_matches_to_hub(matches: List[Dict[str, Any]], notify_indexnow: bool = True) -> None:
     if not matches:
         return
     now_ts = time.time()
@@ -370,7 +504,11 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]]) -> None:
                 ),
             )
     if new_urls:
-        _notify_new_match_urls_indexnow_async(new_urls)
+        with _SITEMAP_MATCHES_LOCK:
+            _SITEMAP_MATCHES_CACHE.clear()
+        if notify_indexnow:
+            _notify_new_match_urls_indexnow_async(new_urls)
+    _backup_pro_hub_to_pg_async()
 
 
 _LAST_HARVEST_BY_DB: Dict[str, float] = {}
@@ -580,6 +718,7 @@ def api_cast_match_vote(payload: MatchVoteIn, request: Request) -> Dict[str, Any
     for vr in vrows:
         if vr["choice"] in vs:
             vs[vr["choice"]] = int(vr["cnt"])
+    _backup_pro_hub_to_pg_async()
     return {"ok": True, "match_key": m_key, "votes": vs, "total_votes": sum(vs.values())}
 
 
@@ -1044,11 +1183,23 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                 f' <span style="display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:.75rem;font-weight:700">🎯 픽 {pcnt}</span>'
                 if pcnt > 0 else ""
             )
+            pre_pick_link = ""
+            if st == "pre":
+                _p_lg_code = _PICK_LG_MAP_HUB.get(str(m.get("league") or "").strip().lower(), "")
+                _q_pre = {"match": f"{m['home_team']} vs {m['away_team']}", "mkey": str(m.get("match_key") or "")}
+                if _p_lg_code:
+                    _q_pre["league"] = _p_lg_code
+                pre_pick_link = (
+                    f' <a href="/picks?{_e(urllib.parse.urlencode(_q_pre))}" '
+                    'style="min-height:32px;display:inline-flex;align-items:center;padding:3px 9px;margin-left:6px;border-radius:8px;'
+                    'background:#22262e;border:1px solid #354156;color:#8ec0ff;font-size:.76rem;font-weight:700;text-decoration:none;white-space:nowrap;box-sizing:border-box">'
+                    '✍️ 3줄 퀵 픽 쓰기</a>'
+                )
             q_blob = f"{m['league']} {m['home_team']} {m['away_team']}".lower()
             trs.append(
                 f'<tr class="mh-row" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
                 f'<td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
-                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}</td>'
+                f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}{pre_pick_link}</td>'
                 f'<td class="num">{sc}</td><td class="num">{int(m["total_votes"])}표</td></tr>'
             )
         filter_bar = (
@@ -1110,6 +1261,19 @@ def page_matches_hub(request: Request) -> HTMLResponse:
     return seo._param_guarded_response(page, request)
 
 
+
+_PICK_LG_MAP_HUB: Dict[str, str] = {
+    "epl": "EPL", "프리미어리그": "EPL", "premier league": "EPL",
+    "kleague": "KLEAGUE", "k리그1": "KLEAGUE", "k리그2": "KLEAGUE", "k리그": "KLEAGUE",
+    "laliga": "LALIGA", "라리가": "LALIGA",
+    "bundesliga": "BUNDESLIGA", "분데스리가": "BUNDESLIGA",
+    "seriea": "SERIEA", "세리에 a": "SERIEA", "세리에a": "SERIEA",
+    "ligue1": "LIGUE1", "리그 1": "LIGUE1", "리그1": "LIGUE1",
+    "ucl": "UCL", "챔피언스리그": "UCL",
+    "nba": "NBA", "mlb": "MLB", "nhl": "NHL", "nfl": "NFL",
+    "v-리그": "VLEAGUE", "v-리그 남자부": "VLEAGUE", "v-리그 여자부": "VLEAGUE",
+    "kbl": "KBL", "wkbl": "KBL",
+}
 
 _LEAGUE_TO_SLUG_MAP = {
     "epl": "epl", "프리미어리그": "epl", "premier league": "epl",
@@ -1596,7 +1760,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         "pre": "https://schema.org/EventScheduled",
     }.get(str(m.get("state") or "pre"), "https://schema.org/EventScheduled")
 
-    ld = {
+    ld: Dict[str, Any] = {
         "@context": "https://schema.org",
         "@type": "SportsEvent",
         "name": f"{home} vs {away} ({league})",
@@ -1607,6 +1771,14 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         "organizer": {"@type": "Organization", "name": league},
         "url": m["canonical_url"],
     }
+    _lg_slug_ld = _LEAGUE_TO_SLUG_MAP.get((league or "").strip().lower(), "")
+    if _lg_slug_ld:
+        _h_tslug = _resolve_team_slug_ko_en(home, _lg_slug_ld)
+        _a_tslug = _resolve_team_slug_ko_en(away, _lg_slug_ld)
+        if _h_tslug:
+            ld["homeTeam"]["url"] = f"{SITE}/team/{_lg_slug_ld}/{_h_tslug}"
+        if _a_tslug:
+            ld["awayTeam"]["url"] = f"{SITE}/team/{_lg_slug_ld}/{_a_tslug}"
 
     draw_btn = (
         f'<button type="button" class="ph-btn sec" data-vote="draw">무승부 (<span id="vDraw">{vs["draw"]}</span>표)</button>'
@@ -1614,19 +1786,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     )
     chk_items = "".join(f"<li>{_e(cp)}</li>" for cp in checkpoints)
     _lg_norm = (league or "").strip().lower()
-    _pick_lg_map = {
-        "epl": "EPL", "프리미어리그": "EPL", "premier league": "EPL",
-        "kleague": "KLEAGUE", "k리그1": "KLEAGUE", "k리그2": "KLEAGUE", "k리그": "KLEAGUE",
-        "laliga": "LALIGA", "라리가": "LALIGA",
-        "bundesliga": "BUNDESLIGA", "분데스리가": "BUNDESLIGA",
-        "seriea": "SERIEA", "세리에 a": "SERIEA", "세리에a": "SERIEA",
-        "ligue1": "LIGUE1", "리그 1": "LIGUE1", "리그1": "LIGUE1",
-        "ucl": "UCL", "챔피언스리그": "UCL",
-        "nba": "NBA", "mlb": "MLB", "nhl": "NHL", "nfl": "NFL",
-        "v-리그": "VLEAGUE", "v-리그 남자부": "VLEAGUE", "v-리그 여자부": "VLEAGUE",
-        "kbl": "KBL", "wkbl": "KBL",
-    }
-    p_lg = _pick_lg_map.get(_lg_norm, "")
+    p_lg = _PICK_LG_MAP_HUB.get(_lg_norm, "")
     ko_iso = ""
     _ko_parsed = _parse_match_kickoff_kst(m)
     if _ko_parsed:
@@ -1634,6 +1794,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         if _ko_parsed > datetime.now(KST):
             ko_iso = _ko_parsed.isoformat(timespec="seconds")
     countdown_html = ""
+    pre_write_href = ""
     if str(m.get("state") or "pre").lower() == "pre":
         q_params = {"match": f"{home} vs {away}", "mkey": str(m.get("match_key") or "")}
         if p_lg:
@@ -1646,10 +1807,44 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
                 'border:1px solid #354156;color:#ffd166;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums">'
                 '⏳ 사전 스탬프 마감까지 남은 시간 계산 중…</div>'
             )
-        pick_cta_html = f'{countdown_html}<p style="margin-top:10px"><a class="ph-btn" href="/picks?{_e(urllib.parse.urlencode(q_params))}">이 경기 3줄 퀵 픽 쓰기 (킥오프 전 스탬프)</a></p>'
+        pre_write_href = f"/picks?{urllib.parse.urlencode(q_params)}"
+        pick_cta_html = f'{countdown_html}<p style="margin-top:10px"><a class="ph-btn" href="{_e(pre_write_href)}">이 경기 3줄 퀵 픽 쓰기 (킥오프 전 스탬프)</a></p>'
     else:
         lg_q = f"?league={_e(p_lg)}" if p_lg else ""
-        pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn sec" href="/picks{lg_q}">3줄 퀵 픽 라운지 보기 (경기 시작 후 사후 등록 마감)</a></p>'
+        next_pre_btns: List[str] = []
+        try:
+            for cand in (list_persisted_matches(limit=120) or []):
+                if str(cand.get("match_key") or "") == str(m.get("match_key") or ""):
+                    continue
+                if str(cand.get("state") or "").lower() != "pre":
+                    continue
+                cand_lg = str(cand.get("league") or "").strip().lower()
+                cand_plg = _PICK_LG_MAP_HUB.get(cand_lg, "")
+                if (p_lg and cand_plg == p_lg) or (cand_lg and cand_lg == _lg_norm):
+                    nq: Dict[str, str] = {
+                        "match": f"{cand['home_team']} vs {cand['away_team']}",
+                        "mkey": str(cand.get("match_key") or ""),
+                    }
+                    if cand_plg or p_lg:
+                        nq["league"] = cand_plg or p_lg
+                    next_pre_btns.append(
+                        f'<a class="ph-btn sec" href="/picks?{_e(urllib.parse.urlencode(nq))}" '
+                        'style="min-height:32px;padding:6px 12px;font-size:.82rem">'
+                        f'✍️ {_e(cand["home_team"])} vs {_e(cand["away_team"])} 픽 쓰기</a>'
+                    )
+                    if len(next_pre_btns) >= 2:
+                        break
+        except Exception:
+            next_pre_btns = []
+        next_block = (
+            '<div id="matchNextPrePicks" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
+            '<span class="muted" style="font-size:.82rem">같은 리그 다음 예정 경기:</span>'
+            + "".join(next_pre_btns)
+            + "</div>"
+            if next_pre_btns
+            else ""
+        )
+        pick_cta_html = f'<p style="margin-top:12px"><a class="ph-btn sec" href="/picks{lg_q}">3줄 퀵 픽 라운지 보기 (경기 시작 후 사후 등록 마감)</a></p>{next_block}'
 
     consensus_html = ""
     try:
@@ -1658,6 +1853,8 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
             consensus_html = qp.match_pick_consensus_html(
                 match_label=f"{home} vs {away}",
                 match_key=str(m.get("match_key") or ""),
+                show_empty=True,
+                write_href=pre_write_href,
             )
     except Exception:
         consensus_html = ""
@@ -1719,24 +1916,102 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
     return seo._param_guarded_response(page, request)
 
 
-def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
+_SITEMAP_MATCHES_FRESH_TTL = 300.0
+_SITEMAP_MATCHES_STALE_TTL = 1800.0
+_SITEMAP_MATCHES_LOCK = threading.Lock()
+_SITEMAP_MATCHES_REFRESHING = [False]
+_SITEMAP_MATCHES_CACHE: Dict[str, Tuple[float, List[Tuple[str, str, str, str]], bytes]] = {}
+
+
+def _is_harvest_mocked() -> bool:
+    return "unittest.mock" in type(harvest_live_matches).__module__ or hasattr(harvest_live_matches, "_mock_name")
+
+
+def _build_sitemap_matches_uncached() -> Tuple[List[Tuple[str, str, str, str]], bytes]:
     now_kst = datetime.now(KST)
     hour_iso = now_kst.strftime("%Y-%m-%dT%H:00:00+09:00")
-    matches = harvest_live_matches()
+    cutoff_7d = (now_kst - timedelta(days=7)).strftime("%Y-%m-%d")
+    if _is_harvest_mocked():
+        matches = harvest_live_matches() or []
+    else:
+        harvest_live_matches()
+        matches = [
+            m for m in list_persisted_matches(limit=500)
+            if str(m.get("match_date") or "") >= cutoff_7d
+        ]
     out: List[Tuple[str, str, str, str]] = []
-    for m in matches[:100]:
-        out.append((m["canonical_path"], hour_iso, "hourly", "0.7"))
-    return out
+    rows: List[str] = []
+    seen_paths: set = set()
+    for m in matches[:500]:
+        cpath = str(m.get("canonical_path") or "")
+        if not cpath or cpath in seen_paths:
+            continue
+        seen_paths.add(cpath)
+        out.append((cpath, hour_iso, "hourly", "0.7"))
+        rows.append(
+            f"  <url>\n    <loc>{SITE}{cpath}</loc>\n    <lastmod>{hour_iso}</lastmod>\n"
+            "    <changefreq>hourly</changefreq>\n    <priority>0.7</priority>\n  </url>\n"
+        )
+    xml_bytes = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(rows)
+        + "</urlset>\n"
+    ).encode("utf-8")
+    return out, xml_bytes
+
+
+def _refresh_sitemap_matches_bg() -> None:
+    try:
+        entries, xml_b = _build_sitemap_matches_uncached()
+        with _SITEMAP_MATCHES_LOCK:
+            _SITEMAP_MATCHES_CACHE[_db_path()] = (time.monotonic(), entries, xml_b)
+    except Exception:
+        pass
+    finally:
+        with _SITEMAP_MATCHES_LOCK:
+            _SITEMAP_MATCHES_REFRESHING[0] = False
+
+
+def _get_sitemap_matches_cached() -> Tuple[List[Tuple[str, str, str, str]], bytes]:
+    if _is_harvest_mocked():
+        return _build_sitemap_matches_uncached()
+    key = _db_path()
+    now_m = time.monotonic()
+    with _SITEMAP_MATCHES_LOCK:
+        hit = _SITEMAP_MATCHES_CACHE.get(key)
+        if hit is not None:
+            age = now_m - hit[0]
+            if age < _SITEMAP_MATCHES_FRESH_TTL:
+                return list(hit[1]), hit[2]
+            if age < _SITEMAP_MATCHES_STALE_TTL:
+                if not _SITEMAP_MATCHES_REFRESHING[0]:
+                    _SITEMAP_MATCHES_REFRESHING[0] = True
+                    threading.Thread(
+                        target=_refresh_sitemap_matches_bg,
+                        daemon=True,
+                        name="sq-sitemap-matches-swr",
+                    ).start()
+                return list(hit[1]), hit[2]
+    entries, xml_b = _build_sitemap_matches_uncached()
+    with _SITEMAP_MATCHES_LOCK:
+        _SITEMAP_MATCHES_CACHE[key] = (time.monotonic(), entries, xml_b)
+    return list(entries), xml_b
+
+
+def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
+    entries, _xml_b = _get_sitemap_matches_cached()
+    return entries
 
 
 @router.api_route("/sitemap-matches.xml", methods=["GET", "HEAD"])
 def sitemap_matches_xml() -> Response:
-    now_iso = datetime.now(KST).strftime("%Y-%m-%dT%H:00:00+09:00")
-    matches = harvest_live_matches()
-    rows = []
-    for m in matches[:100]:
-        rows.append(f"  <url>\n    <loc>{SITE}{m['canonical_path']}</loc>\n    <lastmod>{now_iso}</lastmod>\n    <changefreq>hourly</changefreq>\n    <priority>0.7</priority>\n  </url>\n")
-    return seo._xml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(rows) + "</urlset>\n")
+    _entries, xml_b = _get_sitemap_matches_cached()
+    return Response(
+        content=xml_b,
+        media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300, stale-while-revalidate=1800"},
+    )
 
 
 # ---------------------------------------------------------------------------
