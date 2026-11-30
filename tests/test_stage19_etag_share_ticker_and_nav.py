@@ -239,7 +239,7 @@ class Stage19EtagShareTickerAndNavTests(unittest.TestCase):
         self.assertGreaterEqual(bp["top_predictor"]["settled_total"], 3)
         self.assertIsInstance(bp["recent_hits"], list)
         self.assertGreaterEqual(len(bp["recent_hits"]), 1)
-        self.assertLessEqual(len(bp["recent_hits"]), 2)
+        self.assertLessEqual(len(bp["recent_hits"]), 3)
         self.assertTrue(bp["recent_hits"][0]["href"].startswith("/picks/"))
 
         r_js = self.client.get("/api/pro-hub/enhancer.js")

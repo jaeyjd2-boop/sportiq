@@ -25,6 +25,7 @@ import math
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import urllib.parse
@@ -695,9 +696,102 @@ def resolve_persisted_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]
     return d
 
 
+_PICK_SPORT_BY_LEAGUE: Dict[str, str] = {
+    "EPL": "soccer", "LALIGA": "soccer", "BUNDESLIGA": "soccer", "SERIEA": "soccer",
+    "LIGUE1": "soccer", "UCL": "soccer", "KLEAGUE": "soccer", "JLEAGUE": "soccer", "MLS": "soccer",
+    "NBA": "basketball", "KBL": "basketball", "WNBA": "basketball",
+    "MLB": "baseball", "KBO": "baseball",
+    "NHL": "hockey",
+    "NFL": "american_football",
+    "VLEAGUE": "volleyball",
+}
+
+
+def ensure_hub_match_from_pick(pick: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Synthesizes and persists a canonical pro_hub_matches record from a pick so
+    past/settled picks always retain a working /match/{slug} link across redeploys."""
+    if not isinstance(pick, dict):
+        return None
+    try:
+        from app import sportiq_pick_ledger as pl
+        from app import sportiq_quick_picks as qp
+
+        h, a = pl._split_matchup(str(pick.get("match_label") or ""))
+        if not h or not a:
+            return None
+
+        lg_code = str(pick.get("league") or "").strip().upper()
+        lg_disp = qp.ALLOWED_LEAGUES.get(lg_code, lg_code or "SPORTIQ")
+        sport = _PICK_SPORT_BY_LEAGUE.get(lg_code, "soccer")
+
+        now_k = datetime.now(KST)
+        ko_dt = pl._parse_iso_kst(pick.get("kickoff_at"))
+        cr_dt = pl._parse_iso_kst(qp._to_kst_iso(pick.get("created_at"))) if pick.get("created_at") else None
+        ref_dt = ko_dt or cr_dt or now_k
+        match_date = ref_dt.strftime("%Y-%m-%d")
+        kickoff_kst = ref_dt.strftime("%Y-%m-%d %H:%M")
+
+        raw_mk = str(pick.get("match_key") or "").strip()[:80]
+        if raw_mk:
+            m_key = raw_mk
+        else:
+            sig = f"{match_date}|{lg_code}|{pl._norm_team(h)}|{pl._norm_team(a)}"
+            m_key = f"pick:{hashlib.sha1(sig.encode('utf-8')).hexdigest()[:16]}"
+
+        existing = resolve_persisted_match_by_slug(m_key)
+        if existing:
+            return existing
+
+        st_pick = str(pick.get("settlement_status") or "pending").strip().lower()
+        raw_sc = str(pick.get("settled_score") or pick.get("final_score") or "").strip()
+        m_sc = re.match(r"^\s*(\d+)\s*[:\-]\s*(\d+)\s*$", raw_sc)
+        hs, aws = (m_sc.group(1), m_sc.group(2)) if m_sc else ("", "")
+
+        if st_pick in ("hit", "miss", "push") or (hs != "" and aws != ""):
+            state, status_text = "post", "종료"
+        elif ko_dt and now_k >= ko_dt:
+            if (now_k - ko_dt) >= timedelta(hours=3):
+                state, status_text = "post", "종료"
+            else:
+                state, status_text = "in", "진행 중"
+        else:
+            state, status_text = "pre", "예정"
+
+        synthesized = {
+            "match_key": m_key,
+            "sport": sport,
+            "league": lg_disp,
+            "home_team": h,
+            "away_team": a,
+            "home_score": hs,
+            "away_score": aws,
+            "state": state,
+            "status_text": status_text,
+            "kickoff_kst": kickoff_kst,
+            "match_date": match_date,
+        }
+        upsert_matches_to_hub([synthesized], notify_indexnow=False)
+        return resolve_persisted_match_by_slug(m_key)
+    except Exception:
+        return None
+
+
 def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
     harvest_live_matches()
-    return resolve_persisted_match_by_slug(match_slug)
+    found = resolve_persisted_match_by_slug(match_slug)
+    if found:
+        return found
+    # Fallback: restore missing /match/{slug} records from recent picks across redeploys
+    try:
+        from app import sportiq_quick_picks as qp
+        for pk in (qp.list_recent_picks(limit=100) or []):
+            ensure_hub_match_from_pick(pk)
+        found = resolve_persisted_match_by_slug(match_slug)
+        if found:
+            return found
+    except Exception:
+        pass
+    return None
 
 
 def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
@@ -756,27 +850,25 @@ def api_bowling_pin() -> Dict[str, Any]:
         top_predictor = None
     try:
         from app import sportiq_quick_picks as qp
-        from app import sportiq_pick_ledger as pl
-        pl.ensure_ledger_schema()
-        with qp._db_tx() as ctx:
-            hrows = qp._q_all(
-                ctx,
-                "SELECT id, league, match_label, author_name, final_score "
-                "FROM quick_picks WHERE status = 'active' AND lower(settlement_status) = 'hit' "
-                "ORDER BY COALESCE(settled_at, created_at) DESC, id DESC LIMIT 2",
-            )
-        for hr in hrows:
-            pid = int(hr["id"])
+        for p in (qp.list_recent_picks(limit=40) or []):
+            if str(p.get("settlement_status") or "").strip().lower() != "hit":
+                continue
+            pid = int(p["id"])
+            score_txt = str(p.get("settled_score") or p.get("final_score") or "").strip()
             recent_hits.append(
                 {
                     "id": pid,
-                    "league": str(hr.get("league") or ""),
-                    "match_label": str(hr.get("match_label") or ""),
-                    "author_name": str(hr.get("author_name") or ""),
-                    "final_score": str(hr.get("final_score") or ""),
+                    "league": str(p.get("league") or ""),
+                    "match_label": str(p.get("match_label") or ""),
+                    "author_name": str(p.get("author_name") or ""),
+                    "pick_code": str(p.get("pick_code") or ""),
+                    "final_score": score_txt,
+                    "settled_score": score_txt,
                     "href": f"/picks/{pid}",
                 }
             )
+            if len(recent_hits) >= 3:
+                break
     except Exception:
         recent_hits = []
     return {
@@ -2859,3 +2951,51 @@ def serve_enhancer_js(request: Request) -> Response:
         media_type="application/javascript; charset=utf-8",
         headers=hdrs,
     )
+
+
+_PREWARM_LOCK = threading.Lock()
+_PREWARM_STARTED = [False]
+
+
+def _should_run_prod_prewarm() -> bool:
+    if os.environ.get("SPORTIQ_PRO_HUB_DB"):
+        return False
+    if os.environ.get("SPORTIQ_RESULTS_WARM") == "0":
+        return False
+    if os.environ.get("SPORTIQ_FORCE_SQLITE_PICKS") == "1":
+        return False
+    if "unittest" in sys.modules or "pytest" in sys.modules:
+        return False
+    return True
+
+
+def start_prod_prewarm_async() -> bool:
+    if not _should_run_prod_prewarm():
+        return False
+    with _PREWARM_LOCK:
+        if _PREWARM_STARTED[0]:
+            return False
+        _PREWARM_STARTED[0] = True
+
+    def _run() -> None:
+        try:
+            time.sleep(2.0)
+            try:
+                harvest_live_matches(force=True)
+            except Exception:
+                pass
+            try:
+                from app import sportiq_results_pages as rp
+                rp.day_results(rp.today_kst() - timedelta(days=1))
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, name="sq-pro-hub-prewarm", daemon=True).start()
+    return True
+
+
+@router.on_event("startup")
+def _pro_hub_startup_prewarm() -> None:
+    start_prod_prewarm_async()

@@ -533,15 +533,18 @@ def _harvest_hub_matches_safe() -> List[Dict[str, Any]]:
         return []
 
 
-def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+def _find_hub_match_for_pick(
+    pick: Dict[str, Any],
+    pool: Optional[List[Dict[str, Any]]] = None,
+    *,
+    allow_synthesize: bool = True,
+) -> Optional[Dict[str, Any]]:
     try:
         from app import sportiq_pick_ledger as pl
         from app import sportiq_pro_hub as ph
         items = pool if pool is not None else _persisted_hub_matches_safe()
-        if not items:
-            return None
         p_mkey = str(pick.get("match_key") or "").strip()
-        if p_mkey:
+        if items and p_mkey:
             for m in items:
                 if str(m.get("match_key") or "").strip() == p_mkey:
                     return m
@@ -549,7 +552,7 @@ def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str,
         if not h or not a:
             return None
         p_ko = pl._parse_iso_kst(pick.get("kickoff_at"))
-        for m in items:
+        for m in (items or []):
             mh = str(m.get("home_team") or m.get("home") or "")
             ma = str(m.get("away_team") or m.get("away") or "")
             if not pl._teams_match(h, a, mh, ma):
@@ -559,6 +562,12 @@ def _find_hub_match_for_pick(pick: Dict[str, Any], pool: Optional[List[Dict[str,
                 if m_ko and abs((p_ko - m_ko).total_seconds()) > 18 * 3600:
                     continue
             return m
+        if allow_synthesize:
+            ensured = ph.ensure_hub_match_from_pick(pick)
+            if ensured:
+                if isinstance(pool, list):
+                    pool.append(ensured)
+                return ensured
     except Exception:
         return None
     return None
@@ -618,11 +627,15 @@ def _pick_live_score_bar_html(
 def _pick_model_forecast_html(pick: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]] = None) -> str:
     try:
         from app import sportiq_pro_hub as ph
-        matched_m = _find_hub_match_for_pick(pick, match_pool)
-        if not matched_m:
+        matched_m = _find_hub_match_for_pick(pick, match_pool, allow_synthesize=False)
+        if not matched_m or str(matched_m.get("match_key") or "").startswith("pick:"):
             harvested_pool = _harvest_hub_matches_safe()
             if harvested_pool:
-                matched_m = _find_hub_match_for_pick(pick, harvested_pool)
+                harvested_m = _find_hub_match_for_pick(pick, harvested_pool, allow_synthesize=False)
+                if harvested_m:
+                    matched_m = harvested_m
+        if not matched_m:
+            matched_m = _find_hub_match_for_pick(pick, match_pool, allow_synthesize=True)
         if not matched_m:
             return ""
         fc = ph._lookup_match_forecast(matched_m)
@@ -796,6 +809,9 @@ def _pick_card_html(p: Dict[str, Any], match_pool: Optional[List[Dict[str, Any]]
     a_slug = str(p.get("author_slug") or "").strip().lower()
     author_href = f"/picks/author/{urllib.parse.quote(a_slug, safe='')}"
     m_href = _match_hub_path_for(str(p.get("match_label") or ""), match_pool)
+    if not m_href:
+        ensured_m = _find_hub_match_for_pick(p, match_pool)
+        m_href = str((ensured_m or {}).get("canonical_path") or "")
     m_badge = (
         f'<a class="badge" href="{_e(m_href)}" style="text-decoration:none;border-color:#539bf5;color:#8ec0ff">🏟️ {_e(p["match_label"])}</a>'
         if m_href
@@ -1256,9 +1272,12 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         if str(pick.get("settlement_status") or "pending").lower() == "pending"
         else None
     )
-    det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""), det_pool)
-    live_bar_html = _pick_live_score_bar_html(pick, det_live_m, is_locked, det_m_href)
     model_fc_html = _pick_model_forecast_html(pick, det_pool)
+    det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""), det_pool)
+    if not det_m_href:
+        det_ensured_m = _find_hub_match_for_pick(pick, det_pool, allow_synthesize=True)
+        det_m_href = str((det_ensured_m or {}).get("canonical_path") or "")
+    live_bar_html = _pick_live_score_bar_html(pick, det_live_m, is_locked, det_m_href)
     consensus_bar_html = match_pick_consensus_html(
         match_label=str(pick.get("match_label") or ""),
         match_key=str(pick.get("match_key") or ""),

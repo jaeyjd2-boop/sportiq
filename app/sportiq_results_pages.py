@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -151,10 +151,14 @@ def stored_counts() -> Dict[str, int]:
 # --------------------------------------------------------------------------
 # ESPN
 # --------------------------------------------------------------------------
-def _fetch(url: str) -> Optional[Dict[str, Any]]:
-    from app import sportiq_team_pages as tp
+_RESULT_FETCH_SLOTS = threading.BoundedSemaphore(10)
 
-    return tp._fetch(url)
+
+def _fetch(url: str) -> Optional[Dict[str, Any]]:
+    from app import sportiq_datacenter as dc
+    with _RESULT_FETCH_SLOTS:
+        data = dc._fetch_json(url, timeout=3.5)
+    return data if isinstance(data, dict) else None
 
 
 def _score(c: Dict[str, Any]) -> Optional[int]:
@@ -251,7 +255,7 @@ def _collect_league_day(args: Tuple[str, str, date]) -> Tuple[str, int, List[Dic
     return key, ok, sorted(games.values(), key=lambda g: g["start"])
 
 
-def _collect(day: date) -> Optional[Dict[str, Any]]:
+def _collect(day: date, timeout_sec: float = 4.5) -> Optional[Dict[str, Any]]:
     """All finished games of one KST day, or None when every request failed."""
     from app import sportiq_team_pages as tp
     tasks = [(key, path, day) for key, path, _sport, _name, _tl in RESULT_LEAGUES]
@@ -260,8 +264,19 @@ def _collect(day: date) -> Optional[Dict[str, Any]]:
     if tp._espn_is_mocked():
         results = [_collect_league_day(t) for t in tasks]
     else:
-        with ThreadPoolExecutor(max_workers=6) as ex:
-            results = list(ex.map(_collect_league_day, tasks))
+        results = []
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            fut_map = {ex.submit(_collect_league_day, t): t[0] for t in tasks}
+            try:
+                for fut in as_completed(fut_map, timeout=timeout_sec):
+                    try:
+                        results.append(fut.result())
+                    except Exception:
+                        pass
+            except FuturesTimeoutError:
+                for fut in fut_map:
+                    if not fut.done():
+                        fut.cancel()
     for key, lg_ok, lg_games in results:
         ok += lg_ok
         if lg_games:
