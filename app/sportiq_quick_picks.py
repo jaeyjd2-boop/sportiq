@@ -456,6 +456,8 @@ _SSR_CSS = (
     ".qp-settle-sub{color:var(--muted);font-weight:600;font-size:.76rem}"
     ".qp-settle-cta{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 13px;border-radius:999px;background:rgba(83,155,245,.16);border:1px solid rgba(83,155,245,.55);color:#8ec0ff;font-size:.82rem;font-weight:800;white-space:nowrap;text-decoration:none;box-sizing:border-box;flex-shrink:0}"
     ".qp-settle-cta:hover{background:var(--accent);color:#14161b;text-decoration:none}"
+    ".qp-consensus-bar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 12px;border-radius:11px;margin:10px 0 12px;background:#161920;border:1px solid #354156;font-size:.82rem;color:var(--sub);font-variant-numeric:tabular-nums}"
+    ".qp-consensus-title{font-weight:800;color:#8ec0ff;margin-right:4px}"
     "@media(max-width:640px){.qp-live-bar,.qp-prob-row{flex-direction:column;align-items:flex-start}.qp-settle-bar{padding:10px 12px}}"
 )
 
@@ -970,6 +972,67 @@ class QuickPickDeleteIn(BaseModel):
     pin: str
 
 
+def match_pick_consensus_html(match_label: str, match_key: str = "") -> str:
+    """Aggregates active 3-line quick picks for the same match (by match_key or normalized
+    home vs away team pair) and renders an honest 0-seed consensus summary bar."""
+    mk = str(match_key or "").strip()
+    ml = str(match_label or "").strip()
+    if not mk and not ml:
+        return ""
+    try:
+        from app import sportiq_pick_ledger as pl
+        pl.ensure_ledger_schema()
+        h_target, a_target = pl._split_matchup(ml)
+        with _db_tx() as ctx:
+            rows = _q_all(
+                ctx,
+                "SELECT pick_code, author_slug, match_key, match_label FROM quick_picks WHERE status = 'active' ORDER BY id DESC LIMIT 400",
+            )
+    except Exception:
+        return ""
+
+    counts: Dict[str, int] = {k: 0 for k in ("HOME", "DRAW", "AWAY", "OVER", "UNDER")}
+    authors: set = set()
+    total_picks = 0
+    for r in rows:
+        r_mk = str(r.get("match_key") or "").strip()
+        matched = bool(mk and r_mk and r_mk == mk)
+        if not matched and h_target and a_target:
+            rh, ra = pl._split_matchup(str(r.get("match_label") or ""))
+            if rh and ra and pl._teams_match(h_target, a_target, rh, ra):
+                matched = True
+        if not matched:
+            continue
+        code = str(r.get("pick_code") or "").strip().upper()
+        if code in counts:
+            counts[code] += 1
+        total_picks += 1
+        au_s = str(r.get("author_slug") or "").strip().lower()
+        if au_s:
+            authors.add(au_s)
+
+    if total_picks <= 0:
+        return ""
+
+    pills: List[str] = []
+    for code in ("HOME", "DRAW", "AWAY", "OVER", "UNDER"):
+        cnt = counts[code]
+        if cnt <= 0:
+            continue
+        pct = round(cnt * 100.0 / total_picks, 1)
+        lbl = PICK_CHOICES.get(code, code)
+        pills.append(
+            f'<span class="badge pick" style="min-height:28px;display:inline-flex;align-items:center">'
+            f'{_e(lbl)} {cnt}건 ({pct:.1f}%)</span>'
+        )
+    author_cnt = max(1, len(authors))
+    return (
+        '<div id="qpMatchConsensusBar" class="qp-consensus-bar" aria-label="동일 경기 실측 예측 합의도">'
+        f'<span class="qp-consensus-title">🧭 실측 예측 합의도 · 총 {total_picks}건 (참여 예측가 {author_cnt}명)</span>'
+        f'{"".join(pills)}</div>'
+    )
+
+
 def _settlement_summary_bar_html() -> str:
     total_cnt = 0
     settled_cnt = 0
@@ -1097,6 +1160,22 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
     det_m_href = _match_hub_path_for(str(pick.get("match_label") or ""), det_pool)
     live_bar_html = _pick_live_score_bar_html(pick, det_live_m, is_locked, det_m_href)
     model_fc_html = _pick_model_forecast_html(pick, det_pool)
+    consensus_bar_html = match_pick_consensus_html(
+        match_label=str(pick.get("match_label") or ""),
+        match_key=str(pick.get("match_key") or ""),
+    )
+    reply_cta_html = ""
+    if not is_locked:
+        reply_q: Dict[str, str] = {"match": str(pick.get("match_label") or ""), "league": str(pick.get("league") or "")}
+        if pick.get("match_key"):
+            reply_q["mkey"] = str(pick["match_key"])
+        if pick.get("kickoff_at"):
+            reply_q["kickoff"] = str(pick["kickoff_at"])
+        reply_cta_html = (
+            f'<a id="qpReplyPickCta" class="btn-ghost" href="/picks?{_e(urllib.parse.urlencode(reply_q))}" '
+            f'style="min-height:32px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-color:#539bf5;color:#8ec0ff;box-sizing:border-box">'
+            f'✍️ 이 경기에 내 3줄 픽 남기기</a>'
+        )
     det_m_badge = (
         f'<a class="badge" href="{_e(det_m_href)}" style="text-decoration:none;border-color:#539bf5;color:#8ec0ff">🏟️ {_e(pick["match_label"])}</a>'
         if det_m_href
@@ -1141,8 +1220,9 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         f'<p style="margin:0 0 10px;font-size:.86rem"><a href="/picks">← 3줄 퀵 픽 전체 목록</a></p><article class="card"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px"><span class="badge">{_e(lg_name)}</span>{det_m_badge}<span class="badge pick">승부픽: {_e(pick_label)}</span><span class="badge">확신도 {"★" * int(pick.get("confidence") or 4)}</span>{_pl_mod.ledger_badges_html(pick, live_match=det_live_m)}</div>'
         f'<h1>{_e(pick["headline"])}</h1><div class="meta-row" style="margin:6px 0 14px"><span>작성자 <a href="{_e(author_href)}"><strong>{_e(pick["author_name"])}</strong></a> · {_e(_fmt_kst_human(pick["created_at"]))}</span><span>조회 {int(pick.get("views_count") or 0)} · 댓글 {len(comments)}</span></div>'
         f'{live_bar_html}'
+        f'{consensus_bar_html}'
         f'<ul class="pick-lines"><li><strong>① 핵심근거</strong>{_e(pick["line1_reason"])}</li><li><strong>② 변수체크</strong>{_e(pick["line2_factor"])}</li><li><strong>③ 최종픽</strong>{_e(pick["line3_pick"])}</li></ul>'
-        f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>'
+        f'<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="btn-primary" id="qpLikeBtn">👍 공감하기 (<span id="qpLikeCnt">{int(pick.get("likes_count") or 0)}</span>)</button>{reply_cta_html}</div>'
         f'{owner_controls}</div>{edit_panel_html}<div id="qpActionMsg" class="toast-msg" role="status"></div></article>'
         + model_fc_html
         + _pl_mod.pick_certification_card_section_html(pick) + _pick_sister_html(pick) +
