@@ -148,6 +148,48 @@ def set_robots(html_text: str, content: str) -> str:
 # --------------------------------------------------------------------------
 # Page shell
 # --------------------------------------------------------------------------
+_SUB_MOBILE_NAV_CSS = (
+    "#sqSubMobileNav{display:none}"
+    "@media(max-width:768px){"
+    "body{padding-bottom:72px}"
+    "#sqSubMobileNav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:45;"
+    "background:rgba(22,25,32,.97);border-top:1px solid #343a46;backdrop-filter:blur(10px);padding:4px 4px env(safe-area-inset-bottom,4px);box-sizing:border-box}"
+    "#sqSubMobileNav a{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;"
+    "margin:0;padding:4px 2px;border-radius:8px;color:#aeb8c7;font-size:.72rem;font-weight:700;text-decoration:none;box-sizing:border-box}"
+    "#sqSubMobileNav a[aria-current='page']{color:#8ec0ff;background:rgba(83,155,245,.16)}"
+    "}"
+)
+
+
+def build_sub_mobile_nav_html(current_path: str) -> str:
+    p = (current_path or "/").split("?", 1)[0].strip().lower()
+    if p.startswith("/matches") or p.startswith("/match/"):
+        active = "/matches"
+    elif p.startswith("/picks"):
+        active = "/picks"
+    elif p.startswith("/leaderboard"):
+        active = "/leaderboard"
+    elif p.startswith("/tools"):
+        active = "/tools"
+    else:
+        active = "/"
+    tabs = (
+        ("/", "🏠", "홈"),
+        ("/matches", "🏟️", "매치"),
+        ("/picks", "⚡", "퀵 픽"),
+        ("/leaderboard", "🏆", "리더보드"),
+        ("/tools", "📐", "도구"),
+    )
+    items = "".join(
+        f'<a href="{href}"'
+        + (' aria-current="page"' if href == active else '')
+        + ' style="min-height:44px;display:flex;align-items:center;justify-content:center">'
+        f'<span aria-hidden="true">{ico}</span><span>{lbl}</span></a>'
+        for href, ico, lbl in tabs
+    )
+    return f'<nav id="sqSubMobileNav" aria-label="모바일 빠른 탐색">{items}</nav>'
+
+
 _CSS = (
     "body{margin:0;background:#1a1d23;color:#f6f8fb;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:450;letter-spacing:-0.014em;line-height:1.65;word-break:keep-all;font-synthesis:none}@media (-webkit-min-device-pixel-ratio:2),(min-resolution:192dpi){body{-webkit-font-smoothing:antialiased}}"
     "a{color:#6cb2ff}a:hover{color:#539bf5}header,main,footer{max-width:960px;margin:0 auto;padding:16px}"
@@ -159,6 +201,7 @@ _CSS = (
     "ul.grid{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}"
     "ul.grid a{display:block;padding:8px 12px;background:#22262e;border-radius:8px}"
     "@media(max-width:600px){th,td{padding:5px 4px;font-size:.85rem}}.tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:8px}.tbl-scroll table{min-width:520px;margin:0}@media(max-width:768px){input,select,textarea{font-size:16px!important}}"
+    + _SUB_MOBILE_NAV_CSS
 )
 
 
@@ -213,7 +256,8 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
         f"<main>\n<h1>{_e(h1)}</h1>\n{body}\n</main>\n"
         '<footer class="muted"><p>데이터: ESPN 등 공개 경기 정보. 실시간 화면과 승부예측 투표, 응원톡은 '
         '<a href="/">SportIQ 홈</a>에서 이용할 수 있습니다.</p><p><a href="/privacy">개인정보처리방침</a></p></footer>\n'
-        "</body>\n</html>\n"
+        + build_sub_mobile_nav_html(path)
+        + "\n</body>\n</html>\n"
     )
 
 
