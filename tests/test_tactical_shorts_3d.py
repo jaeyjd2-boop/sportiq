@@ -892,6 +892,126 @@ class TacticalShorts3DTests(unittest.TestCase):
         for bad in _FORBIDDEN_CHECK:
             self.assertNotIn(bad, hub_ld_str)
 
+    def test_18_ncaa_label_separation_and_major_pro_bigmatch_whitelist(self) -> None:
+        from unittest.mock import patch
+        from app import sportiq_lounge_router as slr
+        from app import sportiq_pro_hub as ph
+
+        # 1. ESPN soccer/all payload with NCAA slug & college pairs must NOT be mislabeled '해외축구'
+        sample_espn = {
+            "events": [
+                {
+                    "id": "401932686",
+                    "date": "2026-11-30T23:00Z",
+                    "season": {"year": 2026, "slug": "2026-ncaa-division-i-women"},
+                    "competitions": [
+                        {
+                            "id": "401932686",
+                            "date": "2026-11-30T23:00Z",
+                            "status": {"period": 2, "type": {"state": "in", "shortDetail": "55'"}},
+                            "competitors": [
+                                {"homeAway": "home", "score": "2", "team": {"shortDisplayName": "Michigan St", "displayName": "Michigan State"}},
+                                {"homeAway": "away", "score": "1", "team": {"shortDisplayName": "Kansas", "displayName": "Kansas"}},
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "id": "401932684",
+                    "date": "2026-11-30T23:00Z",
+                    "season": {"year": 2026, "slug": ""},
+                    "competitions": [
+                        {
+                            "id": "401932684",
+                            "date": "2026-11-30T23:00Z",
+                            "status": {"period": 2, "type": {"state": "in", "shortDetail": "58'"}},
+                            "competitors": [
+                                {"homeAway": "home", "score": "2", "team": {"shortDisplayName": "Ohio State", "displayName": "Ohio State"}},
+                                {"homeAway": "away", "score": "2", "team": {"shortDisplayName": "Purdue", "displayName": "Purdue"}},
+                            ],
+                        }
+                    ],
+                },
+            ]
+        }
+        parsed = slr._parse_espn_scoreboard_payload_v4616(
+            sample_espn, "soccer", "해외축구", "SOCCER_ALL", "글로벌 축구", "12.01", True
+        )
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["league"], "NCAA 여자축구")
+        self.assertEqual(parsed[0]["league_code"], "NCAA_WSOC")
+        self.assertNotEqual(parsed[0]["league"], "해외축구")
+        self.assertEqual(parsed[1]["league"], "NCAA 대학축구")
+        self.assertEqual(parsed[1]["league_code"], "NCAA_SOC")
+
+        # Global classifier separates NCAA basketball & soccer cleanly
+        self.assertEqual(slr._classify_league_meta_v4616("NCAA Basketball", "basketball")[1], "NCAA 대학농구")
+        self.assertEqual(slr._classify_league_meta_v4616("NCAA Women's Soccer", "soccer")[1], "NCAA 여자축구")
+
+        # 2. One-click bigmatch & ticker must filter out NCAA / generic '해외축구' and keep major pro matches
+        mixed_persisted = [
+            {
+                "match_key": "SOCCER_ALL-401932686", "sport": "soccer", "league": "해외축구",
+                "home_team": "Michigan St", "away_team": "Kansas", "state": "in",
+                "home_score": "2", "away_score": "1", "kickoff_kst": "12.01 (화) 08:00",
+            },
+            {
+                "match_key": "NCAA_WSOC-401932679", "sport": "soccer", "league": "NCAA 여자축구",
+                "home_team": "North Carolina", "away_team": "Stanford", "state": "in",
+                "home_score": "1", "away_score": "2", "kickoff_kst": "12.01 (화) 08:00",
+            },
+            {
+                "match_key": "NBA-401999111", "sport": "basketball", "league": "NBA",
+                "home_team": "Charlotte Hornets", "away_team": "Washington Wizards", "state": "in",
+                "home_score": "54", "away_score": "49", "kickoff_kst": "12.01 (화) 09:00",
+            },
+            {
+                "match_key": "EPL-401999222", "sport": "soccer", "league": "EPL",
+                "home_team": "Arsenal", "away_team": "Chelsea", "state": "pre",
+                "home_score": "", "away_score": "", "kickoff_kst": "12.01 (화) 21:00",
+            },
+            {
+                "match_key": "WKBL-401999333", "sport": "basketball", "league": "WKBL",
+                "home_team": "우리은행", "away_team": "신한은행", "state": "pre",
+                "home_score": "", "away_score": "", "kickoff_kst": "12.01 (화) 19:00",
+            },
+            {
+                "match_key": "KBO-401999444", "sport": "baseball", "league": "KBO",
+                "home_team": "LG 트윈스", "away_team": "KIA 타이거즈", "state": "pre",
+                "home_score": "", "away_score": "", "kickoff_kst": "12.01 (화) 18:30",
+            },
+        ]
+        with patch.object(ph, "list_persisted_matches", return_value=mixed_persisted), \
+             patch.object(slr, "_RT_V4616_CACHE", {}):
+            bm_matches, bm_ticker = sr._sidebar_matches_and_ticker()
+
+        bm_names = " ".join(f"{m['league']} {m['home_team']} {m['away_team']}" for m in bm_matches)
+        for blocked in ("Michigan", "Kansas", "North Carolina", "Stanford", "해외축구", "NCAA"):
+            self.assertNotIn(blocked, bm_names)
+        self.assertEqual(len(bm_matches), 4)
+        # Pre-kickoff major pro matches come before already-started 'in' for '킥오프 전 등록'
+        self.assertEqual(bm_matches[0]["state"], "pre")
+        self.assertIn("아스널", bm_names)
+        self.assertIn("우리은행", bm_names)
+        self.assertIn("LG 트윈스", bm_names)
+        self.assertIn("샬럿 호네츠", bm_names)
+        # Live major pro (NBA) leads the live ticker
+        self.assertEqual(bm_ticker[0]["state"], "in")
+        self.assertEqual(bm_ticker[0]["league"], "NBA")
+
+        # 3. 00:00 KST auto-seed skips NCAA / generic '해외축구' entries
+        today_s = datetime.now(KST).strftime("%Y-%m-%d")
+        mixed_seed = [
+            {"match_key": f"ncaa-skip-{today_s}", "sport": "축구", "league": "해외축구", "matchup": "Michigan St vs Kansas"},
+            {"match_key": f"ncaa-skip2-{today_s}", "sport": "축구", "league": "NCAA 여자축구", "matchup": "Notre Dame vs Utah State"},
+            {"match_key": f"major-ok-{today_s}", "sport": "농구", "league": "NBA", "home_team": "Boston Celtics", "away_team": "LA Lakers"},
+        ]
+        res_seed = sr.seed_auto_analyst_ai_shorts(mixed_seed, today_kst=today_s, limit=5)
+        self.assertEqual(res_seed["inserted_count"], 1)
+        seeded_item = sr.get_tactical_short(res_seed["inserted_ids"][0])
+        self.assertEqual(seeded_item["league"], "NBA")
+        self.assertEqual(seeded_item["home_team"], "보스턴 셀틱스")
+
 
 if __name__ == "__main__":
     unittest.main()

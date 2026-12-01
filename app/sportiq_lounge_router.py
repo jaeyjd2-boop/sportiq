@@ -27786,6 +27786,23 @@ def _ai_probs_with_real_odds_v4616(
 def _classify_league_meta_v4616(raw_lg: str, default_sport: str = "soccer", home: str = "", away: str = "") -> Tuple[str, str, str, str]:
     lg = _html_lib.unescape(str(raw_lg or "")).strip()
     lu = lg.upper()
+    if any(tok in lu for tok in ("NCAA", "COLLEGE", "USA.NCAA", "DIVISION I", "DIVISION-I")):
+        is_w = any(w in lu for w in ("WOMEN", ".W.", "WBB", "WSOC", "여자", "여성"))
+        if default_sport == "basketball" or any(b in lu for b in ("BASKETBALL", "NCAAB", "NCAAW", "MBB", "WBB", "농구")):
+            return (
+                "basketball",
+                "NCAA 여자농구" if is_w else "NCAA 대학농구",
+                "NCAA_WBB" if is_w else "NCAA_MBB",
+                "미국 대학 여자농구 NCAA" if is_w else "미국 대학농구 NCAA",
+            )
+        if default_sport == "baseball" or any(b in lu for b in ("BASEBALL", "야구")):
+            return ("baseball", "NCAA 대학야구", "NCAA_BSB", "미국 대학야구 NCAA")
+        return (
+            "soccer",
+            "NCAA 여자축구" if is_w else "NCAA 대학축구",
+            "NCAA_WSOC" if is_w else "NCAA_SOC",
+            "미국 대학 여자축구 NCAA" if is_w else "미국 대학축구 NCAA",
+        )
     if lu in ("KBL", "남농", "국내남농"):
         return ("basketball", "KBL", "KBL", "KBL 남자프로농구")
     if lu in ("WKBL", "여농", "국내여농"):
@@ -28283,7 +28300,59 @@ _ESPN_SLUG_KO_MAP_V4616: Dict[str, Tuple[str, str, str]] = {
     "fifa.friendly": ("친선경기", "INT_FRIENDLY", "국제 친선경기"),
     "fifa.friendly.w": ("여자 친선", "INT_FRIENDLY_W", "여자 국제 친선경기"),
     "club.friendly": ("클럽친선", "CLUB_FRIENDLY", "클럽 친선경기"),
+    "usa.ncaa.m.1": ("NCAA 대학축구", "NCAA_SOC", "미국 대학축구 NCAA"),
+    "usa.ncaa.w.1": ("NCAA 여자축구", "NCAA_WSOC", "미국 대학 여자축구 NCAA"),
+    "mens-college-basketball": ("NCAA 대학농구", "NCAA_MBB", "미국 대학농구 NCAA"),
+    "womens-college-basketball": ("NCAA 여자농구", "NCAA_WBB", "미국 대학 여자농구 NCAA"),
 }
+
+_NCAA_COLLEGE_TEAM_TOKENS_V4657 = frozenset({
+    "michigan st", "michigan state", "kansas", "kansas state", "north carolina", "nc state",
+    "stanford", "notre dame", "utah state", "utah", "ohio state", "purdue", "wake forest",
+    "texas tech", "indiana", "washington", "duke", "ucla", "usc", "clemson", "florida state",
+    "penn state", "virginia", "virginia tech", "georgetown", "alabama", "auburn", "arkansas",
+    "byu", "baylor", "tcu", "lsu", "uconn", "gonzaga", "villanova", "syracuse", "louisville",
+    "kentucky", "tennessee", "oklahoma", "oklahoma state", "oregon", "oregon state", "arizona",
+    "arizona state", "maryland", "rutgers", "iowa", "iowa state", "wisconsin", "minnesota",
+    "nebraska", "illinois", "northwestern", "vanderbilt", "ole miss", "mississippi state",
+    "south carolina", "georgia", "florida", "texas a&m", "boston college", "pittsburgh",
+    "smu", "california", "cal", "colorado", "west virginia", "cincinnati", "ucf", "houston",
+    "xavier", "creighton", "marquette", "providence", "seton hall", "st john's", "depaul",
+    "boise state", "san diego state", "fresno state", "memphis", "tulane", "south florida",
+    "santa clara", "pepperdine", "saint louis", "dayton", "liberty", "james madison",
+})
+
+
+def _detect_ncaa_espn_meta_v4657(
+    slug_cand: str,
+    lg_name: str,
+    sport: str,
+    home: str = "",
+    away: str = "",
+) -> Optional[Tuple[str, str, str]]:
+    comb = f"{slug_cand or ''} {lg_name or ''}".lower()
+    is_ncaa_slug = any(tok in comb for tok in ("ncaa", "college", "division-i", "division i", "usa.ncaa"))
+    if not is_ncaa_slug and home and away:
+        hl = re.sub(r"\s+", " ", home).strip().lower()
+        al = re.sub(r"\s+", " ", away).strip().lower()
+        if hl in _NCAA_COLLEGE_TEAM_TOKENS_V4657 and al in _NCAA_COLLEGE_TEAM_TOKENS_V4657:
+            is_ncaa_slug = True
+    if not is_ncaa_slug:
+        return None
+    is_w = any(w in comb for w in ("women", ".w.", "wbb", "wsoc", "여자"))
+    if sport == "basketball":
+        return (
+            ("NCAA 여자농구", "NCAA_WBB", "미국 대학 여자농구 NCAA")
+            if is_w
+            else ("NCAA 대학농구", "NCAA_MBB", "미국 대학농구 NCAA")
+        )
+    if sport == "baseball":
+        return ("NCAA 대학야구", "NCAA_BSB", "미국 대학야구 NCAA")
+    return (
+        ("NCAA 여자축구", "NCAA_WSOC", "미국 대학 여자축구 NCAA")
+        if is_w
+        else ("NCAA 대학축구", "NCAA_SOC", "미국 대학축구 NCAA")
+    )
 
 
 def _parse_espn_iso_kst_v4616(iso_str: str) -> Optional[datetime]:
@@ -28330,20 +28399,27 @@ def _parse_espn_scoreboard_payload_v4616(
             continue
 
         lg_short, lg_code, lg_full = default_short, default_code, default_full
+        season_slug_ev = str((ev.get("season") or {}).get("slug") or "").lower()
+        lg_name_ev = ""
         if sport == "soccer" and default_code == "SOCCER_ALL":
-            slug_cand = str((ev.get("season") or {}).get("slug") or "").lower()
+            slug_cand = season_slug_ev
             uid_m = re.search(r"~l:(\d+)", str(ev.get("uid") or ""))
             lg_meta = lg_by_id.get(uid_m.group(1)) if uid_m else (top_leagues[0] if len(top_leagues) == 1 and isinstance(top_leagues[0], dict) else None)
             if lg_meta:
                 slug_cand = str(lg_meta.get("slug") or slug_cand).lower()
+                lg_name_ev = str(lg_meta.get("name") or lg_meta.get("abbreviation") or "").strip()
             if slug_cand in _ESPN_SLUG_KO_MAP_V4616:
                 lg_short, lg_code, lg_full = _ESPN_SLUG_KO_MAP_V4616[slug_cand]
-            elif lg_meta:
-                ab = str(lg_meta.get("abbreviation") or lg_meta.get("shortName") or lg_meta.get("name") or "해외축구").strip()
-                nm = str(lg_meta.get("name") or ab).strip()
-                _, lg_short, lg_code, lg_full = _classify_league_meta_v4616(ab, "soccer")
-                if lg_full == ab and nm:
-                    lg_full = nm
+            else:
+                ncaa_hit = _detect_ncaa_espn_meta_v4657(slug_cand, lg_name_ev, sport)
+                if ncaa_hit:
+                    lg_short, lg_code, lg_full = ncaa_hit
+                elif lg_meta:
+                    ab = str(lg_meta.get("abbreviation") or lg_meta.get("shortName") or lg_meta.get("name") or "해외축구").strip()
+                    nm = str(lg_meta.get("name") or ab).strip()
+                    _, lg_short, lg_code, lg_full = _classify_league_meta_v4616(ab, "soccer")
+                    if lg_full == ab and nm:
+                        lg_full = nm
 
         for comp in comps[:6]:
             try:
@@ -28362,6 +28438,11 @@ def _parse_espn_scoreboard_payload_v4616(
                     continue
                 ht, _, _ = _clean_team_label_v4616(ht_raw, sport)
                 at, _, _ = _clean_team_label_v4616(at_raw, sport)
+                comp_lg_short, comp_lg_code, comp_lg_full = lg_short, lg_code, lg_full
+                if comp_lg_code == "SOCCER_ALL":
+                    ncaa_pair = _detect_ncaa_espn_meta_v4657(season_slug_ev, lg_name_ev, sport, ht_raw, at_raw)
+                    if ncaa_pair:
+                        comp_lg_short, comp_lg_code, comp_lg_full = ncaa_pair
                 hs = int(float(hc.get("score") or 0))
                 as_ = int(float(ac.get("score") or 0))
                 st_type = ((comp.get("status") or ev.get("status") or {}).get("type")) or {}
@@ -28418,16 +28499,16 @@ def _parse_espn_scoreboard_payload_v4616(
                     except Exception:
                         pass
                 venue_nm = str(((comp.get("venue") or {}).get("fullName")) or "").strip()
-                mid = f"{lg_code}-{comp.get('id') or ev.get('id') or ''}"
+                mid = f"{comp_lg_code}-{comp.get('id') or ev.get('id') or ''}"
                 item = {
                     "id": mid,
                     "_espn_verified_v4615": True,
                     "_verified_live_v4616": True,
                     "verified_official": True,
                     "sport": sport,
-                    "league": lg_short,
-                    "league_code": lg_code,
-                    "league_full": lg_full,
+                    "league": comp_lg_short,
+                    "league_code": comp_lg_code,
+                    "league_full": comp_lg_full,
                     "state": state,
                     "status_badge": badge,
                     "match_dt_kst": f"{ev_mmdd} ({_KO_WD_V4616[dt_k.weekday()]}) {dt_k.hour:02d}:{dt_k.minute:02d}",

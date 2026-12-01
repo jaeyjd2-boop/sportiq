@@ -741,23 +741,312 @@ def _ensure_ready() -> None:
         init_shorts_tables()
 
 
-def _load_real_soccer_matches(limit: int = 8) -> List[Dict[str, Any]]:
+# ---------------------------------------------------------------------------
+# Major Pro League Whitelist & Big-Match Ranking (Blocks NCAA / Lower Tiers)
+# ---------------------------------------------------------------------------
+# Maps normalized league codes/labels -> (canonical display badge, tier weight, sport_skin)
+MAJOR_PRO_LEAGUE_WHITELIST: Dict[str, Tuple[str, int, str]] = {
+    # Soccer major pro & international
+    "EPL": ("EPL", 100, "soccer"),
+    "PREMIER LEAGUE": ("EPL", 100, "soccer"),
+    "프리미어리그": ("EPL", 100, "soccer"),
+    "잉글랜드 프리미어리그": ("EPL", 100, "soccer"),
+    "UCL": ("UCL", 99, "soccer"),
+    "UEFA 챔피언스리그": ("UCL", 99, "soccer"),
+    "챔피언스리그": ("UCL", 99, "soccer"),
+    "LALIGA": ("라리가", 96, "soccer"),
+    "LA LIGA": ("라리가", 96, "soccer"),
+    "라리가": ("라리가", 96, "soccer"),
+    "스페인 라리가": ("라리가", 96, "soccer"),
+    "BUNDESLIGA": ("분데스리가", 94, "soccer"),
+    "분데스리가": ("분데스리가", 94, "soccer"),
+    "독일 분데스리가": ("분데스리가", 94, "soccer"),
+    "SERIEA": ("세리에 A", 94, "soccer"),
+    "SERIE A": ("세리에 A", 94, "soccer"),
+    "세리에 A": ("세리에 A", 94, "soccer"),
+    "세리에A": ("세리에 A", 94, "soccer"),
+    "이탈리아 세리에 A": ("세리에 A", 94, "soccer"),
+    "LIGUE1": ("리그 1", 92, "soccer"),
+    "LIGUE 1": ("리그 1", 92, "soccer"),
+    "리그 1": ("리그 1", 92, "soccer"),
+    "프랑스 리그 1": ("리그 1", 92, "soccer"),
+    "UEL": ("유로파리그", 91, "soccer"),
+    "유로파리그": ("유로파리그", 91, "soccer"),
+    "UEFA 유로파리그": ("유로파리그", 91, "soccer"),
+    "UNL": ("네이션스리그", 90, "soccer"),
+    "네이션스리그": ("네이션스리그", 90, "soccer"),
+    "UEFA 네이션스리그": ("네이션스리그", 90, "soccer"),
+    "WC": ("월드컵", 100, "soccer"),
+    "WORLDCUP": ("월드컵", 100, "soccer"),
+    "월드컵": ("월드컵", 100, "soccer"),
+    "FIFA 월드컵": ("월드컵", 100, "soccer"),
+    "A매치": ("A매치", 93, "soccer"),
+    "INT_FRIENDLY": ("A매치", 89, "soccer"),
+    "친선경기": ("A매치", 89, "soccer"),
+    "KFA": ("A매치", 93, "soccer"),
+    "대한민국 대표팀": ("A매치", 93, "soccer"),
+    "KLEAGUE": ("K리그1", 97, "soccer"),
+    "K리그1": ("K리그1", 97, "soccer"),
+    "K리그": ("K리그1", 97, "soccer"),
+    "대한민국 K리그1": ("K리그1", 97, "soccer"),
+    "KLEAGUE2": ("K리그2", 86, "soccer"),
+    "K리그2": ("K리그2", 86, "soccer"),
+    "대한민국 K리그2": ("K리그2", 86, "soccer"),
+    # Basketball major pro
+    "NBA": ("NBA", 98, "basketball"),
+    "미국 프로농구 NBA": ("NBA", 98, "basketball"),
+    "WKBL": ("WKBL", 95, "basketball"),
+    "WKBL 여자프로농구": ("WKBL", 95, "basketball"),
+    "KBL": ("KBL", 95, "basketball"),
+    "KBL 남자프로농구": ("KBL", 95, "basketball"),
+    # Baseball major pro
+    "KBO": ("KBO", 97, "baseball"),
+    "KBO 프로야구": ("KBO", 97, "baseball"),
+    "MLB": ("MLB", 96, "baseball"),
+    "메이저리그 MLB": ("MLB", 96, "baseball"),
+    "NPB": ("NPB", 88, "baseball"),
+    "일본 프로야구 NPB": ("NPB", 88, "baseball"),
+}
+
+_EXCLUDED_NON_MAJOR_TOKENS = (
+    "NCAA", "COLLEGE", "대학", "SOCCER_ALL", "해외축구", "글로벌 축구",
+    "U17", "U18", "U19", "U20", "U21", "U23", "유소년", "YOUTH",
+    "RESERVE", "2군", "퓨처스", "D-LEAGUE", "AMATEUR",
+    "EFL_L1", "EFL_L2", "LEAGUE ONE", "LEAGUE TWO", "NATIONAL LEAGUE", "3부", "4부",
+    "WTA", "ATP", "UFC", "MMA", "NHL", "NFL", "VLEAGUE", "V-리그", "KOVO",
+)
+
+_US_COLLEGE_TEAM_GUARD = frozenset({
+    "michigan st", "michigan state", "kansas", "kansas state", "north carolina", "nc state",
+    "stanford", "notre dame", "utah state", "ohio state", "purdue", "wake forest",
+    "texas tech", "indiana", "washington", "duke", "ucla", "usc", "clemson", "florida state",
+    "penn state", "virginia", "virginia tech", "georgetown", "alabama", "auburn", "arkansas",
+    "byu", "baylor", "tcu", "lsu", "uconn", "gonzaga", "villanova", "syracuse", "louisville",
+    "kentucky", "tennessee", "oklahoma", "oregon", "arizona", "maryland", "rutgers",
+    "iowa", "wisconsin", "minnesota", "nebraska", "illinois", "northwestern", "vanderbilt",
+    "ole miss", "south carolina", "georgia", "florida", "texas a&m", "boston college",
+    "pittsburgh", "smu", "california", "cal", "colorado", "west virginia", "cincinnati",
+})
+
+_MAJOR_TEAM_KO_FALLBACK: Dict[str, str] = {
+    "arsenal": "아스널", "chelsea": "첼시", "liverpool": "리버풀",
+    "manchester city": "맨체스터 시티", "man city": "맨체스터 시티",
+    "manchester united": "맨체스터 유나이티드", "man united": "맨체스터 유나이티드",
+    "tottenham hotspur": "토트넘", "tottenham": "토트넘",
+    "newcastle united": "뉴캐슬", "aston villa": "아스톤 빌라",
+    "brighton": "브라이튼", "west ham": "웨스트햄", "fulham": "풀럼",
+    "brentford": "브렌트퍼드", "crystal palace": "크리스털 팰리스",
+    "everton": "에버턴", "nottingham forest": "노팅엄 포레스트",
+    "wolverhampton": "울버햄튼", "wolves": "울버햄튼", "bournemouth": "본머스",
+    "real madrid": "레알 마드리드", "barcelona": "FC 바르셀로나", "fc barcelona": "FC 바르셀로나",
+    "atletico madrid": "아틀레티코 마드리드", "real sociedad": "레알 소시에다드",
+    "villarreal": "비야레알", "sevilla": "세비야", "valencia": "발렌시아",
+    "athletic club": "아틀레틱 빌바오", "real betis": "레알 베티스",
+    "espanyol": "에스파뇰", "getafe": "헤타페", "girona": "지로나",
+    "bayern munich": "바이에른 뮌헨", "borussia dortmund": "도르트문트",
+    "bayer leverkusen": "레버쿠젠", "rb leipzig": "RB 라이프치히",
+    "inter milan": "인터 밀란", "internazionale": "인터 밀란",
+    "ac milan": "AC 밀란", "juventus": "유벤투스", "napoli": "나폴리",
+    "as roma": "AS 로마", "lazio": "라치오", "atalanta": "아탈란타",
+    "fiorentina": "피오렌티나", "lecce": "레체", "cagliari": "칼리아리",
+    "paris saint-germain": "파리 생제르맹", "psg": "파리 생제르맹",
+    "marseille": "마르세유", "monaco": "AS 모나코", "lyon": "리옹", "lille": "릴",
+    "boston celtics": "보스턴 셀틱스", "los angeles lakers": "LA 레이커스",
+    "la lakers": "LA 레이커스", "golden state warriors": "골든스테이트 워리어스",
+    "denver nuggets": "덴버 너기츠", "milwaukee bucks": "밀워키 벅스",
+    "dallas mavericks": "댈러스 매버릭스", "oklahoma city thunder": "오클라호마시티 썬더",
+    "san antonio spurs": "샌안토니오 스퍼스", "houston rockets": "휴스턴 로키츠",
+    "brooklyn nets": "브루클린 네츠", "new york knicks": "뉴욕 닉스",
+    "miami heat": "마이애미 히트", "phoenix suns": "피닉스 선즈",
+    "detroit pistons": "디트로이트 피스톤스", "charlotte hornets": "샬럿 호네츠",
+    "washington wizards": "워싱턴 위저즈", "sacramento kings": "새크라멘토 킹스",
+    "new orleans pelicans": "뉴올리언스 펠리컨스", "los angeles clippers": "LA 클리퍼스",
+    "minnesota timberwolves": "미네소타 팀버울브스", "cleveland cavaliers": "클리블랜드 캐벌리어스",
+    "philadelphia 76ers": "필라델피아 세븐티식서스", "indiana pacers": "인디애나 페이서스",
+    "orlando magic": "올랜도 매직", "chicago bulls": "시카고 불스",
+    "atlanta hawks": "애틀랜타 호크스", "toronto raptors": "토론토 랩터스",
+    "memphis grizzlies": "멤피스 그리즐리스", "portland trail blazers": "포틀랜드 트레일블레이저스",
+    "utah jazz": "유타 재즈",
+}
+
+
+def _has_hangul(text: str) -> bool:
+    return bool(re.search(r"[가-힣]", str(text or "")))
+
+
+def _localize_major_team_ko(name: str, sport_skin: str = "soccer") -> str:
+    raw = str(name or "").strip()
+    if not raw or _has_hangul(raw):
+        return raw
+    low = re.sub(r"\s+", " ", raw).strip().lower()
+    if low in _MAJOR_TEAM_KO_FALLBACK:
+        return _MAJOR_TEAM_KO_FALLBACK[low]
+    try:
+        from app import sportiq_lounge_router as slr
+        fn = getattr(slr, "_localize_team_ko_v37", None)
+        if callable(fn):
+            sp = "basketball" if sport_skin == "basketball" else ("baseball" if sport_skin == "baseball" else "soccer")
+            loc = str(fn(raw, sp) or "").strip()
+            if loc:
+                return loc
+    except Exception:
+        pass
+    return raw
+
+
+def classify_major_pro_short_league(
+    league_raw: str = "",
+    league_code: str = "",
+    sport_raw: str = "",
+    home: str = "",
+    away: str = "",
+    match_id: str = "",
+) -> Optional[Tuple[str, int, str]]:
+    """Return (canonical_league_label, tier_weight, sport_skin) if match belongs to a whitelisted
+    major pro league for 3D Tactical Shorts; otherwise return None (filtering out NCAA / minor leagues)."""
+    lg_r = str(league_raw or "").strip()
+    lg_c = str(league_code or "").strip()
+    mid_u = str(match_id or "").strip().upper()
+    comb_u = f"{lg_r} {lg_c} {mid_u}".upper()
+
+    for bad in _EXCLUDED_NON_MAJOR_TOKENS:
+        if bad in comb_u:
+            return None
+
+    h_low = re.sub(r"\s+", " ", str(home or "")).strip().lower()
+    a_low = re.sub(r"\s+", " ", str(away or "")).strip().lower()
+    if h_low in _US_COLLEGE_TEAM_GUARD and a_low in _US_COLLEGE_TEAM_GUARD:
+        return None
+
+    for cand in (lg_c.upper(), lg_r.upper(), lg_r, lg_c):
+        if not cand:
+            continue
+        if cand in MAJOR_PRO_LEAGUE_WHITELIST:
+            return MAJOR_PRO_LEAGUE_WHITELIST[cand]
+    return None
+
+
+def is_major_pro_short_match(row: Dict[str, Any]) -> bool:
+    if not isinstance(row, dict):
+        return False
+    h = str(row.get("home_team") or row.get("home") or "").strip()
+    a = str(row.get("away_team") or row.get("away") or "").strip()
+    if not (h and a) and row.get("matchup"):
+        h, a = _split_matchup_teams(str(row.get("matchup") or ""))
+    meta = classify_major_pro_short_league(
+        league_raw=str(row.get("league") or ""),
+        league_code=str(row.get("league_code") or ""),
+        sport_raw=str(row.get("sport") or ""),
+        home=h,
+        away=a,
+        match_id=str(row.get("match_key") or row.get("match_id") or row.get("id") or ""),
+    )
+    return meta is not None
+
+
+def _collect_major_pro_candidates(limit: int = 16, include_rt_cache: bool = True) -> List[Dict[str, Any]]:
+    raw_pool: List[Dict[str, Any]] = []
     try:
         from app import sportiq_pro_hub as ph
-        rows = ph.list_persisted_matches(limit=80) or []
-        soccer = [
-            m for m in rows
-            if str(m.get("sport") or "").strip().lower() in ("soccer", "football")
-            and str(m.get("state") or "pre").strip().lower() in ("pre", "in")
-        ]
-        if not soccer:
-            soccer = [
-                m for m in rows
-                if str(m.get("sport") or "").strip().lower() in ("soccer", "football")
-            ]
-        return soccer[:limit]
+        raw_pool.extend(ph.list_persisted_matches(limit=160) or [])
     except Exception:
-        return []
+        pass
+
+    # Supplement from cached today/tomorrow scoreboard-v30 if persisted DB lacks upcoming major pro matches
+    if include_rt_cache:
+        try:
+            from app import sportiq_lounge_router as slr
+            cache_dict = getattr(slr, "_RT_V4616_CACHE", None)
+            if isinstance(cache_dict, dict):
+                now_k = _now_kst()
+                for off_i in (0, 1):
+                    tk = now_k + timedelta(days=off_i)
+                    ck = f"{off_i}:{tk.strftime('%Y%m%d')}"
+                    ent = cache_dict.get(ck)
+                    if ent and isinstance(ent[1], list):
+                        for sb in ent[1]:
+                            if not isinstance(sb, dict):
+                                continue
+                            raw_pool.append(
+                                {
+                                    "match_key": str(sb.get("id") or ""),
+                                    "sport": str(sb.get("sport") or ""),
+                                    "league": str(sb.get("league") or ""),
+                                    "league_code": str(sb.get("league_code") or ""),
+                                    "home_team": str(sb.get("home") or ""),
+                                    "away_team": str(sb.get("away") or ""),
+                                    "state": str(sb.get("state") or "pre"),
+                                    "status_text": str(sb.get("status_badge") or ""),
+                                    "home_score": "" if str(sb.get("state") or "") == "pre" else str(sb.get("home_score") if sb.get("home_score") is not None else ""),
+                                    "away_score": "" if str(sb.get("state") or "") == "pre" else str(sb.get("away_score") if sb.get("away_score") is not None else ""),
+                                    "kickoff_kst": str(sb.get("match_dt_kst") or sb.get("match_dt_full_kst") or ""),
+                                    "canonical_path": "/matches",
+                                }
+                            )
+        except Exception:
+            pass
+
+    seen_pairs: set = set()
+    normalized: List[Dict[str, Any]] = []
+    for m in raw_pool:
+        if not isinstance(m, dict):
+            continue
+        h_raw = str(m.get("home_team") or m.get("home") or "").strip()
+        a_raw = str(m.get("away_team") or m.get("away") or "").strip()
+        if not (h_raw and a_raw):
+            continue
+        meta = classify_major_pro_short_league(
+            league_raw=str(m.get("league") or ""),
+            league_code=str(m.get("league_code") or ""),
+            sport_raw=str(m.get("sport") or ""),
+            home=h_raw,
+            away=a_raw,
+            match_id=str(m.get("match_key") or m.get("match_id") or m.get("id") or ""),
+        )
+        if meta is None:
+            continue
+        canon_lg, tier_w, skin = meta
+        st = str(m.get("state") or "pre").strip().lower()
+        if st not in ("pre", "in", "post"):
+            st = "pre"
+        h_ko = _localize_major_team_ko(h_raw, skin)
+        a_ko = _localize_major_team_ko(a_raw, skin)
+        pair_sig = (canon_lg, h_ko.lower(), a_ko.lower())
+        if pair_sig in seen_pairs:
+            continue
+        seen_pairs.add(pair_sig)
+
+        cp = dict(m)
+        cp["league"] = canon_lg
+        cp["sport"] = skin
+        cp["home_team"] = h_ko
+        cp["away_team"] = a_ko
+        cp["state"] = st
+        cp["_tier_weight"] = tier_w
+        cp["_both_ko"] = 1 if (_has_hangul(h_ko) and _has_hangul(a_ko)) else 0
+        normalized.append(cp)
+
+    return normalized
+
+
+def _load_real_soccer_matches(limit: int = 8, include_rt_cache: bool = True) -> List[Dict[str, Any]]:
+    """Loads whitelisted major pro matches (EPL, UCL, LaLiga, SerieA, Bundesliga, Ligue1,
+    K-League, NBA, WKBL, KBL, KBO, MLB, NPB) prioritized for pre-kickoff registration and Korean names."""
+    candidates = _collect_major_pro_candidates(limit=max(limit * 3, 24), include_rt_cache=include_rt_cache)
+    active = [m for m in candidates if m["state"] in ("pre", "in")]
+    pool = active if active else candidates
+    # Pre-kickoff ('pre') first so one-click bigmatch aligns with '킥오프 전 등록',
+    # followed by both-Korean team names, higher league tier, and earliest kickoff.
+    st_ord = {"pre": 0, "in": 1, "post": 2}
+    pool.sort(
+        key=lambda m: (
+            st_ord.get(m["state"], 2),
+            0 if m.get("_both_ko") else 1,
+            -int(m.get("_tier_weight") or 0),
+            str(m.get("kickoff_kst") or "99.99"),
+        )
+    )
+    return pool[:limit]
 
 
 def seed_daily_ai_shorts() -> int:
@@ -770,7 +1059,7 @@ def seed_daily_ai_shorts() -> int:
     past_ko = (now_k - timedelta(hours=14)).isoformat(timespec="seconds")
 
     inserted = 0
-    real_matches = _load_real_soccer_matches(limit=4)
+    real_matches = _load_real_soccer_matches(limit=4, include_rt_cache=False)
 
     with _db_conn(write=True) as conn:
         existing_mids = {
@@ -1081,16 +1370,29 @@ def seed_auto_analyst_ai_shorts(
         ],
     }
 
+    eligible_top = [row for row in top_matches if is_major_pro_short_match(row)]
     inserted_ids: List[int] = []
     with _db_conn(write=True) as conn:
-        for idx, row in enumerate(top_matches[:cap]):
+        for idx, row in enumerate(eligible_top[:cap]):
             raw_mk = str(row.get("match_key") or row.get("match_id") or "").strip()
             h_team = str(row.get("home_team") or "").strip()
             a_team = str(row.get("away_team") or "").strip()
             if not (h_team and a_team):
                 h_team, a_team = _split_matchup_teams(str(row.get("matchup") or ""))
-            league = str(row.get("league") or "EPL").strip().upper()[:24]
+            league_raw = str(row.get("league") or "EPL").strip()
             sport_raw = str(row.get("sport") or "").strip()
+            meta = classify_major_pro_short_league(
+                league_raw=league_raw,
+                league_code=str(row.get("league_code") or ""),
+                sport_raw=sport_raw,
+                home=h_team,
+                away=a_team,
+                match_id=raw_mk,
+            )
+            league = (meta[0] if meta else league_raw.upper())[:24]
+            skin = meta[2] if meta else detect_sport_skin(league, sport_raw)
+            h_team = _localize_major_team_ko(h_team, skin)
+            a_team = _localize_major_team_ko(a_team, skin)
             if not raw_mk:
                 sig = f"{day_str}|{league}|{h_team}|{a_team}"
                 raw_mk = f"auto:{hashlib.sha1(sig.encode('utf-8')).hexdigest()[:12]}"
@@ -1107,7 +1409,6 @@ def seed_auto_analyst_ai_shorts(
             if dup:
                 continue
 
-            skin = detect_sport_skin(league, sport_raw)
             liners = provocative_liners.get(skin, provocative_liners["soccer"])
             one_liner = liners[idx % len(liners)]
             pick_dir = "HOME" if idx % 2 == 0 else "AWAY"
@@ -1316,9 +1617,9 @@ def _holy_land_ranking(limit: int = 8) -> List[Dict[str, Any]]:
 
 
 def _sidebar_matches_and_ticker() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    real = _load_real_soccer_matches(limit=10)
+    real = _load_real_soccer_matches(limit=12)
     matches_out: List[Dict[str, Any]] = []
-    ticker_out: List[Dict[str, Any]] = []
+    ticker_raw: List[Tuple[int, int, int, Dict[str, Any]]] = []
     for m in real:
         mk = str(m.get("match_key") or "")
         h = str(m.get("home_team") or "")
@@ -1335,18 +1636,23 @@ def _sidebar_matches_and_ticker() -> Tuple[List[Dict[str, Any]], List[Dict[str, 
             "away_team": a,
             "state": st,
             "status_text": str(m.get("status_text") or ("진행 중" if st == "in" else "예정")),
-            "score": f"{hs}:{aws}" if (hs != "" and aws != "") else "vs",
+            "score": f"{hs}:{aws}" if (st != "pre" and hs != "" and aws != "") else "vs",
             "kickoff_at": ko,
             "canonical_path": str(m.get("canonical_path") or "/matches"),
         }
         matches_out.append(item)
-        ticker_out.append(item)
+        tk_ord = 0 if st == "in" else (1 if st == "pre" else 2)
+        ticker_raw.append((tk_ord, 0 if m.get("_both_ko") else 1, -int(m.get("_tier_weight") or 0), item))
+    ticker_raw.sort(key=lambda x: (x[0], x[1], x[2]))
+    ticker_out = [x[3] for x in ticker_raw]
     if not matches_out:
         now_k = _now_kst()
         fallback_m = [
             ("seed:epl:arsenal-chelsea", "EPL", "아스널", "첼시", (now_k + timedelta(hours=3)).isoformat(timespec="seconds")),
             ("seed:ucl:liverpool-realmadrid", "UCL", "리버풀", "레알 마드리드", (now_k + timedelta(hours=5)).isoformat(timespec="seconds")),
-            ("seed:kleague:ulsan-jeonbuk", "KLEAGUE", "울산 HD", "전북 현대", (now_k + timedelta(hours=7)).isoformat(timespec="seconds")),
+            ("seed:nba:celtics-lakers", "NBA", "보스턴 셀틱스", "LA 레이커스", (now_k + timedelta(hours=6)).isoformat(timespec="seconds")),
+            ("seed:kleague:ulsan-jeonbuk", "K리그1", "울산 HD", "전북 현대", (now_k + timedelta(hours=7)).isoformat(timespec="seconds")),
+            ("seed:wkbl:woori-shinhan", "WKBL", "우리은행", "신한은행", (now_k + timedelta(hours=9)).isoformat(timespec="seconds")),
         ]
         for mk, lg, h, a, ko in fallback_m:
             item = {
