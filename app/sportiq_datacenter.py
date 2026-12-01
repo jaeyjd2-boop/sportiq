@@ -198,13 +198,25 @@ def _parse_period_scores(sport, home_comp, away_comp):
     return periods
 
 
+_AMBIGUOUS_SHORT_TEAM_NAMES = frozenset({
+    "panthers", "kings", "cardinals", "giants", "jets", "rangers",
+    "spurs", "wolves", "lions", "tigers", "eagles", "bears", "hawks",
+})
+
+
 def _espn_competitor_name(c):
-    """Team, athlete or doubles-pair name; ESPN uses different shapes per sport."""
+    """Team, athlete or doubles-pair name; ESPN uses different shapes per sport.
+    Prefers full displayName when shortDisplayName is an ambiguous cross-sport nickname
+    (e.g. Panthers, Kings, Cardinals, Giants, Jets, Rangers)."""
     c = c or {}
     team = c.get("team") or {}
     ath = c.get("athlete") or {}
     roster = c.get("roster") or {}
-    for v in (team.get("shortDisplayName"), team.get("displayName"),
+    short_nm = str(team.get("shortDisplayName") or "").strip()
+    full_nm = str(team.get("displayName") or "").strip()
+    if short_nm and full_nm and short_nm.lower() in _AMBIGUOUS_SHORT_TEAM_NAMES:
+        return full_nm
+    for v in (short_nm, full_nm,
               ath.get("shortName"), ath.get("displayName"),
               roster.get("shortDisplayName"), roster.get("displayName")):
         if v:
@@ -373,21 +385,53 @@ def _parse_espn_competition(ev, comp, group_label, league_code, sport, league_fu
     }
 
 
+_STATE_PROGRESS_RANK = {"pre": 0, "in": 1, "post": 2}
+_DATE_WINDOW_ESPN_SPORTS = frozenset({"american_football", "basketball", "hockey", "baseball", "soccer"})
+
+
 def _fetch_espn_scoreboard(league_code, date_offset=0):
     sport, slug, league_full = LEAGUE_CONFIG[league_code]
     if not slug:
         return []
-    url = f"https://site.api.espn.com/apis/site/v2/sports/{slug}/scoreboard"
-    if date_offset != 0:
-        target_dt = _now_kst() + timedelta(days=date_offset)
-        url += f"?dates={target_dt.strftime('%Y%m%d')}"
-    data = _fetch_json(url, timeout=5)
-    if not data:
-        return []
-    try:
-        return _parse_espn_scoreboard_events(data, league_code, sport, league_full)
-    except Exception:
-        return []
+    base_url = f"https://site.api.espn.com/apis/site/v2/sports/{slug}/scoreboard"
+    target_dt = _now_kst() + timedelta(days=date_offset)
+    urls = []
+    if sport in _DATE_WINDOW_ESPN_SPORTS:
+        # Query both US/UTC prior day (d0) and KST target day (d1) so KST morning/afternoon
+        # games (e.g. NFL/NBA/MLB/NHL starting on EST previous date) never miss Final updates.
+        d0 = (target_dt - timedelta(days=1)).strftime("%Y%m%d")
+        d1 = target_dt.strftime("%Y%m%d")
+        urls.append(f"{base_url}?dates={d0}&limit=100")
+        urls.append(f"{base_url}?dates={d1}&limit=100")
+        if date_offset == 0 and league_code == "NFL":
+            urls.append(base_url)
+    else:
+        urls.append(base_url if date_offset == 0 else f"{base_url}?dates={target_dt.strftime('%Y%m%d')}")
+
+    by_id = {}
+    order = []
+    for url in urls:
+        data = _fetch_json(url, timeout=5)
+        if not data:
+            continue
+        try:
+            parsed = _parse_espn_scoreboard_events(data, league_code, sport, league_full)
+        except Exception:
+            parsed = []
+        for item in parsed:
+            mid = str(item.get("id") or "")
+            if not mid:
+                continue
+            prev = by_id.get(mid)
+            if prev is None:
+                by_id[mid] = item
+                order.append(mid)
+            else:
+                new_r = _STATE_PROGRESS_RANK.get(str(item.get("state") or "pre"), 0)
+                old_r = _STATE_PROGRESS_RANK.get(str(prev.get("state") or "pre"), 0)
+                if new_r >= old_r:
+                    by_id[mid] = item
+    return [by_id[k] for k in order]
 
 
 # Sports the lounge's scoreboard collector (which replaces _collect_all_matches
@@ -398,7 +442,8 @@ _SUPPLEMENT_LEAGUES = ("NFL", "MLB", "UFC", "ATP", "WTA", "F1")
 
 def _supplement_espn_matches(matches, date_offset=0):
     key = f"espn_supplement_{date_offset}"
-    extra = _cache_get(key, 45)
+    ttl_sec = 20 if int(date_offset or 0) == 0 else 45
+    extra = _cache_get(key, ttl_sec)
     if extra is None:
         extra = []
         with ThreadPoolExecutor(max_workers=6) as ex:
@@ -413,21 +458,44 @@ def _supplement_espn_matches(matches, date_offset=0):
     # can be days old; keep only items around the requested KST day (or live).
     center = (_now_kst() + timedelta(days=date_offset)).replace(hour=12, minute=0, second=0, microsecond=0)
     extra = [m for m in extra if m.get("state") == "in" or _within_day_window(m.get("start_kst_iso"), center)]
-    seen = set()
-    for m in matches:
-        mid = str(m.get("id") or "")
-        seen.add(mid)
-        tail = mid.rsplit("-", 1)[-1]
-        if tail.isdigit():
-            seen.add(tail)
-        seen.add((m.get("sport"), str(m.get("home")), str(m.get("away"))))
     out = list(matches)
+    idx_by_key = {}
+    for idx, m in enumerate(out):
+        mid = str(m.get("id") or "")
+        if mid:
+            idx_by_key[mid] = idx
+            tail = mid.rsplit("-", 1)[-1]
+            if tail.isdigit():
+                idx_by_key[tail] = idx
+        idx_by_key[(m.get("sport"), str(m.get("home")), str(m.get("away")))] = idx
     for m in extra:
-        tail = str(m["id"]).rsplit("-", 1)[-1]
-        if m["id"] in seen or tail in seen or (m["sport"], m["home"], m["away"]) in seen:
+        mid = str(m["id"])
+        tail = mid.rsplit("-", 1)[-1]
+        pair_k = (m["sport"], m["home"], m["away"])
+        existing_idx = idx_by_key.get(mid)
+        if existing_idx is None and tail.isdigit():
+            existing_idx = idx_by_key.get(tail)
+        if existing_idx is None:
+            existing_idx = idx_by_key.get(pair_k)
+        if existing_idx is not None:
+            prev = out[existing_idx]
+            old_r = _STATE_PROGRESS_RANK.get(str(prev.get("state") or "pre"), 0)
+            new_r = _STATE_PROGRESS_RANK.get(str(m.get("state") or "pre"), 0)
+            # Always let fresh ESPN supplement updates supersede stale sticky LIVE/pre rows!
+            if new_r >= old_r:
+                fresh_copy = dict(m)
+                out[existing_idx] = fresh_copy
+                idx_by_key[mid] = existing_idx
+                if tail.isdigit():
+                    idx_by_key[tail] = existing_idx
+                idx_by_key[pair_k] = existing_idx
             continue
-        seen.add(m["id"])
+        new_idx = len(out)
         out.append(dict(m))
+        idx_by_key[mid] = new_idx
+        if tail.isdigit():
+            idx_by_key[tail] = new_idx
+        idx_by_key[pair_k] = new_idx
     return out
 
 
