@@ -43,6 +43,8 @@ shorts_router = router
 
 _WRITE_LOCK = threading.Lock()
 _INITIALIZED_DBS: set = set()
+_TODAY_MAJOR_SEED_OK: set = set()
+_AI_SEED_AUTHORS = frozenset({"SportIQ AI 전술봇", "SportIQ AI 샌드백봇"})
 
 _SHORTS_RL_LOCK = threading.Lock()
 _SHORTS_RL_BUCKETS: Dict[str, deque] = defaultdict(deque)
@@ -733,6 +735,7 @@ def init_shorts_tables() -> None:
             """
         )
     _INITIALIZED_DBS.add(path)
+    purge_legacy_non_major_ai_seeds()
     seed_daily_ai_shorts()
 
 
@@ -867,6 +870,23 @@ _MAJOR_TEAM_KO_FALLBACK: Dict[str, str] = {
     "atlanta hawks": "애틀랜타 호크스", "toronto raptors": "토론토 랩터스",
     "memphis grizzlies": "멤피스 그리즐리스", "portland trail blazers": "포틀랜드 트레일블레이저스",
     "utah jazz": "유타 재즈",
+    "coventry": "코번트리 시티", "coventry city": "코번트리 시티",
+    "ipswich": "입스위치 타운", "ipswich town": "입스위치 타운",
+    "nets": "브루클린 네츠", "thunder": "오클라호마시티 썬더",
+    "pistons": "디트로이트 피스톤스", "nuggets": "덴버 너기츠",
+    "hornets": "샬럿 호네츠", "wizards": "워싱턴 위저즈",
+    "mavericks": "댈러스 매버릭스", "celtics": "보스턴 셀틱스",
+    "bucks": "밀워키 벅스", "spurs": "샌안토니오 스퍼스",
+    "kings": "새크라멘토 킹스", "pelicans": "뉴올리언스 펠리컨스",
+    "cavaliers": "클리블랜드 캐벌리어스", "pacers": "인디애나 페이서스",
+    "76ers": "필라델피아 세븐티식서스", "grizzlies": "멤피스 그리즐리스",
+    "heat": "마이애미 히트", "hawks": "애틀랜타 호크스",
+    "bulls": "시카고 불스", "knicks": "뉴욕 닉스",
+    "rockets": "휴스턴 로키츠", "raptors": "토론토 랩터스",
+    "suns": "피닉스 선즈", "clippers": "LA 클리퍼스",
+    "lakers": "LA 레이커스", "warriors": "골든스테이트 워리어스",
+    "timberwolves": "미네소타 팀버울브스", "magic": "올랜도 매직",
+    "trail blazers": "포틀랜드 트레일블레이저스", "jazz": "유타 재즈",
 }
 
 
@@ -1049,6 +1069,241 @@ def _load_real_soccer_matches(limit: int = 8, include_rt_cache: bool = True) -> 
     return pool[:limit]
 
 
+_AI_DAILY_SEED_TEMPLATES: Dict[str, List[Tuple[str, str, str, str]]] = {
+    "soccer": [
+        ("wing_cross", "HOME", "우측 하프스페이스 오버래핑 후 고공 크로스로 선제골 공략", "측면 오버래핑 3D 크로스 공략전"),
+        ("counter_through", "AWAY", "라인 올린 홈팀 뒷공간을 원터치 스루패스로 찌르는 고속 역습", "뒷공간 스루패스 한 방 역습 시나리오"),
+        ("high_press", "HOME", "전방 3인 압박 트랩으로 상대 빌드업 차단 후 5초 내 피니시", "전방 압박 트랩 · 5초 컷백 피니시"),
+    ],
+    "basketball": [
+        ("corner_three", "HOME", "탑 픽앤롤 스위칭 미스매치 공략 후 코너 3점슛 고각 포물선 마무리", "코너 3점슛 · 외곽 화력 공략전"),
+        ("fastbreak_rim", "AWAY", "수비 리바운드 직후 빠른 속공 트랜지션 림어택으로 흐름 장악", "속공 트랜지션 · 림어택 시나리오"),
+        ("pnr_drive", "HOME", "하이 스크린 픽앤롤 페인트존 돌파와 킥아웃 패스로 승부 결정", "탑 픽앤롤 · 페인트존 공략전"),
+    ],
+    "baseball": [
+        ("fastball_slug", "HOME", "초구 직구 타이밍 완벽 포착! 외야 담장 넘기는 장타 포물선 공략", "직구 공략 · 외야 장타 시나리오"),
+        ("slider_pitch", "AWAY", "바깥쪽 슬라이더 제구력 우위로 중심타선 삼진 행진 마운드 지배", "슬라이더 제구 · 마운드 공략전"),
+        ("infield_liner", "HOME", "강습 라인드라이브 내야 관통 적시타로 초반 기선 제압", "라인드라이브 · 초반 득점 공략전"),
+    ],
+}
+
+
+def _row_field(row: Any, key: str, default: Any = "") -> Any:
+    if isinstance(row, dict):
+        return row.get(key, default)
+    try:
+        val = row[key]
+        return default if val is None else val
+    except Exception:
+        return default
+
+
+def _is_legacy_non_major_ai_seed(row: Any) -> bool:
+    """Returns True ONLY for AI-seeded rows belonging to non-whitelisted leagues (e.g. legacy NCAA /
+    '해외축구' / NFL auto-seeds). Never flags human user posts (is_ai_seed == 0)."""
+    author = str(_row_field(row, "author", "") or "").strip()
+    is_ai = int(_row_field(row, "is_ai_seed", 0) or 0) == 1 or author in _AI_SEED_AUTHORS or author.startswith("SportIQ AI")
+    if not is_ai:
+        return False
+
+    lg = str(_row_field(row, "league", "") or "").strip()
+    h = str(_row_field(row, "home_team", "") or "").strip()
+    a = str(_row_field(row, "away_team", "") or "").strip()
+    mid = str(_row_field(row, "match_id", "") or "").strip()
+    hl_u = str(_row_field(row, "headline", "") or "").upper()
+
+    if "[해외축구]" in hl_u or "NCAA" in hl_u:
+        return True
+    meta = classify_major_pro_short_league(
+        league_raw=lg,
+        home=h,
+        away=a,
+        match_id=mid,
+    )
+    return meta is None
+
+
+def purge_legacy_non_major_ai_seeds() -> int:
+    """Deletes legacy non-whitelisted (NCAA / '해외축구' / NFL etc.) AI-seeded rows and their danmaku
+    from tactical_shorts so they never appear in the feed or sitemap-shorts.xml."""
+    path = _db_path()
+    with _db_conn(write=True) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, match_id, league, home_team, away_team, author, headline, is_ai_seed
+            FROM tactical_shorts
+            WHERE is_ai_seed = 1 OR author LIKE 'SportIQ AI%'
+            """
+        ).fetchall()
+        bad_ids = [int(r["id"]) for r in rows if _is_legacy_non_major_ai_seed(r)]
+        if not bad_ids:
+            return 0
+        ph = ",".join("?" for _ in bad_ids)
+        conn.execute(f"DELETE FROM tactical_short_danmaku WHERE short_id IN ({ph})", bad_ids)
+        conn.execute(f"DELETE FROM tactical_shorts WHERE id IN ({ph})", bad_ids)
+
+    stale_keys = [k for k in _TODAY_MAJOR_SEED_OK if isinstance(k, tuple) and k[0] == path]
+    for k in stale_keys:
+        _TODAY_MAJOR_SEED_OK.discard(k)
+    return len(bad_ids)
+
+
+def _insert_real_match_ai_seed(
+    conn: sqlite3.Connection,
+    m: Dict[str, Any],
+    idx: int,
+    now_iso: str,
+    future_ko: str,
+) -> Optional[int]:
+    mk = str(m.get("match_key") or m.get("match_id") or "").strip()
+    h_t = str(m.get("home_team") or "").strip()
+    a_t = str(m.get("away_team") or "").strip()
+    if not mk or not h_t or not a_t:
+        return None
+    lg = str(m.get("league") or "EPL").strip()
+    skin = str(m.get("sport") or detect_sport_skin(lg)).strip().lower()
+    if skin not in _AI_DAILY_SEED_TEMPLATES:
+        skin = detect_sport_skin(lg, skin)
+    templates = _AI_DAILY_SEED_TEMPLATES.get(skin, _AI_DAILY_SEED_TEMPLATES["soccer"])
+    pat, pdir, liner, hline_suffix = templates[idx % len(templates)]
+    ko_str = str(m.get("kickoff_kst") or future_ko)
+    kf = generate_tactical_keyframes(h_t, a_t, pdir, pat, counter_enabled=(idx == 1), league=lg)
+    c_au = "전술반박러" if idx == 1 else ""
+    if idx == 1:
+        if skin == "basketball":
+            c_ln = f"{h_t} 외곽 수비 스위치 후 스틸 속공 덩크로 즉시 반격한다"
+        elif skin == "baseball":
+            c_ln = f"{h_t} 내야 수비 시프트와 병살 처리로 득점권 위기를 끊어낸다"
+        else:
+            c_ln = f"{h_t} 수비형 미드필더가 1.8초 컷트 후 반대편으로 즉시 역습 꽂는다"
+    else:
+        c_ln = ""
+    cur = conn.execute(
+        """
+        INSERT INTO tactical_shorts (
+            match_id, league, home_team, away_team, kickoff_at,
+            author, pick_direction, one_liner, headline, tactic_pattern,
+            keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+            agree_votes, disagree_votes, fire_count, clown_count,
+            status, final_score, points_awarded, is_ai_seed, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'LIVE', '', 0, 1, ?)
+        """,
+        (
+            mk, lg, h_t, a_t, ko_str,
+            "SportIQ AI 전술봇", pdir, liner, f"[{lg}] {h_t} vs {a_t} · {hline_suffix}", pat,
+            json.dumps(kf, ensure_ascii=False), c_au, c_ln,
+            json.dumps(kf["counter"], ensure_ascii=False) if c_ln else "",
+            14 + idx * 5, 8 + idx * 3, 21 + idx * 7, 4 + idx * 2, now_iso,
+        ),
+    )
+    sid = int(cur.lastrowid)
+    dm_first = (
+        f"{h_t} 3D 코트 전개 궤적 진짜 실전 같다 🔥"
+        if skin == "basketball"
+        else (f"{h_t} 3D 타구 포물선 시뮬레이션 깔끔하네 🔥" if skin == "baseball" else f"{h_t} 측면 전개 궤적 진짜 실전 같다 🔥")
+    )
+    conn.executemany(
+        "INSERT INTO tactical_short_danmaku (short_id, author, message, color, created_at) VALUES (?, ?, ?, ?, ?)",
+        [
+            (sid, "북런던전술가", dm_first, "#8ec0ff", now_iso),
+            (sid, "축덕관중", "1.8초 인터셉트 반박 모드 켜니까 소름 ㅋㅋ", "#ffd166", now_iso),
+        ],
+    )
+    return sid
+
+
+def ensure_today_major_pro_ai_seed(allow_curated_fallback: bool = True) -> int:
+    """Guarantees at least 1 today-dated LIVE Korean-localized major pro big-match AI seed exists
+    so the #1 slot in the center feed is never empty or stale after purging legacy NCAA seeds."""
+    _ensure_ready()
+    path = _db_path()
+    now_k = _now_kst()
+    today_str = now_k.strftime("%Y-%m-%d")
+    cache_key = (path, today_str)
+    if cache_key in _TODAY_MAJOR_SEED_OK:
+        return 0
+
+    now_iso = now_k.isoformat(timespec="seconds")
+    future_ko = (now_k + timedelta(hours=4)).isoformat(timespec="seconds")
+    inserted_ids: List[int] = []
+
+    with _db_conn(write=True) as conn:
+        today_rows = conn.execute(
+            """
+            SELECT id, match_id, league, home_team, away_team, author, headline, is_ai_seed, status
+            FROM tactical_shorts
+            WHERE status = 'LIVE' AND is_ai_seed = 1 AND substr(created_at, 1, 10) = ?
+            ORDER BY id DESC
+            """,
+            (today_str,),
+        ).fetchall()
+        has_today_ko_major = any(
+            (not _is_legacy_non_major_ai_seed(r))
+            and _has_hangul(str(r["home_team"] or ""))
+            and _has_hangul(str(r["away_team"] or ""))
+            for r in today_rows
+        )
+        if has_today_ko_major:
+            _TODAY_MAJOR_SEED_OK.add(cache_key)
+            return 0
+
+        existing_today_mids = {str(r["match_id"]) for r in today_rows}
+        existing_all_ai_mids = {
+            str(r["match_id"])
+            for r in conn.execute("SELECT match_id FROM tactical_shorts WHERE is_ai_seed = 1").fetchall()
+        }
+        candidates = _load_real_soccer_matches(limit=6, include_rt_cache=True)
+        ko_candidates = [m for m in candidates if m.get("_both_ko")]
+        pick_pool = ko_candidates if ko_candidates else candidates
+
+        for idx, m in enumerate(pick_pool):
+            if len(inserted_ids) >= 2:
+                break
+            mk = str(m.get("match_key") or "").strip()
+            if not mk or mk in existing_today_mids or mk in existing_all_ai_mids:
+                continue
+            sid = _insert_real_match_ai_seed(conn, m, idx, now_iso, future_ko)
+            if sid is not None:
+                inserted_ids.append(sid)
+                existing_today_mids.add(mk)
+                existing_all_ai_mids.add(mk)
+
+        if not inserted_ids and allow_curated_fallback:
+            curated_daily = [
+                {
+                    "match_key": f"seed:daily:{today_str}:nba:celtics-lakers",
+                    "league": "NBA",
+                    "sport": "basketball",
+                    "home_team": "보스턴 셀틱스",
+                    "away_team": "LA 레이커스",
+                    "kickoff_kst": future_ko,
+                },
+                {
+                    "match_key": f"seed:daily:{today_str}:epl:arsenal-chelsea",
+                    "league": "EPL",
+                    "sport": "soccer",
+                    "home_team": "아스널",
+                    "away_team": "첼시",
+                    "kickoff_kst": future_ko,
+                },
+            ]
+            for idx, cm in enumerate(curated_daily):
+                if cm["match_key"] in existing_today_mids:
+                    continue
+                sid = _insert_real_match_ai_seed(conn, cm, idx, now_iso, future_ko)
+                if sid is not None:
+                    inserted_ids.append(sid)
+                    break
+
+    if inserted_ids:
+        _TODAY_MAJOR_SEED_OK.add(cache_key)
+        _notify_indexnow_async(
+            [f"{SITE}/shorts/{sid}" for sid in inserted_ids]
+            + [f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"]
+        )
+    return len(inserted_ids)
+
+
 def seed_daily_ai_shorts() -> int:
     """Seeds AI tactical sandbag cards from real big matches; guarantees at least 3 cards via fallback."""
     now_k = _now_kst()
@@ -1068,52 +1323,16 @@ def seed_daily_ai_shorts() -> int:
         }
         total_existing = int(conn.execute("SELECT COUNT(*) FROM tactical_shorts").fetchone()[0])
 
-        # 1. Auto-seed from today's real soccer matches (if not yet seeded)
-        ai_templates = [
-            ("wing_cross", "HOME", "우측 하프스페이스 오버래핑 후 고공 크로스로 선제골 공략", "측면 오버래핑 3D 크로스 공략전"),
-            ("counter_through", "AWAY", "라인 올린 홈팀 뒷공간을 원터치 스루패스로 찌르는 고속 역습", "뒷공간 스루패스 한 방 역습 시나리오"),
-            ("high_press", "HOME", "전방 3인 압박 트랩으로 상대 빌드업 차단 후 5초 내 피니시", "전방 압박 트랩 · 5초 컷백 피니시"),
-        ]
+        # 1. Auto-seed from today's real major pro matches (sport-aware, if not yet seeded)
         for idx, m in enumerate(real_matches[:3]):
             mk = str(m.get("match_key") or "").strip()
-            h_t = str(m.get("home_team") or "").strip()
-            a_t = str(m.get("away_team") or "").strip()
-            if not mk or not h_t or not a_t or mk in existing_mids:
+            if not mk or mk in existing_mids:
                 continue
-            pat, pdir, liner, hline_suffix = ai_templates[idx % len(ai_templates)]
-            lg = str(m.get("league") or "EPL").strip()
-            ko_str = str(m.get("kickoff_kst") or future_ko_1)
-            kf = generate_tactical_keyframes(h_t, a_t, pdir, pat, counter_enabled=(idx == 1))
-            c_au = "전술반박러" if idx == 1 else ""
-            c_ln = f"{h_t} 수비형 미드필더가 1.8초 컷트 후 반대편으로 즉시 역습 꽂는다" if idx == 1 else ""
-            cur = conn.execute(
-                """
-                INSERT INTO tactical_shorts (
-                    match_id, league, home_team, away_team, kickoff_at,
-                    author, pick_direction, one_liner, headline, tactic_pattern,
-                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
-                    agree_votes, disagree_votes, fire_count, clown_count,
-                    status, final_score, points_awarded, is_ai_seed, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'LIVE', '', 0, 1, ?)
-                """,
-                (
-                    mk, lg, h_t, a_t, ko_str,
-                    "SportIQ AI 전술봇", pdir, liner, f"[{lg}] {h_t} vs {a_t} · {hline_suffix}", pat,
-                    json.dumps(kf, ensure_ascii=False), c_au, c_ln,
-                    json.dumps(kf["counter"], ensure_ascii=False) if c_ln else "",
-                    14 + idx * 5, 8 + idx * 3, 21 + idx * 7, 4 + idx * 2, now_iso,
-                ),
-            )
-            sid = int(cur.lastrowid)
-            conn.executemany(
-                "INSERT INTO tactical_short_danmaku (short_id, author, message, color, created_at) VALUES (?, ?, ?, ?, ?)",
-                [
-                    (sid, "북런던전술가", f"{h_t} 측면 전개 궤적 진짜 실전 같다 🔥", "#8ec0ff", now_iso),
-                    (sid, "축덕관중", "1.8초 인터셉트 반박 모드 켜니까 소름 ㅋㅋ", "#ffd166", now_iso),
-                ],
-            )
-            inserted += 1
-            total_existing += 1
+            sid = _insert_real_match_ai_seed(conn, m, idx, now_iso, future_ko_1)
+            if sid is not None:
+                existing_mids.add(mk)
+                inserted += 1
+                total_existing += 1
 
         # 2. Fallback seeds so at least 3 rich cards (plus 성지/박제 showcase) always appear
         if total_existing < 3:
@@ -1529,21 +1748,25 @@ def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str,
     _ensure_ready()
     st = (status or "ALL").strip().upper()
     lim = max(1, min(60, int(limit or 30)))
+    fetch_lim = min(200, max(lim * 2, lim + 25))
     with _db_conn(write=False) as conn:
         if st in ("LIVE", "HOLY_LAND", "STUFFED"):
-            rows = conn.execute(
+            raw_rows = conn.execute(
                 "SELECT * FROM tactical_shorts WHERE status = ? ORDER BY id DESC LIMIT ?",
-                (st, lim),
+                (st, fetch_lim),
             ).fetchall()
         elif st == "BATTLE":
-            rows = conn.execute(
-                "SELECT * FROM tactical_shorts WHERE status = 'LIVE' ORDER BY id DESC LIMIT 60",
+            raw_rows = conn.execute(
+                "SELECT * FROM tactical_shorts WHERE status = 'LIVE' ORDER BY id DESC LIMIT 120",
             ).fetchall()
         else:
-            rows = conn.execute(
+            raw_rows = conn.execute(
                 "SELECT * FROM tactical_shorts ORDER BY CASE status WHEN 'LIVE' THEN 0 WHEN 'HOLY_LAND' THEN 1 ELSE 2 END, id DESC LIMIT ?",
-                (lim,),
+                (fetch_lim,),
             ).fetchall()
+        rows = [r for r in raw_rows if not _is_legacy_non_major_ai_seed(r)]
+        if st != "BATTLE":
+            rows = rows[:lim]
         sids = [int(r["id"]) for r in rows]
         dm_map: Dict[int, List[Dict[str, Any]]] = {sid: [] for sid in sids}
         if sids:
@@ -1576,7 +1799,7 @@ def get_tactical_short(short_id: int) -> Optional[Dict[str, Any]]:
     _ensure_ready()
     with _db_conn(write=False) as conn:
         row = conn.execute("SELECT * FROM tactical_shorts WHERE id = ? LIMIT 1", (int(short_id),)).fetchone()
-        if not row:
+        if not row or _is_legacy_non_major_ai_seed(row):
             return None
         drows = conn.execute(
             "SELECT id, author, message, color, created_at FROM tactical_short_danmaku WHERE short_id = ? ORDER BY id DESC LIMIT 20",
@@ -1591,28 +1814,40 @@ def _holy_land_ranking(limit: int = 8) -> List[Dict[str, Any]]:
     with _db_conn(write=False) as conn:
         rows = conn.execute(
             """
-            SELECT author,
-                   SUM(CASE WHEN status = 'HOLY_LAND' THEN 1 ELSE 0 END) AS holy_cnt,
-                   SUM(CASE WHEN status = 'STUFFED' THEN 1 ELSE 0 END) AS stuffed_cnt,
-                   SUM(fire_count) AS fires,
-                   COUNT(*) AS total
+            SELECT author, status, fire_count, is_ai_seed, league, home_team, away_team, match_id, headline
             FROM tactical_shorts
-            GROUP BY author
-            ORDER BY holy_cnt DESC, fires DESC, total DESC
-            LIMIT ?
-            """,
-            (limit,),
+            """
         ).fetchall()
+    agg: Dict[str, Dict[str, int]] = {}
+    for r in rows:
+        if _is_legacy_non_major_ai_seed(r):
+            continue
+        au = str(r["author"] or "").strip()
+        if not au:
+            continue
+        rec = agg.setdefault(au, {"holy_count": 0, "stuffed_count": 0, "fires": 0, "total": 0})
+        st = str(r["status"] or "LIVE").upper()
+        if st == "HOLY_LAND":
+            rec["holy_count"] += 1
+        elif st == "STUFFED":
+            rec["stuffed_count"] += 1
+        rec["fires"] += int(r["fire_count"] or 0)
+        rec["total"] += 1
+    ranked = sorted(
+        agg.items(),
+        key=lambda kv: (kv[1]["holy_count"], kv[1]["fires"], kv[1]["total"]),
+        reverse=True,
+    )[:limit]
     return [
         {
-            "author": str(r["author"]),
-            "holy_count": int(r["holy_cnt"] or 0),
-            "stuffed_count": int(r["stuffed_cnt"] or 0),
-            "fires": int(r["fires"] or 0),
-            "total": int(r["total"] or 0),
-            "points_earned": int(r["holy_cnt"] or 0) * 100,
+            "author": au,
+            "holy_count": rec["holy_count"],
+            "stuffed_count": rec["stuffed_count"],
+            "fires": rec["fires"],
+            "total": rec["total"],
+            "points_earned": rec["holy_count"] * 100,
         }
-        for r in rows
+        for au, rec in ranked
     ]
 
 
@@ -1978,6 +2213,7 @@ class TacticalDanmakuIn(BaseModel):
 # ---------------------------------------------------------------------------
 @router.get("/api/shorts")
 def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, Any]:
+    ensure_today_major_pro_ai_seed()
     items = list_tactical_shorts(status=status, limit=limit)
     matches, ticker = _sidebar_matches_and_ticker()
     return {
@@ -2507,6 +2743,7 @@ def api_danmaku_tactical_short(short_id: int, payload: TacticalDanmakuIn) -> JSO
 # ---------------------------------------------------------------------------
 def sitemap_shorts_entries() -> List[Tuple[str, str, str, str]]:
     _ensure_ready()
+    ensure_today_major_pro_ai_seed()
     now_iso = _now_kst().strftime("%Y-%m-%dT%H:00:00+09:00")
     entries: List[Tuple[str, str, str, str]] = [("/shorts", now_iso, "hourly", "0.85")]
     for item in list_tactical_shorts(status="ALL", limit=50):
@@ -2654,6 +2891,7 @@ def _render_shorts_page(
     deeplink: Optional[Dict[str, str]] = None,
 ) -> HTMLResponse:
     _ensure_ready()
+    ensure_today_major_pro_ai_seed()
     items = list_tactical_shorts(status="ALL", limit=30)
     active: Optional[Dict[str, Any]] = None
     dl = {k: str(v or "").strip() for k, v in (deeplink or {}).items() if str(v or "").strip()}
