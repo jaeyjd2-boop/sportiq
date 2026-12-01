@@ -31,6 +31,8 @@ WEEKLY_AT = (3, 9, 30)  # 목요일(weekday 3) 09:30
 WEEKLY_LAST_DAY = 4  # 금요일(weekday 4)까지만 밀린 주간 글을 올린다
 TICK_SECONDS = 600
 FOOTER = "기록: 징크 zynktv.com/players · ESPN 명단 기준 · 자동으로 올라오는 글입니다."
+# 출전 기록(아침) 글에만: 같은 시간 창의 '해외파 3줄'과 밤사이 결과를 한 페이지로 보는 징크 아침 브리핑
+DAILY_LINK = "아침 3줄과 밤사이 경기 결과: zynktv.com/briefing"
 WEEKDAY = "월화수목금토일"
 
 _started = False
@@ -132,7 +134,7 @@ def daily_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str
         for r in rows:
             games.setdefault(r[5], []).append(f"{r[3]} {status[r[3]]}")
         body += [f"  - {g} — {', '.join(dict.fromkeys(ps))}" for g, ps in games.items()]
-        body += ["", FOOTER]
+        body += ["", DAILY_LINK, FOOTER]
         return f"mp_bot_overseas_daily_{end:%Y%m%d}", title[:140], "\n".join(body)[:4000], ["#해외파", "#출전기록"]
     # 뛰지 않은 선수는 이름만 한 줄로(글이 너무 길어지지 않게)
     for label, test in (("벤치(미출전)", lambda a: a and a.get("status") == "벤치(미출전)"),
@@ -141,7 +143,7 @@ def daily_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str
         names = [r[3] for r in rows if test(r[4])]
         if names:
             body.append(f"{label}: {', '.join(dict.fromkeys(names))}")
-    body += ["", FOOTER]
+    body += ["", DAILY_LINK, FOOTER]
     return f"mp_bot_overseas_daily_{end:%Y%m%d}", title[:140], "\n".join(body)[:4000], ["#해외파", "#출전기록"]
 
 
