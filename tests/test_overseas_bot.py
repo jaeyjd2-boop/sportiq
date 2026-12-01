@@ -46,6 +46,29 @@ class PostTextTest(unittest.TestCase):
         self.assertNotIn("1-0 X", body)
         self.assertIn("#해외파", tags)
 
+    def test_daily_no_one_played_shows_games_not_zero(self):
+        cards = [
+            _card("오현규", "베식타스", recent=[
+                _fx("2026-11-29T18:00Z", "베식타스", "Galatasaray", True, "2-1", "승", {"status": "벤치(미출전)"}),
+            ]),
+        ]
+        _, title, body, _ = bot.daily_post(cards, NOW)
+        self.assertNotIn("0명", title)
+        self.assertEqual(title, "[출전 기록] 11/30(월) 해외파 출전 없음 — 오현규 벤치")
+        self.assertIn("  - 베식타스 2-1 Galatasaray — 오현규 벤치(미출전)", body)
+
+    def test_daily_no_one_played_many_players_counts_and_groups(self):
+        g = ("2026-11-29T12:00Z", "묀헨글라트바흐", "Z", True, "1-1", "무")
+        cards = [
+            _card("A", "묀헨글라트바흐", recent=[_fx(*g, app={"status": "벤치(미출전)"})]),
+            _card("B", "묀헨글라트바흐", recent=[_fx(*g, app={"status": "명단 제외"})]),
+            _card("C", "T", recent=[_fx("2026-11-29T14:00Z", "T", "U", True, "0-2", "패", app=None)]),
+        ]
+        _, title, body, _ = bot.daily_post(cards, NOW)
+        self.assertEqual(title, "[출전 기록] 11/30(월) 해외파 출전 없음 — 3명 미출전")
+        self.assertIn("  - 묀헨글라트바흐 1-1 Z — A 벤치(미출전), B 명단 제외", body)
+        self.assertIn("  - T 0-2 U — C 출전 기록 확인 중", body)
+
     def test_daily_none_without_finished_games(self):
         self.assertIsNone(bot.daily_post([_card("A", "T")], NOW))
 
