@@ -1174,6 +1174,117 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertNotIn(f"/shorts/{nfl_id}</loc>", r_xml.text)
         self.assertIn(f"/shorts/{top_card['id']}</loc>", r_xml.text)
 
+    def test_20_reconcile_mismatched_sport_skins_idempotent(self) -> None:
+        now_iso = datetime.now(KST).isoformat(timespec="seconds")
+        soccer_kf_json = json.dumps(
+            sr.generate_tactical_keyframes("새크라멘토 킹스", "뉴올리언스 펠리컨스", "HOME", "high_press", league="EPL"),
+            ensure_ascii=False,
+        )
+        soccer_cnt_kf = sr.generate_tactical_keyframes(
+            "LG 트윈스", "KIA 타이거즈", "AWAY", "wing_cross", counter_enabled=True, league="EPL"
+        )
+
+        with sr._db_conn(write=True) as conn:
+            cur_nba = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('NBA-MISMATCH-35', 'NBA', '새크라멘토 킹스', '뉴올리언스 펠리컨스', '',
+                          'SportIQ AI 전술봇', 'HOME',
+                          '전방 3인 압박 트랩으로 상대 빌드업 차단 후 5초 내 피니시',
+                          '[NBA] 새크라멘토 킹스 vs 뉴올리언스 펠리컨스 · 전방 압박 트랩 · 5초 컷백 피니시',
+                          'high_press', ?, '', '', '', 24, 14, 35, 8, 'LIVE', '', 0, 1, ?)
+                """,
+                (soccer_kf_json, now_iso),
+            )
+            nba_id = int(cur_nba.lastrowid)
+            conn.execute(
+                "INSERT INTO tactical_short_danmaku (short_id, author, message, color, created_at) VALUES (?, '북런던전술가', ?, '#8ec0ff', ?)",
+                (nba_id, "새크라멘토 킹스 측면 전개 궤적 진짜 실전 같다 🔥", now_iso),
+            )
+
+            cur_kbo = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('KBO-MISMATCH-36', 'KBO', 'LG 트윈스', 'KIA 타이거즈', '',
+                          'SportIQ AI 전술봇', 'AWAY',
+                          '우측 하프스페이스 오버래핑 후 고공 크로스로 선제골 공략',
+                          '[KBO] LG 트윈스 vs KIA 타이거즈 · 측면 오버래핑 3D 크로스 공략전',
+                          'wing_cross', ?, '전술반박러',
+                          'LG 트윈스 수비형 미드필더가 1.8초 컷트 후 반대편으로 즉시 역습 꽂는다',
+                          ?, 19, 11, 28, 6, 'LIVE', '', 0, 1, ?)
+                """,
+                (
+                    json.dumps(soccer_cnt_kf, ensure_ascii=False),
+                    json.dumps(soccer_cnt_kf["counter"], ensure_ascii=False),
+                    now_iso,
+                ),
+            )
+            kbo_id = int(cur_kbo.lastrowid)
+
+            cur_user = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('WKBL-USER-MISMATCH', 'WKBL', '우리은행', '신한은행', '',
+                          '여자농구팬', 'HOME',
+                          '우리은행 코너 3점슛 폭발로 4쿼터 역전승 예상',
+                          '[WKBL] 우리은행 외곽 승부수',
+                          'high_press', ?, '', '', '', 12, 4, 9, 1, 'LIVE', '', 0, 0, ?)
+                """,
+                (soccer_kf_json, now_iso),
+            )
+            user_wkbl_id = int(cur_user.lastrowid)
+
+        # 1. Read-side self-healing guarantees correct sport_skin even before DB reconciliation runs
+        pre_nba = sr.get_tactical_short(nba_id)
+        self.assertEqual(pre_nba["sport_skin"], "basketball")
+        self.assertEqual(pre_nba["keyframes"]["sport_skin"], "basketball")
+        self.assertIn(pre_nba["tactic_pattern"], sr.SPORT_PATTERNS["basketball"])
+
+        # 2. DB reconciliation repairs all mismatched rows and is strictly idempotent (2nd run == 0)
+        repaired_1 = sr.reconcile_mismatched_sport_skins()
+        repaired_2 = sr.reconcile_mismatched_sport_skins()
+        self.assertGreaterEqual(repaired_1, 3)
+        self.assertEqual(repaired_2, 0)
+
+        post_nba = sr.get_tactical_short(nba_id)
+        self.assertEqual(post_nba["sport_skin"], "basketball")
+        self.assertEqual(post_nba["keyframes"]["sport_skin"], "basketball")
+        self.assertIn(post_nba["tactic_pattern"], sr.SPORT_PATTERNS["basketball"])
+        self.assertNotIn("전방 압박", post_nba["headline"])
+        self.assertNotIn("컷백", post_nba["headline"])
+        self.assertTrue(any("3D 코트 전개" in dm["message"] for dm in post_nba["danmaku"]))
+
+        post_kbo = sr.get_tactical_short(kbo_id)
+        self.assertEqual(post_kbo["sport_skin"], "baseball")
+        self.assertEqual(post_kbo["keyframes"]["sport_skin"], "baseball")
+        self.assertIn(post_kbo["tactic_pattern"], sr.SPORT_PATTERNS["baseball"])
+        self.assertNotIn("오버래핑", post_kbo["headline"])
+        self.assertNotIn("미드필더", post_kbo["counter_liner"])
+        self.assertIsInstance(post_kbo["counter_keyframes"], dict)
+
+        # Human user copy must stay verbatim while 3D skin/pattern is reconciled to basketball
+        post_user = sr.get_tactical_short(user_wkbl_id)
+        self.assertEqual(post_user["sport_skin"], "basketball")
+        self.assertEqual(post_user["keyframes"]["sport_skin"], "basketball")
+        self.assertEqual(post_user["tactic_pattern"], "corner_three")
+        self.assertEqual(post_user["one_liner"], "우리은행 코너 3점슛 폭발로 4쿼터 역전승 예상")
+        self.assertEqual(post_user["headline"], "[WKBL] 우리은행 외곽 승부수")
+
 
 if __name__ == "__main__":
     unittest.main()

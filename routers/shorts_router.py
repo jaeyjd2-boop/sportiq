@@ -736,6 +736,7 @@ def init_shorts_tables() -> None:
         )
     _INITIALIZED_DBS.add(path)
     purge_legacy_non_major_ai_seeds()
+    reconcile_mismatched_sport_skins()
     seed_daily_ai_shorts()
 
 
@@ -1146,6 +1147,128 @@ def purge_legacy_non_major_ai_seeds() -> int:
     for k in stale_keys:
         _TODAY_MAJOR_SEED_OK.discard(k)
     return len(bad_ids)
+
+
+_SOCCER_TEMPLATE_MARKERS = (
+    "오버래핑",
+    "크로스",
+    "컷백",
+    "스루패스",
+    "뒷공간",
+    "전방 3인 압박",
+    "전방 압박 트랩",
+    "빌드업 차단",
+)
+
+
+def reconcile_mismatched_sport_skins() -> int:
+    """Idempotently reconciles any tactical_shorts rows whose stored 3D sport_skin or tactic_pattern
+    conflicts with their league's canonical sport (e.g. NBA/WKBL/KBL stored with soccer pitch or
+    KBO/MLB/NPB stored with soccer pitch). Preserves user text on non-AI posts."""
+    repaired = 0
+    with _db_conn(write=True) as conn:
+        rows = conn.execute("SELECT * FROM tactical_shorts ORDER BY id ASC").fetchall()
+        for r in rows:
+            sid = int(r["id"])
+            lg = str(r["league"] or "EPL").strip()
+            expected_skin = detect_sport_skin(lg)
+            valid_pats = SPORT_PATTERNS.get(expected_skin, SPORT_PATTERNS["soccer"])
+            cur_pat = str(r["tactic_pattern"] or "").strip().lower()
+            try:
+                cur_kf = json.loads(r["keyframes_json"] or "{}")
+            except Exception:
+                cur_kf = {}
+            cur_skin = str((cur_kf or {}).get("sport_skin") or "").strip().lower()
+
+            if cur_pat in valid_pats and cur_skin == expected_skin:
+                continue
+
+            h_t = str(r["home_team"] or "").strip()
+            a_t = str(r["away_team"] or "").strip()
+            pick_dir = str(r["pick_direction"] or "HOME").strip().upper()
+            if pick_dir not in ALLOWED_PICKS:
+                pick_dir = "HOME"
+            author = str(r["author"] or "").strip()
+            is_ai = int(r["is_ai_seed"] or 0) == 1 or author in _AI_SEED_AUTHORS or author.startswith("SportIQ AI")
+            one_liner = str(r["one_liner"] or "")
+            headline = str(r["headline"] or "")
+            counter_liner = str(r["counter_liner"] or "")
+            has_counter = bool(counter_liner.strip())
+
+            new_one_liner = one_liner
+            new_headline = headline
+            new_counter_liner = counter_liner
+
+            if is_ai:
+                templates = _AI_DAILY_SEED_TEMPLATES.get(expected_skin, _AI_DAILY_SEED_TEMPLATES["soccer"])
+                tpl_pat, _tpl_dir, tpl_liner, tpl_hline = templates[sid % len(templates)]
+                new_pat = cur_pat if cur_pat in valid_pats else tpl_pat
+                if expected_skin != "soccer" and any(m in (one_liner + " " + headline) for m in _SOCCER_TEMPLATE_MARKERS):
+                    new_one_liner = tpl_liner
+                    new_headline = f"[{lg}] {h_t} vs {a_t} · {tpl_hline}"
+                if has_counter and expected_skin != "soccer" and any(m in counter_liner for m in ("미드필더", "역습 꽂는다", "반대편으로")):
+                    if expected_skin == "basketball":
+                        new_counter_liner = f"{h_t} 외곽 수비 스위치 후 스틸 속공 덩크로 즉시 반격한다"
+                    elif expected_skin == "baseball":
+                        new_counter_liner = f"{h_t} 내야 수비 시프트와 병살 처리로 득점권 위기를 끊어낸다"
+                kf = generate_tactical_keyframes(
+                    h_t,
+                    a_t,
+                    pick_dir,
+                    new_pat,
+                    counter_enabled=has_counter,
+                    league=lg,
+                )
+            else:
+                kf = build_tactic_vector(
+                    f"{headline} {one_liner}",
+                    h_t,
+                    a_t,
+                    pick_dir,
+                    league=lg,
+                    pattern=(cur_pat if cur_pat in valid_pats else ""),
+                    counter_enabled=has_counter,
+                )
+                new_pat = str(kf.get("pattern") or valid_pats[0])
+
+            new_ckf_json = json.dumps(kf["counter"], ensure_ascii=False) if has_counter else ""
+            conn.execute(
+                """
+                UPDATE tactical_shorts
+                SET tactic_pattern = ?,
+                    one_liner = ?,
+                    headline = ?,
+                    counter_liner = ?,
+                    keyframes_json = ?,
+                    counter_keyframes_json = ?
+                WHERE id = ?
+                """,
+                (
+                    new_pat,
+                    new_one_liner,
+                    new_headline,
+                    new_counter_liner,
+                    json.dumps(kf, ensure_ascii=False),
+                    new_ckf_json,
+                    sid,
+                ),
+            )
+            if is_ai and expected_skin in ("basketball", "baseball"):
+                new_dm = (
+                    f"{h_t} 3D 코트 전개 궤적 진짜 실전 같다 🔥"
+                    if expected_skin == "basketball"
+                    else f"{h_t} 3D 타구 포물선 시뮬레이션 깔끔하네 🔥"
+                )
+                conn.execute(
+                    """
+                    UPDATE tactical_short_danmaku
+                    SET message = ?
+                    WHERE short_id = ? AND message LIKE '%측면 전개 궤적 진짜 실전 같다%'
+                    """,
+                    (new_dm, sid),
+                )
+            repaired += 1
+    return repaired
 
 
 def _insert_real_match_ai_seed(
@@ -1682,16 +1805,32 @@ def seed_auto_analyst_ai_shorts(
 def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     d = dict(row)
     lg = str(d.get("league") or "EPL")
+    expected_skin = detect_sport_skin(lg)
+    valid_pats = SPORT_PATTERNS.get(expected_skin, SPORT_PATTERNS["soccer"])
+    pat = str(d.get("tactic_pattern") or "").strip().lower()
+    has_counter = bool(str(d.get("counter_liner") or "").strip())
     try:
         kf = json.loads(d.get("keyframes_json") or "{}")
     except Exception:
-        kf = generate_tactical_keyframes(d["home_team"], d["away_team"], d["pick_direction"], d["tactic_pattern"], league=lg)
-    if isinstance(kf, dict) and not kf.get("sport_skin"):
-        kf["sport_skin"] = detect_sport_skin(lg)
-    try:
-        ckf = json.loads(d.get("counter_keyframes_json") or "{}") if d.get("counter_keyframes_json") else None
-    except Exception:
-        ckf = None
+        kf = {}
+    cur_skin = str((kf or {}).get("sport_skin") or "").strip().lower() if isinstance(kf, dict) else ""
+    if (not isinstance(kf, dict)) or (not kf) or (cur_skin != expected_skin) or (pat not in valid_pats):
+        kf = build_tactic_vector(
+            f"{d.get('headline') or ''} {d.get('one_liner') or ''}",
+            str(d["home_team"]),
+            str(d["away_team"]),
+            str(d["pick_direction"]),
+            league=lg,
+            pattern=(pat if pat in valid_pats else ""),
+            counter_enabled=has_counter,
+        )
+        pat = str(kf.get("pattern") or valid_pats[0])
+        ckf = kf.get("counter") if has_counter else None
+    else:
+        try:
+            ckf = json.loads(d.get("counter_keyframes_json") or "{}") if d.get("counter_keyframes_json") else None
+        except Exception:
+            ckf = None
     agree = int(d.get("agree_votes") or 0)
     disagree = int(d.get("disagree_votes") or 0)
     tot = agree + disagree
@@ -1701,7 +1840,7 @@ def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, A
         "id": int(d["id"]),
         "match_id": str(d["match_id"]),
         "league": lg,
-        "sport_skin": str((kf or {}).get("sport_skin") or detect_sport_skin(lg)),
+        "sport_skin": expected_skin,
         "home_team": str(d["home_team"]),
         "away_team": str(d["away_team"]),
         "kickoff_at": str(d.get("kickoff_at") or ""),
@@ -1710,13 +1849,13 @@ def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, A
         "pick_label": ALLOWED_PICKS.get(str(d["pick_direction"]).upper(), str(d["pick_direction"])),
         "one_liner": str(d["one_liner"]),
         "headline": str(d["headline"]),
-        "tactic_pattern": str(d["tactic_pattern"]),
-        "pattern_label": ALLOWED_PATTERNS.get(str(d["tactic_pattern"]), str(d["tactic_pattern"])),
+        "tactic_pattern": pat,
+        "pattern_label": ALLOWED_PATTERNS.get(pat, pat),
         "keyframes": kf,
         "counter_author": str(d.get("counter_author") or ""),
         "counter_liner": str(d.get("counter_liner") or ""),
         "counter_keyframes": ckf,
-        "has_counter": bool(str(d.get("counter_liner") or "").strip()),
+        "has_counter": has_counter,
         "agree_votes": agree,
         "disagree_votes": disagree,
         "agree_pct": agree_pct,
