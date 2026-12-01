@@ -6856,6 +6856,8 @@ _FRONTEND_V22_JS = r'''
     "new york giants": "뉴욕 자이언츠", "ny giants": "뉴욕 자이언츠",
     "new york jets": "뉴욕 제츠", "ny jets": "뉴욕 제츠",
     "carolina panthers": "캐롤라이나 팬서스", "arizona cardinals": "애리조나 카디널스",
+    "san francisco giants": "샌프란시스코 자이언츠", "sf giants": "샌프란시스코 자이언츠",
+    "st. louis cardinals": "세인트루이스 카디널스", "st louis cardinals": "세인트루이스 카디널스",
     // NBA 30 Franchises
     "lakers": "LA 레이커스", "la lakers": "LA 레이커스", "los angeles lakers": "LA 레이커스",
     "clippers": "LA 클리퍼스", "la clippers": "LA 클리퍼스", "los angeles clippers": "LA 클리퍼스",
@@ -10135,18 +10137,18 @@ _FRONTEND_V22_JS = r'''
     if (/\bNBA\b|\bWNBA\b|농구/.test(lg)) {
       if (low === "spurs" || low === "san antonio" || low === "san antonio spurs") return "샌안토니오 스퍼스";
       if (low === "kings" || low === "sacramento" || low === "sacramento kings") return "새크라멘토 킹스";
-    } else if (/\bNFL\b|미식축구|NCAAF/.test(lg)) {
+    } else if (/\bNFL\b|미식축구|NCAAF|AMERICAN_FOOTBALL/.test(lg)) {
       if (low === "jets" || low === "ny jets" || low === "new york jets") return "뉴욕 제츠";
       if (low === "giants" || low === "ny giants" || low === "new york giants") return "뉴욕 자이언츠";
       if (low === "cardinals" || low === "arizona" || low === "arizona cardinals") return "애리조나 카디널스";
       if (low === "panthers" || low === "carolina" || low === "carolina panthers") return "캐롤라이나 팬서스";
-    } else if (/\bNHL\b|하키/.test(lg)) {
+    } else if (/\bNHL\b|하키|HOCKEY/.test(lg)) {
       if (low === "jets" || low === "winnipeg" || low === "winnipeg jets") return "위니펙 제츠";
       if (low === "panthers" || low === "florida" || low === "florida panthers") return "플로리다 팬서스";
       if (low === "kings" || low === "la kings" || low === "los angeles kings") return "LA 킹스";
       if (low === "rangers" || low === "ny rangers" || low === "new york rangers") return "뉴욕 레인저스";
-    } else if (/\bMLB\b|\bABL\b|\bKBO\b|야구/.test(lg)) {
-      if (low === "cardinals" || low === "st. louis cardinals") return "세인트루이스 카디널스";
+    } else if (/\bMLB\b|\bABL\b|\bKBO\b|야구|BASEBALL/.test(lg)) {
+      if (low === "cardinals" || low === "st. louis cardinals" || low === "st louis cardinals") return "세인트루이스 카디널스";
       if (low === "giants" || low === "sf giants" || low === "san francisco giants") return "샌프란시스코 자이언츠";
       if (low === "rangers" || low === "texas rangers") return "텍사스 레인저스";
     }
@@ -24443,21 +24445,196 @@ def _get_sorted_padded_keys_v4653(tbl: Dict[str, str], min_sub_len: int = 4) -> 
     return built
 
 
-def _localize_team_ko_v37(raw_name: str, sport: str = "") -> str:
+_KO_NFL_TEAMS_V4668: Dict[str, str] = {
+    "arizona cardinals": "애리조나 카디널스", "cardinals": "애리조나 카디널스",
+    "atlanta falcons": "애틀랜타 팰컨스", "falcons": "애틀랜타 팰컨스",
+    "baltimore ravens": "볼티모어 레이븐스", "ravens": "볼티모어 레이븐스",
+    "buffalo bills": "버펄로 빌스", "bills": "버펄로 빌스",
+    "carolina panthers": "캐롤라이나 팬서스", "panthers": "캐롤라이나 팬서스",
+    "chicago bears": "시카고 베어스", "bears": "시카고 베어스",
+    "cincinnati bengals": "신시내티 벵골스", "bengals": "신시내티 벵골스",
+    "cleveland browns": "클리블랜드 브라운스", "browns": "클리블랜드 브라운스",
+    "dallas cowboys": "댈러스 카우보이스", "cowboys": "댈러스 카우보이스",
+    "denver broncos": "덴버 브롱코스", "broncos": "덴버 브롱코스",
+    "detroit lions": "디트로이트 라이온스", "lions": "디트로이트 라이온스",
+    "green bay packers": "그린베이 패커스", "packers": "그린베이 패커스",
+    "houston texans": "휴스턴 텍산스", "texans": "휴스턴 텍산스",
+    "indianapolis colts": "인디애나폴리스 콜츠", "colts": "인디애나폴리스 콜츠",
+    "jacksonville jaguars": "잭슨빌 재규어스", "jaguars": "잭슨빌 재규어스",
+    "kansas city chiefs": "캔자스시티 치프스", "chiefs": "캔자스시티 치프스",
+    "las vegas raiders": "라스베이거스 레이더스", "raiders": "라스베이거스 레이더스",
+    "los angeles chargers": "LA 차저스", "la chargers": "LA 차저스", "chargers": "LA 차저스",
+    "los angeles rams": "LA 램스", "la rams": "LA 램스", "rams": "LA 램스",
+    "miami dolphins": "마이애미 돌핀스", "dolphins": "마이애미 돌핀스",
+    "minnesota vikings": "미네소타 바이킹스", "vikings": "미네소타 바이킹스",
+    "new england patriots": "뉴잉글랜드 패트리어츠", "patriots": "뉴잉글랜드 패트리어츠",
+    "new orleans saints": "뉴올리언스 세인츠", "saints": "뉴올리언스 세인츠",
+    "new york giants": "뉴욕 자이언츠", "ny giants": "뉴욕 자이언츠", "giants": "뉴욕 자이언츠",
+    "new york jets": "뉴욕 제츠", "ny jets": "뉴욕 제츠", "jets": "뉴욕 제츠",
+    "philadelphia eagles": "필라델피아 이글스", "eagles": "필라델피아 이글스",
+    "pittsburgh steelers": "피츠버그 스틸러스", "steelers": "피츠버그 스틸러스",
+    "san francisco 49ers": "샌프란시스코 49ers", "49ers": "샌프란시스코 49ers",
+    "seattle seahawks": "시애틀 시호크스", "seahawks": "시애틀 시호크스",
+    "tampa bay buccaneers": "탬파베이 버커니어스", "buccaneers": "탬파베이 버커니어스",
+    "tennessee titans": "테네시 타이탄스", "titans": "테네시 타이탄스",
+    "washington commanders": "워싱턴 커맨더스", "commanders": "워싱턴 커맨더스",
+}
+
+_KO_NHL_TEAMS_V4668: Dict[str, str] = {
+    "anaheim ducks": "애너하임 덕스", "ducks": "애너하임 덕스",
+    "boston bruins": "보스턴 브루인스", "bruins": "보스턴 브루인스",
+    "buffalo sabres": "버펄로 세이버스", "sabres": "버펄로 세이버스",
+    "calgary flames": "캘거리 플레임스", "flames": "캘거리 플레임스",
+    "carolina hurricanes": "캐롤라이나 허리케인스", "hurricanes": "캐롤라이나 허리케인스",
+    "chicago blackhawks": "시카고 블랙호크스", "blackhawks": "시카고 블랙호크스",
+    "colorado avalanche": "콜로라도 애벌랜치", "avalanche": "콜로라도 애벌랜치",
+    "columbus blue jackets": "콜럼버스 블루재키츠", "blue jackets": "콜럼버스 블루재키츠",
+    "dallas stars": "댈러스 스타스", "stars": "댈러스 스타스",
+    "detroit red wings": "디트로이트 레드윙스", "red wings": "디트로이트 레드윙스",
+    "edmonton oilers": "에드먼턴 오일러스", "oilers": "에드먼턴 오일러스",
+    "florida panthers": "플로리다 팬서스", "panthers": "플로리다 팬서스",
+    "los angeles kings": "LA 킹스", "la kings": "LA 킹스", "kings": "LA 킹스",
+    "minnesota wild": "미네소타 와일드", "wild": "미네소타 와일드",
+    "montreal canadiens": "몬트리올 캐네디언스", "montréal canadiens": "몬트리올 캐네디언스", "canadiens": "몬트리올 캐네디언스",
+    "nashville predators": "내슈빌 프레데터스", "predators": "내슈빌 프레데터스",
+    "new jersey devils": "뉴저지 데블스", "devils": "뉴저지 데블스",
+    "new york islanders": "뉴욕 아일랜더스", "ny islanders": "뉴욕 아일랜더스", "islanders": "뉴욕 아일랜더스",
+    "new york rangers": "뉴욕 레인저스", "ny rangers": "뉴욕 레인저스", "rangers": "뉴욕 레인저스",
+    "ottawa senators": "오타와 세너터스", "senators": "오타와 세너터스",
+    "philadelphia flyers": "필라델피아 플라이어스", "flyers": "필라델피아 플라이어스",
+    "pittsburgh penguins": "피츠버그 펭귄스", "penguins": "피츠버그 펭귄스",
+    "san jose sharks": "산호세 샤크스", "sharks": "산호세 샤크스",
+    "seattle kraken": "시애틀 크라켄", "kraken": "시애틀 크라켄",
+    "st. louis blues": "세인트루이스 블루스", "st louis blues": "세인트루이스 블루스", "blues": "세인트루이스 블루스",
+    "tampa bay lightning": "탬파베이 라이트닝", "lightning": "탬파베이 라이트닝",
+    "toronto maple leafs": "토론토 메이플리프스", "maple leafs": "토론토 메이플리프스",
+    "utah hockey club": "유타 하키클럽", "utah hc": "유타 하키클럽", "utah mammoth": "유타 매머드", "mammoth": "유타 매머드",
+    "vancouver canucks": "밴쿠버 캐넉스", "canucks": "밴쿠버 캐넉스",
+    "vegas golden knights": "베가스 골든나이츠", "golden knights": "베가스 골든나이츠",
+    "washington capitals": "워싱턴 캐피털스", "capitals": "워싱턴 캐피털스",
+    "winnipeg jets": "위니펙 제츠", "jets": "위니펙 제츠",
+}
+
+_KO_MLB_TEAMS_V4668: Dict[str, str] = {
+    "arizona diamondbacks": "애리조나 다이아몬드백스", "diamondbacks": "애리조나 다이아몬드백스", "d-backs": "애리조나 다이아몬드백스",
+    "atlanta braves": "애틀랜타 브레이브스", "braves": "애틀랜타 브레이브스",
+    "baltimore orioles": "볼티모어 오리올스", "orioles": "볼티모어 오리올스",
+    "boston red sox": "보스턴 레드삭스", "red sox": "보스턴 레드삭스",
+    "chicago cubs": "시카고 컵스", "cubs": "시카고 컵스",
+    "chicago white sox": "시카고 화이트삭스", "white sox": "시카고 화이트삭스",
+    "cincinnati reds": "신시내티 레즈", "reds": "신시내티 레즈",
+    "cleveland guardians": "클리블랜드 가디언스", "guardians": "클리블랜드 가디언스",
+    "colorado rockies": "콜로라도 로키스", "rockies": "콜로라도 로키스",
+    "detroit tigers": "디트로이트 타이거스", "tigers": "디트로이트 타이거스",
+    "houston astros": "휴스턴 애스트로스", "astros": "휴스턴 애스트로스",
+    "kansas city royals": "캔자스시티 로열스", "royals": "캔자스시티 로열스",
+    "los angeles angels": "LA 에인절스", "la angels": "LA 에인절스", "angels": "LA 에인절스",
+    "los angeles dodgers": "LA 다저스", "la dodgers": "LA 다저스", "dodgers": "LA 다저스",
+    "miami marlins": "마이애미 말린스", "marlins": "마이애미 말린스",
+    "milwaukee brewers": "밀워키 브루어스", "brewers": "밀워키 브루어스",
+    "minnesota twins": "미네소타 트윈스", "twins": "미네소타 트윈스",
+    "new york mets": "뉴욕 메츠", "ny mets": "뉴욕 메츠", "mets": "뉴욕 메츠",
+    "new york yankees": "뉴욕 양키스", "ny yankees": "뉴욕 양키스", "yankees": "뉴욕 양키스",
+    "oakland athletics": "애슬레틱스", "athletics": "애슬레틱스",
+    "philadelphia phillies": "필라델피아 필리스", "phillies": "필라델피아 필리스",
+    "pittsburgh pirates": "피츠버그 파이리츠", "pirates": "피츠버그 파이리츠",
+    "san diego padres": "샌디에이고 파드리스", "padres": "샌디에이고 파드리스",
+    "san francisco giants": "샌프란시스코 자이언츠", "sf giants": "샌프란시스코 자이언츠", "giants": "샌프란시스코 자이언츠",
+    "seattle mariners": "시애틀 매리너스", "mariners": "시애틀 매리너스",
+    "st. louis cardinals": "세인트루이스 카디널스", "st louis cardinals": "세인트루이스 카디널스", "cardinals": "세인트루이스 카디널스",
+    "tampa bay rays": "탬파베이 레이스", "rays": "탬파베이 레이스",
+    "texas rangers": "텍사스 레인저스", "rangers": "텍사스 레인저스",
+    "toronto blue jays": "토론토 블루제이스", "blue jays": "토론토 블루제이스",
+    "washington nationals": "워싱턴 내셔널스", "nationals": "워싱턴 내셔널스",
+    # ABL
+    "perth heat": "퍼스 히트", "sydney blue sox": "시드니 블루삭스",
+    "adelaide giants": "애들레이드 자이언츠", "brisbane bandits": "브리즈번 밴디츠",
+}
+
+_KO_AMBIGUOUS_SHORT_NAMES_V4668 = frozenset({
+    "panthers", "kings", "cardinals", "giants", "jets", "rangers",
+    "spurs", "wolves", "lions", "tigers", "eagles", "bears", "hawks",
+})
+
+# Unambiguous full franchise names always win regardless of caller sport hint.
+_KO_FULLNAME_EXACT_V4668: Dict[str, str] = {}
+for _src_tbl_v4668 in (_KO_NFL_TEAMS_V4668, _KO_NHL_TEAMS_V4668, _KO_MLB_TEAMS_V4668, _KO_NBA_TEAMS_V37):
+    for _fk_v4668, _fv_v4668 in _src_tbl_v4668.items():
+        if " " in _fk_v4668 and _fk_v4668 not in _KO_FULLNAME_EXACT_V4668:
+            _KO_FULLNAME_EXACT_V4668[_fk_v4668] = _fv_v4668
+
+_CROSS_SPORT_KO_REPAIR_V4668: Dict[str, Dict[str, str]] = {
+    "american_football": {
+        "플로리다 팬서스": "캐롤라이나 팬서스",
+        "위니펙 제츠": "뉴욕 제츠",
+        "샌프란시스코 자이언츠": "뉴욕 자이언츠",
+        "세인트루이스 카디널스": "애리조나 카디널스",
+    },
+    "hockey": {
+        "캐롤라이나 팬서스": "플로리다 팬서스",
+        "뉴욕 제츠": "위니펙 제츠",
+        "새크라멘토 킹스": "LA 킹스",
+        "텍사스 레인저스": "뉴욕 레인저스",
+    },
+    "basketball": {
+        "LA 킹스": "새크라멘토 킹스",
+        "토트넘": "샌안토니오 스퍼스",
+    },
+    "baseball": {
+        "애리조나 카디널스": "세인트루이스 카디널스",
+        "뉴욕 자이언츠": "샌프란시스코 자이언츠",
+        "뉴욕 레인저스": "텍사스 레인저스",
+    },
+}
+
+
+def _canonical_sport_scope_v4668(sport: str = "", league: str = "") -> str:
+    sp = (sport or "").strip().lower()
+    lg = (league or "").strip().upper()
+    if sp in ("american_football", "nfl") or lg in ("NFL", "NCAAF"):
+        return "american_football"
+    if sp in ("hockey", "ice_hockey", "nhl") or lg in ("NHL",):
+        return "hockey"
+    if sp in ("baseball", "mlb", "kbo", "npb", "abl") or lg in ("MLB", "KBO", "NPB", "ABL", "WBC"):
+        return "baseball"
+    if sp in ("basketball", "nba", "wnba", "kbl", "wkbl") or lg in ("NBA", "WNBA", "KBL", "WKBL"):
+        return "basketball"
+    if sp in ("soccer", "football") or lg in (
+        "EPL", "UCL", "UEL", "UNL", "LALIGA", "SERIEA", "BUNDESLIGA", "LIGUE1", "MLS",
+        "KLEAGUE", "KLEAGUE2", "JLEAGUE", "SOCCER_ALL",
+    ):
+        return "soccer"
+    return sp
+
+
+def _repair_cross_sport_team_ko_v4668(team_name: str, sport: str = "", league: str = "") -> str:
+    nm = (team_name or "").strip()
+    if not nm:
+        return nm
+    eff_sp = _canonical_sport_scope_v4668(sport, league)
+    rep_tbl = _CROSS_SPORT_KO_REPAIR_V4668.get(eff_sp)
+    if rep_tbl and nm in rep_tbl:
+        return rep_tbl[nm]
+    return nm
+
+
+def _localize_team_ko_v37(raw_name: str, sport: str = "", league: str = "") -> str:
     nm = (raw_name or "").strip()
     if not nm:
         return nm
-    sp = (sport or "").lower()
-    mk = (nm, sp)
+    eff_sp = _canonical_sport_scope_v4668(sport, league)
+    mk = (nm, eff_sp)
     memo_hit = _TEAM_KO_MEMO_V4653.get(mk)
     if memo_hit is not None:
         return memo_hit
     if _HANGUL_RE_V4653.search(nm):
+        fixed = _repair_cross_sport_team_ko_v4668(nm, eff_sp, league)
         if len(_TEAM_KO_MEMO_V4653) < 4096:
-            _TEAM_KO_MEMO_V4653[mk] = nm
-        return nm
+            _TEAM_KO_MEMO_V4653[mk] = fixed
+        return fixed
     low = _WS_RE_V4653.sub(" ", nm.lower().replace("’", "'")).strip()
     low_clean = _WS_RE_V4653.sub(" ", _FC_TOKEN_RE_V4653.sub("", low).strip())
+    no_dot = low.replace(".", "")
     padded_low = f" {low} "
 
     def _lookup_tbl(tbl: Dict[str, str], min_sub_len: int = 4) -> Optional[str]:
@@ -24465,7 +24642,6 @@ def _localize_team_ko_v37(raw_name: str, sport: str = "") -> str:
             return tbl[low]
         if low_clean and low_clean in tbl:
             return tbl[low_clean]
-        no_dot = low.replace(".", "")
         if no_dot in tbl:
             return tbl[no_dot]
         for _k_raw, k_pad, v_ko in _get_sorted_padded_keys_v4653(tbl, min_sub_len):
@@ -24473,50 +24649,61 @@ def _localize_team_ko_v37(raw_name: str, sport: str = "") -> str:
                 return v_ko
         return None
 
-    hit = None
-    if sp == "basketball":
-        hit = _lookup_tbl(_KO_NBA_TEAMS_V37, 4)
-    elif sp == "soccer":
-        try:
-            from app.sportiq_team_names_ko import SOCCER_KO as _SOCCER_KO_EXACT
-        except Exception:
-            _SOCCER_KO_EXACT = {}
-        hit = _SOCCER_KO_EXACT.get(low) or _lookup_tbl(_KO_SOCCER_TEAMS_V37, 4)
-    elif sp in ("hockey", "baseball"):
-        if sp == "hockey" and low == "kings":
-            hit = "LA 킹스"
-        elif sp == "baseball" and low == "rangers":
-            hit = "텍사스 레인저스"
-        else:
-            hit = _lookup_tbl(_KO_HOCKEY_MLB_TEAMS_V37, 4)
-    if hit:
-        if len(_TEAM_KO_MEMO_V4653) > 6000:
-            _TEAM_KO_MEMO_V4653.clear()
-        _TEAM_KO_MEMO_V4653[mk] = hit
-        return hit
-    res_nm = nm
-    if sp == "basketball" and hit:
-        res_nm = hit
-    for tbl in (_KO_NBA_TEAMS_V37, _KO_SOCCER_TEAMS_V37, _KO_HOCKEY_MLB_TEAMS_V37):
-        if low in tbl:
-            res_nm = tbl[low]
+    hit: Optional[str] = None
+    # 1. Exact unambiguous full-name match always wins first (e.g. "Carolina Panthers" vs "Florida Panthers").
+    for k_full in (low, no_dot):
+        if k_full in _KO_FULLNAME_EXACT_V4668:
+            hit = _KO_FULLNAME_EXACT_V4668[k_full]
             break
-        if low_clean and low_clean in tbl:
-            res_nm = tbl[low_clean]
-            break
-    if res_nm == nm and sp in ("", "soccer", "american_football", "football"):
-        extra = _ko_extra_team_map_v4666()
-        for k_try in (low, low_clean, low.replace(".", "")):
-            if k_try and k_try in extra:
-                res_nm = extra[k_try]
-                break
-    if res_nm == nm and sp in ("", "soccer", "football"):
-        try:
-            from app.sportiq_team_names_ko import SOCCER_KO as _SOCCER_KO_V4667
-        except Exception:
-            _SOCCER_KO_V4667 = {}
-        if low in _SOCCER_KO_V4667:
-            res_nm = _SOCCER_KO_V4667[low]
+
+    # 2. Strictly sport-scoped lookup so short nicknames (Panthers/Kings/Cardinals/Giants/Jets/Rangers)
+    #    NEVER cross-contaminate between NFL, NHL, NBA, MLB, and soccer.
+    if not hit:
+        if eff_sp == "american_football":
+            hit = _lookup_tbl(_KO_NFL_TEAMS_V4668, 4)
+        elif eff_sp == "hockey":
+            hit = _lookup_tbl(_KO_NHL_TEAMS_V4668, 4)
+        elif eff_sp == "baseball":
+            hit = _lookup_tbl(_KO_MLB_TEAMS_V4668, 4)
+        elif eff_sp == "basketball":
+            hit = _lookup_tbl(_KO_NBA_TEAMS_V37, 4)
+        elif eff_sp == "soccer":
+            try:
+                from app.sportiq_team_names_ko import SOCCER_KO as _SOCCER_KO_EXACT
+            except Exception:
+                _SOCCER_KO_EXACT = {}
+            hit = _SOCCER_KO_EXACT.get(low) or _lookup_tbl(_KO_SOCCER_TEAMS_V37, 4)
+            if not hit and low not in _KO_AMBIGUOUS_SHORT_NAMES_V4668:
+                extra = _ko_extra_team_map_v4666()
+                for k_try in (low, low_clean, no_dot):
+                    if k_try and k_try not in _KO_AMBIGUOUS_SHORT_NAMES_V4668 and k_try in extra:
+                        hit = extra[k_try]
+                        break
+        elif not eff_sp:
+            # Unknown sport context: allow unambiguous exact keys only (never ambiguous short nicknames).
+            if low not in _KO_AMBIGUOUS_SHORT_NAMES_V4668:
+                for tbl in (_KO_NBA_TEAMS_V37, _KO_SOCCER_TEAMS_V37, _KO_NFL_TEAMS_V4668, _KO_NHL_TEAMS_V4668, _KO_MLB_TEAMS_V4668):
+                    if low in tbl:
+                        hit = tbl[low]
+                        break
+                    if low_clean and low_clean in tbl:
+                        hit = tbl[low_clean]
+                        break
+                if not hit:
+                    extra = _ko_extra_team_map_v4666()
+                    for k_try in (low, low_clean, no_dot):
+                        if k_try and k_try in extra:
+                            hit = extra[k_try]
+                            break
+                if not hit:
+                    try:
+                        from app.sportiq_team_names_ko import SOCCER_KO as _SOCCER_KO_V4667
+                    except Exception:
+                        _SOCCER_KO_V4667 = {}
+                    if low in _SOCCER_KO_V4667:
+                        hit = _SOCCER_KO_V4667[low]
+
+    res_nm = hit or nm
     if len(_TEAM_KO_MEMO_V4653) > 6000:
         _TEAM_KO_MEMO_V4653.clear()
     _TEAM_KO_MEMO_V4653[mk] = res_nm
@@ -24553,13 +24740,19 @@ def _espn_side_name_v4666(side: Dict[str, Any], sport: str = "") -> str:
     """Raw name for one ESPN competitor.
 
     ESPN's shortDisplayName ("Melbourne V", "Sanfreece", "V-Varen") often misses
-    the Korean tables while displayName ("Sanfrecce Hiroshima") hits. Use the
-    first candidate that has a Korean name; otherwise the short name as before.
+    the Korean tables while displayName ("Sanfrecce Hiroshima") hits, and
+    ambiguous short nicknames ("Panthers", "Kings", "Cardinals", "Giants",
+    "Jets", "Rangers") prefer full displayName first to prevent cross-sport
+    collisions.
     """
     tm = side.get("team") or {}
     ath = side.get("athlete") or {}
-    cands = [tm.get("shortDisplayName"), tm.get("displayName"), tm.get("name"), tm.get("location"),
-             ath.get("shortName"), ath.get("displayName")]
+    short_nm = str(tm.get("shortDisplayName") or "").strip()
+    full_nm = str(tm.get("displayName") or "").strip()
+    if short_nm and full_nm and short_nm.lower() in _KO_AMBIGUOUS_SHORT_NAMES_V4668:
+        cands = [full_nm, short_nm, tm.get("name"), tm.get("location"), ath.get("shortName"), ath.get("displayName")]
+    else:
+        cands = [short_nm, full_nm, tm.get("name"), tm.get("location"), ath.get("shortName"), ath.get("displayName")]
     cands = [str(c).strip() for c in cands if c and str(c).strip()]
     if not cands:
         return ""
@@ -27493,17 +27686,20 @@ def _localize_items_list_ko_v381(items_list: Any) -> None:
         if not isinstance(it, dict):
             continue
         sp = str(it.get("sport") or "")
+        lg = str(it.get("league_code") or it.get("league") or "")
         h_raw = str(it.get("home") or "").strip()
         a_raw = str(it.get("away") or "").strip()
         if h_raw:
-            h_ko = _localize_team_ko_v37(h_raw, sp)
+            h_ko = _localize_team_ko_v37(h_raw, sp, lg)
             if h_ko != h_raw:
-                it.setdefault("home_en", h_raw)
+                if not _HANGUL_RE_V4653.search(h_raw):
+                    it.setdefault("home_en", h_raw)
                 it["home"] = h_ko
         if a_raw:
-            a_ko = _localize_team_ko_v37(a_raw, sp)
+            a_ko = _localize_team_ko_v37(a_raw, sp, lg)
             if a_ko != a_raw:
-                it.setdefault("away_en", a_raw)
+                if not _HANGUL_RE_V4653.search(a_raw):
+                    it.setdefault("away_en", a_raw)
                 it["away"] = a_ko
 
 
@@ -33477,8 +33673,10 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
             _d_clean["_localized_ko_v53"] = True
         # ESPN sports this collector lacks (NFL/MLB/UFC/tennis/F1), same source as /api/datacenter/live-scores.
         deduped = _with_espn_supplement_v50(deduped, off_i)
-
         now_k_fin = datetime.now(KST)
+        _reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)
+        deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+
         wd_fin = ["월", "화", "수", "목", "금", "토", "일"]
         sb_payload_fin = {
             "ok": True,
@@ -33588,6 +33786,232 @@ def _fast_api_member_scoreboard_v4648(date_offset: int = 0) -> Dict[str, Any]:
     }
 
 
+_MAX_LIVE_DURATION_SEC_V4668: Dict[str, float] = {
+    "soccer": 3.5 * 3600.0,
+    "basketball": 4.0 * 3600.0,
+    "hockey": 4.0 * 3600.0,
+    "volleyball": 4.0 * 3600.0,
+    "american_football": 5.0 * 3600.0,
+    "baseball": 5.0 * 3600.0,
+    "tennis": 6.0 * 3600.0,
+}
+
+_ESPN_STALE_PROBE_SLUGS_V4668: Dict[str, Tuple[str, str]] = {
+    "NFL": ("football/nfl", "american_football"),
+    "NBA": ("basketball/nba", "basketball"),
+    "WNBA": ("basketball/wnba", "basketball"),
+    "NHL": ("hockey/nhl", "hockey"),
+    "MLB": ("baseball/mlb", "baseball"),
+    "EPL": ("soccer/eng.1", "soccer"),
+    "LALIGA": ("soccer/esp.1", "soccer"),
+    "BUNDESLIGA": ("soccer/ger.1", "soccer"),
+    "SERIEA": ("soccer/ita.1", "soccer"),
+    "LIGUE1": ("soccer/fra.1", "soccer"),
+    "UCL": ("soccer/uefa.champions", "soccer"),
+    "UEL": ("soccer/uefa.europa", "soccer"),
+    "SOCCER_ALL": ("soccer/all", "soccer"),
+}
+
+_STALE_LIVE_PROBE_CACHE_V4668: Dict[Tuple[str, str], Tuple[float, Optional[Dict[str, Any]]]] = {}
+_KST_DT_FULL_RE_V4668 = re.compile(r"(\d{4})\.(\d{2})\.(\d{2}).*?(\d{1,2}):(\d{2})")
+_KST_DT_SHORT_RE_V4668 = re.compile(r"(\d{2})\.(\d{2}).*?(\d{1,2}):(\d{2})")
+
+
+def _parse_item_kickoff_kst_v4668(it: Dict[str, Any], target_k: datetime) -> Optional[datetime]:
+    iso_raw = str(it.get("start_kst_iso") or "").strip()
+    if iso_raw:
+        try:
+            dt = datetime.fromisoformat(iso_raw.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=KST)
+            return dt.astimezone(KST)
+        except Exception:
+            pass
+    full_s = str(it.get("match_dt_full_kst") or "").strip()
+    m_full = _KST_DT_FULL_RE_V4668.search(full_s)
+    if m_full:
+        try:
+            return datetime(
+                int(m_full.group(1)), int(m_full.group(2)), int(m_full.group(3)),
+                int(m_full.group(4)), int(m_full.group(5)), tzinfo=KST,
+            )
+        except Exception:
+            pass
+    short_s = str(it.get("match_dt_kst") or "").strip()
+    m_sh = _KST_DT_SHORT_RE_V4668.search(short_s)
+    if m_sh:
+        try:
+            mm, dd, hh, mi = int(m_sh.group(1)), int(m_sh.group(2)), int(m_sh.group(3)), int(m_sh.group(4))
+            yr = target_k.year
+            if target_k.month == 1 and mm == 12:
+                yr -= 1
+            elif target_k.month == 12 and mm == 1:
+                yr += 1
+            return datetime(yr, mm, dd, hh, mi, tzinfo=KST)
+        except Exception:
+            pass
+    return None
+
+
+def _probe_espn_event_by_dates_v4668(
+    slug: str,
+    sport: str,
+    league_code: str,
+    league_full: str,
+    ev_id: str,
+    ko_dt: datetime,
+) -> Optional[Dict[str, Any]]:
+    now_m = time.monotonic()
+    pk = (slug, ev_id)
+    cached = _STALE_LIVE_PROBE_CACHE_V4668.get(pk)
+    if cached and (now_m - cached[0]) < 60.0:
+        return dict(cached[1]) if cached[1] else None
+    try:
+        from app import sportiq_datacenter as _dc_probe
+    except Exception:
+        return None
+    d0 = (ko_dt - timedelta(days=1)).strftime("%Y%m%d")
+    d1 = ko_dt.strftime("%Y%m%d")
+    found: Optional[Dict[str, Any]] = None
+    for dt_s in (d0, d1):
+        url = f"https://site.api.espn.com/apis/site/v2/sports/{slug}/scoreboard?dates={dt_s}&limit=100"
+        data = _dc_probe._fetch_json(url, timeout=4)
+        if not data:
+            continue
+        try:
+            parsed = _dc_probe._parse_espn_scoreboard_events(data, league_code, sport, league_full)
+        except Exception:
+            parsed = []
+        for cand in parsed:
+            c_ev = str(cand.get("espn_event_id") or "").strip()
+            c_tail = str(cand.get("id") or "").rsplit("-", 1)[-1]
+            if c_ev == ev_id or c_tail == ev_id:
+                found = cand
+                break
+        if found:
+            break
+    if len(_STALE_LIVE_PROBE_CACHE_V4668) > 256:
+        _STALE_LIVE_PROBE_CACHE_V4668.clear()
+    _STALE_LIVE_PROBE_CACHE_V4668[pk] = (now_m, dict(found) if found else None)
+    return found
+
+
+def _reconcile_stale_live_matches_v4668(
+    items: List[Dict[str, Any]],
+    target_k: datetime,
+    now_k: Optional[datetime] = None,
+    *,
+    probe_espn: bool = True,
+) -> int:
+    """Prevents zombie LIVE badges across KST/US date boundaries:
+    1) Repairs any cross-sport corrupted Korean team names (e.g. NFL '플로리다 팬서스' -> '캐롤라이나 팬서스').
+    2) For any item still in state=='in' past its sport's max realistic duration, actively re-probes
+       ESPN across both local date (ko_dt - 1 day) and KST date (ko_dt) to capture Final scores.
+    3) Safety guard: if an aged LIVE game is no longer confirmed live by ESPN, transitions it to
+       state='post' ('종료') instead of freezing infinitely as '🔴 경기중'."""
+    if not isinstance(items, list):
+        return 0
+    ref_now = now_k or datetime.now(KST)
+    reconciled = 0
+    evict_sticky_ids: List[str] = []
+
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        sp_raw = str(it.get("sport") or "")
+        lg_code = str(it.get("league_code") or it.get("league") or "").strip().upper()
+        eff_sp = _canonical_sport_scope_v4668(sp_raw, lg_code)
+
+        for side in ("home", "away"):
+            if it.get(side):
+                fixed_nm = _localize_team_ko_v37(str(it[side]), eff_sp or sp_raw, lg_code)
+                if fixed_nm != it[side]:
+                    it[side] = fixed_nm
+
+        if str(it.get("state") or "").strip().lower() != "in":
+            continue
+
+        ko_dt = _parse_item_kickoff_kst_v4668(it, target_k)
+        if ko_dt is None:
+            continue
+        elapsed = (ref_now - ko_dt).total_seconds()
+        max_dur = _MAX_LIVE_DURATION_SEC_V4668.get(eff_sp, 4.5 * 3600.0)
+        if elapsed <= max_dur:
+            continue
+
+        # Aged LIVE match detected -> actively probe ESPN across (d0, d1) date window first
+        confirmed_live = False
+        ev_id = str(it.get("espn_event_id") or "").strip()
+        if not ev_id:
+            tail = str(it.get("id") or "").rsplit("-", 1)[-1]
+            if tail.isdigit():
+                ev_id = tail
+        probe_meta = _ESPN_STALE_PROBE_SLUGS_V4668.get(lg_code)
+        if not probe_meta and eff_sp == "american_football":
+            probe_meta = _ESPN_STALE_PROBE_SLUGS_V4668["NFL"]
+        elif not probe_meta and eff_sp == "hockey":
+            probe_meta = _ESPN_STALE_PROBE_SLUGS_V4668["NHL"]
+        elif not probe_meta and eff_sp == "baseball" and lg_code == "MLB":
+            probe_meta = _ESPN_STALE_PROBE_SLUGS_V4668["MLB"]
+        elif not probe_meta and eff_sp == "basketball" and lg_code in ("NBA", "WNBA"):
+            probe_meta = _ESPN_STALE_PROBE_SLUGS_V4668[lg_code]
+
+        if probe_espn and ev_id and probe_meta:
+            slug, p_sport = probe_meta
+            fresh = _probe_espn_event_by_dates_v4668(
+                slug,
+                p_sport,
+                lg_code or str(it.get("league") or ""),
+                str(it.get("league_full") or lg_code),
+                ev_id,
+                ko_dt,
+            )
+            if fresh:
+                f_state = str(fresh.get("state") or "").strip().lower()
+                if f_state in ("in", "post"):
+                    it["state"] = f_state
+                    f_badge = str(fresh.get("status_badge") or "").strip()
+                    if f_state == "post" and f_badge.lower() in ("final", "ft", "full time", "ended", ""):
+                        it["status_badge"] = "종료"
+                    elif f_badge:
+                        it["status_badge"] = f_badge
+                    if fresh.get("home_score") not in (None, ""):
+                        it["home_score"] = fresh["home_score"]
+                    if fresh.get("away_score") not in (None, ""):
+                        it["away_score"] = fresh["away_score"]
+                    ps = fresh.get("period_scores")
+                    if isinstance(ps, list) and ps:
+                        it["period_scores"] = " · ".join(str(x) for x in ps if x)
+                    elif isinstance(ps, str) and ps:
+                        it["period_scores"] = ps
+                    for side in ("home", "away"):
+                        if fresh.get(side):
+                            it[side] = _localize_team_ko_v37(str(fresh[side]), p_sport, lg_code)
+                    if f_state == "in":
+                        confirmed_live = True
+                    else:
+                        reconciled += 1
+                        evict_sticky_ids.append(str(it.get("id") or ""))
+
+        if not confirmed_live and str(it.get("state") or "").strip().lower() == "in":
+            # Safety guard: prevent infinite zombie LIVE badge after max realistic duration
+            it["state"] = "post"
+            it["status_badge"] = "종료"
+            it["_stale_live_guarded_v4668"] = True
+            reconciled += 1
+            evict_sticky_ids.append(str(it.get("id") or ""))
+
+    if evict_sticky_ids:
+        ymd_k = target_k.strftime("%Y%m%d")
+        with _RT_V4616_LOCK:
+            bkt = _SAME_DAY_STICKY_V4642.get(ymd_k)
+            if isinstance(bkt, dict):
+                for eid in evict_sticky_ids:
+                    if eid in bkt and str((bkt[eid] or {}).get("state") or "").lower() == "in":
+                        bkt.pop(eid, None)
+    return reconciled
+
+
 def _with_espn_supplement_v50(items: List[Dict[str, Any]], off_i: int) -> List[Dict[str, Any]]:
     """Add ESPN sports this collector lacks (NFL, MLB, UFC, tennis, F1).
 
@@ -33609,9 +34033,12 @@ def _with_espn_supplement_v50(items: List[Dict[str, Any]], off_i: int) -> List[D
         it = dict(it)
         # Supplement rows (NFL, MLB, tennis…) come straight from ESPN in English.
         sp_v = str(it.get("sport") or "")
+        lg_v = str(it.get("league_code") or it.get("league") or "")
         for side in ("home", "away"):
             if it.get(side):
-                it[side] = _localize_team_ko_v37(str(it[side]), sp_v)
+                it[side] = _localize_team_ko_v37(str(it[side]), sp_v, lg_v)
+        if str(it.get("state") or "").lower() == "post" and str(it.get("status_badge") or "").strip().lower() in ("final", "ft", "full time", "ended"):
+            it["status_badge"] = "종료"
         ps = it.get("period_scores")
         if isinstance(ps, list):
             it["period_scores"] = " · ".join(str(x) for x in ps if x)

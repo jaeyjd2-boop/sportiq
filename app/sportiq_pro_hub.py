@@ -203,6 +203,11 @@ def restore_pro_hub_from_pg() -> int:
                     continue
     except Exception:
         return 0
+    if restored > 0:
+        try:
+            reconcile_mismatched_pro_hub_teams()
+        except Exception:
+            pass
     return restored
 
 
@@ -245,9 +250,41 @@ def _init_tables() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_pro_hub_votes_match ON pro_hub_match_votes(match_key)"
         )
+    reconcile_mismatched_pro_hub_teams()
     if not _PG_HUB_RESTORED[0] and _pg_hub_sync_enabled():
         _PG_HUB_RESTORED[0] = True
         threading.Thread(target=restore_pro_hub_from_pg, daemon=True, name="sq-pro-hub-pg-restore").start()
+
+
+def reconcile_mismatched_pro_hub_teams() -> int:
+    """Idempotently repairs cross-sport corrupted Korean team names in pro_hub_matches
+    (e.g. NFL '플로리다 팬서스' -> '캐롤라이나 팬서스')."""
+    try:
+        from app import sportiq_lounge_router as lr
+        repair_fn = getattr(lr, "_repair_cross_sport_team_ko_v4668", None)
+    except Exception:
+        repair_fn = None
+    if not callable(repair_fn):
+        return 0
+    repaired = 0
+    with _hub_conn(write=True) as conn:
+        rows = conn.execute(
+            "SELECT match_key, sport, league, home_team, away_team FROM pro_hub_matches"
+        ).fetchall()
+        for r in rows:
+            sp = str(r["sport"] or "")
+            lg = str(r["league"] or "")
+            h_old = str(r["home_team"] or "")
+            a_old = str(r["away_team"] or "")
+            h_new = repair_fn(h_old, sp, lg)
+            a_new = repair_fn(a_old, sp, lg)
+            if h_new != h_old or a_new != a_old:
+                conn.execute(
+                    "UPDATE pro_hub_matches SET home_team = ?, away_team = ? WHERE match_key = ?",
+                    (h_new, a_new, str(r["match_key"])),
+                )
+                repaired += 1
+    return repaired
 
 
 # ---------------------------------------------------------------------------
@@ -547,6 +584,8 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]], notify_indexnow: bool =
                     match_date, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(match_key) DO UPDATE SET
+                    home_team = excluded.home_team,
+                    away_team = excluded.away_team,
                     home_score = excluded.home_score,
                     away_score = excluded.away_score,
                     state = excluded.state,
