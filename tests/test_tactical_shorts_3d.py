@@ -1012,6 +1012,168 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(seeded_item["league"], "NBA")
         self.assertEqual(seeded_item["home_team"], "보스턴 셀틱스")
 
+    def test_19_purge_legacy_ncaa_ai_seeds_and_ensure_today_major_pro_seed(self) -> None:
+        from unittest.mock import patch
+        from app import sportiq_lounge_router as slr
+        from app import sportiq_pro_hub as ph
+
+        now_k = datetime.now(KST)
+        today_iso = now_k.isoformat(timespec="seconds")
+        yesterday_iso = (now_k - timedelta(days=1)).isoformat(timespec="seconds")
+        kf_dummy = json.dumps(sr.generate_tactical_keyframes("아스널", "첼시", "HOME", "wing_cross"), ensure_ascii=False)
+
+        # Simulate pre-patch production DB state: move existing rows to yesterday and inject legacy NCAA + NFL AI seeds
+        with sr._db_conn(write=True) as conn:
+            conn.execute("UPDATE tactical_shorts SET created_at = ?", (yesterday_iso,))
+            cur_ncaa = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('SOCCER_ALL-401932686', '해외축구', 'Michigan St', 'Kansas', '',
+                          'SportIQ AI 전술봇', 'HOME', '측면 크로스 공략',
+                          '[해외축구] Michigan St vs Kansas · 측면 오버래핑', 'wing_cross',
+                          ?, '', '', '', 14, 8, 21, 4, 'LIVE', '', 0, 1, ?)
+                """,
+                (kf_dummy, today_iso),
+            )
+            ncaa_live_id = int(cur_ncaa.lastrowid)
+            conn.execute(
+                "INSERT INTO tactical_short_danmaku (short_id, author, message, color, created_at) VALUES (?, '봇', '레거시 탄막', '#8ec0ff', ?)",
+                (ncaa_live_id, today_iso),
+            )
+
+            cur_ncaa_holy = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('SOCCER_ALL-401932679', '해외축구', 'North Carolina', 'Stanford', '',
+                          'SportIQ AI 전술봇', 'AWAY', '역습 공략',
+                          '[해외축구] North Carolina vs Stanford · 고속 역습', 'counter_through',
+                          ?, '', '', '', 19, 11, 28, 6, 'HOLY_LAND', '1 : 2', 1, 1, ?)
+                """,
+                (kf_dummy, today_iso),
+            )
+            ncaa_holy_id = int(cur_ncaa_holy.lastrowid)
+
+            cur_nfl = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('NFL-401999999', 'NFL', 'Buccaneers', 'Panthers', '',
+                          'SportIQ AI 샌드백봇', 'HOME', '전방 압박',
+                          '[NFL AI 샌드백] Buccaneers vs Panthers', 'high_press',
+                          ?, '', '', '', 9, 7, 12, 3, 'LIVE', '', 0, 1, ?)
+                """,
+                (kf_dummy, today_iso),
+            )
+            nfl_id = int(cur_nfl.lastrowid)
+
+            # Human user post must NEVER be purged
+            cur_human = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('user:epl:keep-me', 'EPL', '아스널', '토트넘', '',
+                          '진짜유저닉네임', 'HOME', '북런던 더비 하프스페이스 컷백 승리 예상',
+                          '[EPL] 아스널 vs 토트넘 · 유저 전술 픽', 'halfspace_cutback',
+                          ?, '', '', '', 10, 2, 5, 0, 'LIVE', '', 0, 0, ?)
+                """,
+                (kf_dummy, yesterday_iso),
+            )
+            human_id = int(cur_human.lastrowid)
+
+        # 1. Read-side & sitemap guards exclude legacy NCAA/NFL AI seeds even before purge
+        listed_ids = {int(it["id"]) for it in sr.list_tactical_shorts(status="ALL", limit=60)}
+        self.assertNotIn(ncaa_live_id, listed_ids)
+        self.assertNotIn(ncaa_holy_id, listed_ids)
+        self.assertNotIn(nfl_id, listed_ids)
+        self.assertIn(human_id, listed_ids)
+        self.assertIsNone(sr.get_tactical_short(ncaa_live_id))
+        self.assertEqual(CLIENT.get(f"/shorts/{ncaa_live_id}").status_code, 404)
+
+        # 2. Physical purge removes legacy NCAA/NFL AI seeds and their danmaku, keeping human post intact
+        purged = sr.purge_legacy_non_major_ai_seeds()
+        self.assertGreaterEqual(purged, 3)
+        with sr._db_conn(write=False) as conn:
+            rem_bad = conn.execute(
+                "SELECT COUNT(*) FROM tactical_shorts WHERE id IN (?, ?, ?)",
+                (ncaa_live_id, ncaa_holy_id, nfl_id),
+            ).fetchone()[0]
+            rem_dm = conn.execute(
+                "SELECT COUNT(*) FROM tactical_short_danmaku WHERE short_id = ?",
+                (ncaa_live_id,),
+            ).fetchone()[0]
+            rem_human = conn.execute(
+                "SELECT COUNT(*) FROM tactical_shorts WHERE id = ?",
+                (human_id,),
+            ).fetchone()[0]
+        self.assertEqual(int(rem_bad), 0)
+        self.assertEqual(int(rem_dm), 0)
+        self.assertEqual(int(rem_human), 1)
+
+        # 3. ensure_today_major_pro_ai_seed immediately populates >=1 today Korean major pro card at top of feed & sitemap
+        sr._TODAY_MAJOR_SEED_OK.clear()
+        live_today_matches = [
+            {
+                "match_key": f"NBA-LIVE-TODAY-{now_k.strftime('%Y%m%d')}",
+                "sport": "basketball",
+                "league": "NBA",
+                "home_team": "Dallas Mavericks",
+                "away_team": "Boston Celtics",
+                "state": "pre",
+                "kickoff_kst": "12.01 (화) 11:00",
+            },
+            {
+                "match_key": f"EPL-LIVE-TODAY-{now_k.strftime('%Y%m%d')}",
+                "sport": "soccer",
+                "league": "EPL",
+                "home_team": "Arsenal",
+                "away_team": "Chelsea",
+                "state": "pre",
+                "kickoff_kst": "12.01 (화) 21:30",
+            },
+        ]
+        with patch.object(ph, "list_persisted_matches", return_value=live_today_matches), \
+             patch.object(slr, "_RT_V4616_CACHE", {}):
+            r_api = CLIENT.get("/api/shorts", params={"limit": 30})
+            r_xml = CLIENT.get("/sitemap-shorts.xml")
+
+        self.assertEqual(r_api.status_code, 200)
+        api_items = r_api.json()["items"]
+        self.assertGreaterEqual(len(api_items), 1)
+        top_card = api_items[0]
+        self.assertEqual(top_card["status"], "LIVE")
+        self.assertIn(top_card["league"], ("EPL", "NBA"))
+        self.assertTrue(sr._has_hangul(top_card["home_team"]))
+        self.assertTrue(sr._has_hangul(top_card["away_team"]))
+        self.assertEqual(str(top_card["created_at"])[:10], now_k.strftime("%Y-%m-%d"))
+
+        all_feed_blob = " ".join(f"{it['league']} {it['home_team']} {it['away_team']} {it['headline']}" for it in api_items)
+        for bad in ("Michigan", "Kansas", "North Carolina", "Stanford", "Buccaneers", "해외축구", "NCAA"):
+            self.assertNotIn(bad, all_feed_blob)
+
+        self.assertEqual(r_xml.status_code, 200)
+        self.assertNotIn(f"/shorts/{ncaa_live_id}</loc>", r_xml.text)
+        self.assertNotIn(f"/shorts/{ncaa_holy_id}</loc>", r_xml.text)
+        self.assertNotIn(f"/shorts/{nfl_id}</loc>", r_xml.text)
+        self.assertIn(f"/shorts/{top_card['id']}</loc>", r_xml.text)
+
 
 if __name__ == "__main__":
     unittest.main()
