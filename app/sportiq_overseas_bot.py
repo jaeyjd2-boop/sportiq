@@ -106,16 +106,34 @@ def daily_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str
                     f"({_team(c)} {outcome}) · {_appearance_text(a) if a else '출전 기록 확인 중'}")
             played = bool(a and a.get("status") in ("선발", "교체 출전"))
             score = (a or {}).get("goals", 0) * 3 + (a or {}).get("assists", 0) * 2 + (1 if played else 0)
-            rows.append((k, score, line, c["name_ko"], a))
+            game = f"{f['home_ko']} {f['score']} {f['away_ko']}"
+            rows.append((k, score, line, c["name_ko"], a, game))
     if not rows:
         return None
     rows.sort(key=lambda r: (r[0], -r[1]))
     stars = [r for r in sorted(rows, key=lambda r: -r[1]) if r[4] and (r[4].get("goals") or r[4].get("assists"))][:2]
     head = ", ".join(f"{r[3]} {_appearance_text(r[4]).split(' · ', 1)[-1]}" for r in stars)
     played = [r for r in rows if r[4] and r[4].get("status") in ("선발", "교체 출전")]
-    title = f"[출전 기록] {_day(end)} 해외파 {len(played)}명 출전" + (f" — {head}" if head else "")
     body = [f"{_day(start)} 09시 ~ {_day(end)} 09시(한국시간)에 끝난 해외파 소속 팀 경기와 출전 기록입니다.", ""]
-    body += [f"• {r[2]}" for r in played] or ["• 이 시간에 뛴 선수가 없습니다."]
+    if played:
+        title = f"[출전 기록] {_day(end)} 해외파 {len(played)}명 출전" + (f" — {head}" if head else "")
+        body += [f"• {r[2]}" for r in played]
+    else:
+        # 뛴 선수가 없는 날: "0명 출전" 대신 누가 어떤 상태였는지, 팀 경기 결과는 어땠는지를 쓴다.
+        names = list(dict.fromkeys(r[3] for r in rows))
+        status = {r[3]: (_appearance_text(r[4]) if r[4] else "출전 기록 확인 중") for r in rows}
+        if len(names) <= 2:
+            who = ", ".join(f"{n} {status[n].replace('(미출전)', '')}" for n in names)
+        else:
+            who = f"{len(names)}명 미출전"
+        title = f"[출전 기록] {_day(end)} 해외파 출전 없음 — {who}"
+        body.append("• 이 시간에 뛴 선수가 없습니다. 소속 팀 경기 결과:")
+        games: Dict[str, List[str]] = {}
+        for r in rows:
+            games.setdefault(r[5], []).append(f"{r[3]} {status[r[3]]}")
+        body += [f"  - {g} — {', '.join(dict.fromkeys(ps))}" for g, ps in games.items()]
+        body += ["", FOOTER]
+        return f"mp_bot_overseas_daily_{end:%Y%m%d}", title[:140], "\n".join(body)[:4000], ["#해외파", "#출전기록"]
     # 뛰지 않은 선수는 이름만 한 줄로(글이 너무 길어지지 않게)
     for label, test in (("벤치(미출전)", lambda a: a and a.get("status") == "벤치(미출전)"),
                         ("명단 제외", lambda a: a and a.get("status") == "명단 제외"),
