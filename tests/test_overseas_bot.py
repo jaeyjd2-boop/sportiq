@@ -45,6 +45,7 @@ class PostTextTest(unittest.TestCase):
         self.assertIn("손흥민 — LAFC 4-1 Y (LAFC 승) · 선발 · 2골", body)
         self.assertNotIn("1-0 X", body)
         self.assertIn("#해외파", tags)
+        self.assertIn("zynktv.com/briefing", body)
 
     def test_daily_no_one_played_shows_games_not_zero(self):
         cards = [
