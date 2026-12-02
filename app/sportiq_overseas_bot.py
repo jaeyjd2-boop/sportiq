@@ -2,7 +2,8 @@
 
 빈 게시판으로 사람을 부르지 않으려고, 기록 글이 먼저 쌓이게 한다.
 - 매일 09:00(한국시간) 뒤: "어젯밤 해외파 출전 기록" — 지난 24시간 동안 끝난 소속 팀 경기와 선수의 출전 상태
-  (선발·교체·벤치·명단 제외, 골·도움). 끝난 경기가 없으면 올리지 않는다.
+  (선발·교체·벤치·명단 제외, 골·도움). 끝난 경기가 없는 날(2026-12-02~)은 대신 "오늘 해외파 경기"(오늘 09시~내일 09시
+  소속 팀 경기)를 올린다. 단 그 주 시간표 글이 다루는 날(목·금, 시간표가 이미 있는 토·일)에는 겹치지 않게 올리지 않는다.
 - 매주 목요일 09:30 뒤(늦어도 금요일): "이번 주 해외파 경기 시간표" — 지금부터 일요일 밤까지 소속 팀 경기(한국시간).
 데이터: 징크 공개 API(https://api.zynktv.com/api/v1/public/players). ESPN 선수 정보·경기 명단 기준.
 글은 community_member_posts에 league='OVERSEAS', 작성자 '징크 기록봇'으로 직접 넣는다(사람 글과 같은 목록).
@@ -147,6 +148,51 @@ def daily_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str
     return f"mp_bot_overseas_daily_{end:%Y%m%d}", title[:140], "\n".join(body)[:4000], ["#해외파", "#출전기록"]
 
 
+def today_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str, str, str, List[str]]]:
+    """밤사이 끝난 경기가 없는 날: 오늘 09:00~내일 09:00(KST) 소속 팀 경기. 아침 글과 같은 id(하루 한 글)."""
+    now = now.astimezone(KST)
+    start = now.replace(hour=DAILY_AT[0], minute=DAILY_AT[1], second=0, microsecond=0)
+    end = start + timedelta(days=1)
+    games: Dict[str, Dict[str, Any]] = {}
+    for c in cards:
+        for f in c.get("next") or []:
+            k = _kst(f["kickoff_utc"])
+            if not (start <= k < end):
+                continue
+            g = games.setdefault(f"{f['kickoff_utc']}|{f['home']}|{f['away']}", {"k": k, "f": f, "team": _team(c), "players": []})
+            if c["name_ko"] not in g["players"]:
+                g["players"].append(c["name_ko"])
+    if not games:
+        return None
+    rows = sorted(games.values(), key=lambda g: g["k"])
+    names = list(dict.fromkeys(n for g in rows for n in g["players"]))
+    who = "·".join(names[:3]) + (f" 외 {len(names) - 3}명" if len(names) > 3 else "")
+    title = f"[오늘 경기] {_day(start)} 해외파 {len(rows)}경기 — {who}"
+    body = [f"어젯밤에는 끝난 해외파 소속 팀 경기가 없었습니다. {_day(start)} 09시 ~ {_day(end)} 09시(한국시간)에 열리는 경기입니다.",
+            "출전 여부는 경기 직전 명단이 나와야 알 수 있어요.", ""]
+    for g in rows:
+        f = g["f"]
+        when = f"{g['k']:%H:%M}" if g["k"].date() == start.date() else f"{_day(g['k'])} {g['k']:%H:%M}"
+        opp = f["away_ko"] if f.get("is_home") else f["home_ko"]
+        body.append(f"• {when} {'·'.join(g['players'])} — {g['team']} {'vs' if f.get('is_home') else '원정 vs'} {opp} ({f.get('competition') or ''})")
+    body += ["", FOOTER]
+    return f"mp_bot_overseas_daily_{start:%Y%m%d}", title[:140], "\n".join(body)[:4000], ["#해외파", "#오늘경기"]
+
+
+def _week_id(now: datetime) -> str:
+    return f"mp_bot_overseas_week_{(now - timedelta(days=now.weekday())).date():%Y%m%d}"
+
+
+def quiet_day_post_allowed(now: datetime) -> bool:
+    """'오늘 해외파 경기' 글을 올려도 되는 날. 목·금은 주간 시간표 글 차례라, 토·일은 그 주 시간표가 이미 있으면 겹친다."""
+    wd = now.astimezone(KST).weekday()
+    if wd <= 2:
+        return True
+    if wd in (3, 4):
+        return False
+    return not exists(_week_id(now.astimezone(KST)))
+
+
 def weekly_post(cards: List[Dict[str, Any]], now: datetime) -> Optional[Tuple[str, str, str, List[str]]]:
     """지금부터 이번 주 일요일 밤(KST)까지의 소속 팀 경기. 같은 경기에 나오는 선수는 한 줄로 묶는다."""
     now = now.astimezone(KST)
@@ -260,6 +306,8 @@ def tick(now: Optional[datetime] = None, cards_fn=fetch_cards) -> List[str]:
     posted = []
     for kind in kinds:
         made = daily_post(cards, now) if kind == "daily" else weekly_post(cards, now)
+        if made is None and kind == "daily" and quiet_day_post_allowed(now):
+            made = today_post(cards, now)
         if made is None:
             mon = (now - timedelta(days=now.weekday())).date()
             _nothing.add(f"mp_bot_overseas_daily_{now:%Y%m%d}" if kind == "daily" else f"mp_bot_overseas_week_{mon:%Y%m%d}")

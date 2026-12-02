@@ -177,3 +177,44 @@ class NothingToPostTest(unittest.TestCase):
             self.assertEqual(bot.tick(thu, cards_fn=cards), [])
         self.assertEqual(len(calls), 1)
         bot._nothing.clear()
+
+
+class QuietDayTest(unittest.TestCase):
+    """밤사이 끝난 경기가 없는 날: '오늘 해외파 경기' 글(2026-12-02~). 목·금과 시간표가 있는 주말에는 올리지 않는다."""
+    WED = datetime(2026, 12, 2, 9, 5, tzinfo=bot.KST)
+
+    def _cards(self):
+        return [
+            _card("김태현", "가시마 앤틀러스", nxt=[_fx("2026-12-02T12:15Z", "Port FC", "가시마 앤틀러스", False, comp="ACL 엘리트")]),
+            _card("양현준", "셀틱", nxt=[_fx("2026-12-02T19:45Z", "셀틱", "하츠", True, comp="스코티시 프리미어십")]),
+            _card("김민수", "셀틱", nxt=[_fx("2026-12-02T19:45Z", "셀틱", "하츠", True, comp="스코티시 프리미어십")]),
+            _card("손흥민", "LAFC", nxt=[_fx("2026-12-03T01:30Z", "LAFC", "Z", True, comp="MLS")]),  # 내일 10:30: 창 밖
+        ]
+
+    def test_today_post_text(self):
+        pid, title, body, tags = bot.today_post(self._cards(), self.WED)
+        self.assertEqual(pid, "mp_bot_overseas_daily_20261202")  # 아침 글과 같은 id: 하루 한 글
+        self.assertEqual(title, "[오늘 경기] 12/2(수) 해외파 2경기 — 김태현·양현준·김민수")
+        self.assertIn("• 21:15 김태현 — 가시마 앤틀러스 원정 vs Port FC (ACL 엘리트)", body)
+        self.assertIn("• 12/3(목) 04:45 양현준·김민수 — 셀틱 vs 하츠", body)
+        self.assertNotIn("손흥민", body)
+        self.assertIn("zynktv.com/players", body)
+        self.assertEqual(tags, ["#해외파", "#오늘경기"])
+        self.assertIsNone(bot.today_post([_card("A", "T")], self.WED))
+
+    def test_allowed_days(self):
+        with patch.object(bot, "exists", lambda pid: False):
+            self.assertTrue(bot.quiet_day_post_allowed(self.WED))
+            self.assertFalse(bot.quiet_day_post_allowed(datetime(2026, 12, 3, 9, 5, tzinfo=bot.KST)))  # 목
+            self.assertFalse(bot.quiet_day_post_allowed(datetime(2026, 12, 4, 9, 5, tzinfo=bot.KST)))  # 금
+            self.assertTrue(bot.quiet_day_post_allowed(datetime(2026, 12, 5, 9, 5, tzinfo=bot.KST)))  # 토, 시간표 없음
+        with patch.object(bot, "exists", lambda pid: pid == "mp_bot_overseas_week_20261130"):
+            self.assertFalse(bot.quiet_day_post_allowed(datetime(2026, 12, 5, 9, 5, tzinfo=bot.KST)))  # 토, 시간표 있음
+
+    def test_tick_posts_today_on_quiet_wednesday(self):
+        bot._nothing.clear()
+        posted = []
+        with patch.object(bot, "exists", lambda pid: False),                 patch.object(bot, "insert_post", lambda *a: posted.append(a[1]) or True):
+            self.assertEqual(bot.tick(self.WED, cards_fn=self._cards), ["mp_bot_overseas_daily_20261202"])
+        self.assertTrue(posted[0].startswith("[오늘 경기]"))
+        bot._nothing.clear()
