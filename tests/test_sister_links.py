@@ -98,6 +98,12 @@ class LinkTests(unittest.TestCase):
     def setUp(self):
         sl._CACHE.clear()
 
+    def test_ergrow_links_off_after_switch(self):
+        # 2026-12-02 ergrow → 징크 301 이전 뒤: ergrow를 묻지 않고 링크도 없다
+        with patch.object(sl, "_http_json", side_effect=AssertionError("ergrow를 묻지 않는다")):
+            self.assertIsNone(sl.ergrow_preview(42679, "hockey", "Boston Bruins", "Winnipeg Jets"))
+
+    @patch.object(sl, "ERGROW_LINKS", True)
     def test_ergrow_only_published_same_site_post(self):
         def http(url, timeout=4.0):
             self.assertIn("slug=boston-bruins-vs-winnipeg-jets-hockey-preview-42679%2Csca-auto-hockey-42679", url)

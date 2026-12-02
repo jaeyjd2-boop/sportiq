@@ -52,7 +52,8 @@ class CardTests(unittest.TestCase):
         first = cards[0]
         self.assertEqual(first["match_label"], "입스위치 vs Aston Villa FC")
         self.assertEqual(first["pick_league"], "EPL")
-        self.assertEqual(first["links"], {"ergrow": POSTS[1]["link"], "zynktv": "https://zynktv.com/match/38147",
+        # 2026-12-02 301 이전 뒤 ergrow 링크는 내보내지 않는다(카드 고르기에는 계속 쓴다)
+        self.assertEqual(first["links"], {"ergrow": None, "zynktv": "https://zynktv.com/match/38147",
                                           "gyeonggipan": "https://gyeonggipan.com/match/38147/"})
         self.assertEqual(cards[1]["pick_league"], "NBA")
 
