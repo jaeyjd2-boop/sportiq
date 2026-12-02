@@ -41,6 +41,10 @@ log = logging.getLogger("sportiq.sister")
 
 ZYNKTV = "https://zynktv.com"
 ERGROW = "https://ergrow.com"
+# 2026-12-02: ergrow.com 글은 징크로 301 이전됐다. ergrow 프리뷰 링크는 같은 징크 경기 페이지(이미 "zynktv"로 주는 주소)로
+# 넘어가기만 하므로 더는 내보내지 않는다. 최근 프리뷰 목록은 /picks 카드 고르기에만 계속 쓴다(새 글이 없어 곧 비고,
+# 그때는 supplement_upcoming_match_cards가 오늘 경기로 채운다).
+ERGROW_LINKS = False
 GYEONGGIPAN = "https://gyeonggipan.com"
 GYEONGGIPAN_PAST_DAYS = 1     # 경기판 build.js DAYS_BEFORE / DAYS_AFTER
 GYEONGGIPAN_FUTURE_DAYS = 6
@@ -202,6 +206,8 @@ def _http_json(url: str, timeout: float = 4.0):
 
 
 def ergrow_preview(match_id: int, sport: str, home: str, away: str) -> Optional[str]:
+    if not ERGROW_LINKS:
+        return None
     key = f"ergrow:{match_id}"
     cached, value = _cget(key)
     if cached:
@@ -406,7 +412,7 @@ def upcoming_match_cards(limit: int = 8, now: Optional[datetime] = None) -> List
             "id": mid, "sport": sport, "league": league_ko(sport, str(r.get("league") or "")), "home": home, "away": away,
             "kickoff": ko.astimezone(KST).isoformat(), "pick_league": pick_league_code(sport, str(r.get("league") or "")),
             "match_label": f"{home} vs {away}",
-            "links": {"ergrow": previews[mid], "zynktv": f"{ZYNKTV}/match/{mid}",
+            "links": {"ergrow": previews[mid] if ERGROW_LINKS else None, "zynktv": f"{ZYNKTV}/match/{mid}",
                       "gyeonggipan": gyeonggipan_link({"id": mid}, ko, now)},
         })
     _cput("cards", CARD_TTL, cards)
