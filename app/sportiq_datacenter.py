@@ -695,6 +695,11 @@ def get_live_scores(
             m.pop("ai", None)
             m.pop("drop_badge", None)
             m["is_sample"] = _is_sample_match(m)
+            ps = m.get("period_scores")
+            if isinstance(ps, str):
+                m["period_scores"] = [seg.strip() for seg in ps.split("·") if seg.strip()] if ps.strip() else []
+            elif not isinstance(ps, list):
+                m["period_scores"] = []
         counts = _live_score_counts(matches)
         filtered = matches
         if sport and sport.strip().lower() != "all":
