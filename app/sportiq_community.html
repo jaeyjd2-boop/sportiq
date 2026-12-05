@@ -2,6 +2,7 @@
 <html lang="ko" class="dark">
 <head>
   <meta charset="UTF-8" />
+  <script>(function(){var m={};window.__sqSafeLS={get:function(k,d){try{var v=window.localStorage.getItem(k);return v===null?(d===undefined?null:d):v;}catch(e){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:(d===undefined?null:d);}},set:function(k,v){try{window.localStorage.setItem(k,String(v));}catch(e){m[k]=String(v);}},remove:function(k){try{window.localStorage.removeItem(k);}catch(e){delete m[k];}}};})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SportIQ 라이브스코어·실시간 스코어 | 리그 순위표·승부예측 투표 커뮤니티</title>
   <meta name="description" content="축구·야구·농구·배구·하키 실시간 라이브스코어와 EPL·K리그·NBA·MLB 리그 순위표, 경기 승부예측 투표와 응원톡 커뮤니티를 가입 없이 이용하세요." />
@@ -975,14 +976,14 @@
   </div>
 
   <script>
-    const sessionId = localStorage.getItem('sportiq_sid') || ('sid_' + Math.random().toString(36).slice(2, 10));
-    localStorage.setItem('sportiq_sid', sessionId);
+    const sessionId = window.__sqSafeLS.get('sportiq_sid') || ('sid_' + Math.random().toString(36).slice(2, 10));
+    window.__sqSafeLS.set('sportiq_sid', sessionId);
 
-    let state = {
-      role: localStorage.getItem('sportiq_user_role') || 'GUEST',
-      points: Number(localStorage.getItem('sportiq_pts') || 120),
-      streak: Number(localStorage.getItem('sportiq_streak') || 3),
-      checkedToday: localStorage.getItem('sportiq_checked') === new Date().toISOString().slice(0, 10),
+    var state = window.state = {
+      role: window.__sqSafeLS.get('sportiq_user_role') || 'GUEST',
+      points: Number(window.__sqSafeLS.get('sportiq_pts') || 120),
+      streak: Number(window.__sqSafeLS.get('sportiq_streak') || 3),
+      checkedToday: window.__sqSafeLS.get('sportiq_checked') === new Date().toISOString().slice(0, 10),
       activeTab: 'feed',
       activePostId: null,
       chartInstance: null,
@@ -1042,7 +1043,7 @@
     }
 
     function setRole(role, notify = false) {
-      state.role = role; localStorage.setItem('sportiq_user_role', role); const mb = document.getElementById('sidebarMemberBtn'); if (mb) { if (role !== 'GUEST') { mb.className = 'w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-300 transition'; mb.textContent = `✅ ${role} 등급 혜택 활성화 중`; } else { mb.className = 'w-full rounded-xl bg-white py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-300 transition'; mb.textContent = '1초 만에 정회원(MEMBER) 무료 전환'; } }
+      state.role = role; window.__sqSafeLS.set('sportiq_user_role', role); const mb = document.getElementById('sidebarMemberBtn'); if (mb) { if (role !== 'GUEST') { mb.className = 'w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-300 transition'; mb.textContent = `✅ ${role} 등급 혜택 활성화 중`; } else { mb.className = 'w-full rounded-xl bg-white py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-300 transition'; mb.textContent = '1초 만에 정회원(MEMBER) 무료 전환'; } }
       const labels = { GUEST: '오픈 게스트', MEMBER: '정회원 MEMBER', PRO: 'PRO 분석가' };
       document.getElementById('currentRoleBadge').textContent = labels[role] || role;
       document.querySelectorAll('.role-btn').forEach(btn => {
@@ -1343,8 +1344,8 @@
     }
 
     function updatePointsUI() {
-      localStorage.setItem('sportiq_pts', state.points); localStorage.setItem('sportiq_user_points', String(state.points));
-      localStorage.setItem('sportiq_streak', state.streak);
+      window.__sqSafeLS.set('sportiq_pts', state.points); window.__sqSafeLS.set('sportiq_user_points', String(state.points));
+      window.__sqSafeLS.set('sportiq_streak', state.streak);
       document.getElementById('pointsBadge').textContent = state.points + ' P'; const mpb = document.getElementById('mobilePointsBadge'); if (mpb) mpb.textContent = state.points + ' P'; const mab = document.getElementById('mobileAttendanceBtn'); if (mab) { mab.disabled = state.checkedInToday; mab.textContent = state.checkedInToday ? '✅ 출석완료' : '출석체크 +10P'; mab.className = state.checkedInToday ? 'rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-emerald-300 cursor-default' : 'rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-emerald-400 transition'; }
       document.getElementById('streakDays').textContent = state.streak;
       const btn = document.getElementById('attendanceBtn');
@@ -1359,12 +1360,12 @@
       state.checkedToday = true;
       state.points += 10;
       state.streak += 1;
-      localStorage.setItem('sportiq_checked', new Date().toISOString().slice(0, 10));
+      window.__sqSafeLS.set('sportiq_checked', new Date().toISOString().slice(0, 10));
       updatePointsUI();
       showToast('출석 체크 완료! +10P가 적립되었습니다.');
     }
 
-    function lockQuickChallengeUI() { const today = new Date().toISOString().slice(0, 10); if (localStorage.getItem('sportiq_challenge_date') === today) { const st = document.getElementById('quickChallengeStatus'); if (st) { st.classList.remove('hidden'); st.textContent = '✅ 오늘 챌린지 완료 (+20P 지급됨)'; } ['quickChallengeHomeBtn','quickChallengeDrawBtn','quickChallengeAwayBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('opacity-60'); }); } } function quickChallenge(pick) { const today = new Date().toISOString().slice(0, 10); if (localStorage.getItem('sportiq_challenge_date') === today) { showToast('오늘의 승부예측 챌린지는 이미 참여 완료했습니다!'); return; } localStorage.setItem('sportiq_challenge_date', today); localStorage.setItem('sportiq_challenge_pick', pick); lockQuickChallengeUI();
+    function lockQuickChallengeUI() { const today = new Date().toISOString().slice(0, 10); if (window.__sqSafeLS.get('sportiq_challenge_date') === today) { const st = document.getElementById('quickChallengeStatus'); if (st) { st.classList.remove('hidden'); st.textContent = '✅ 오늘 챌린지 완료 (+20P 지급됨)'; } ['quickChallengeHomeBtn','quickChallengeDrawBtn','quickChallengeAwayBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('opacity-60'); }); } } function quickChallenge(pick) { const today = new Date().toISOString().slice(0, 10); if (window.__sqSafeLS.get('sportiq_challenge_date') === today) { showToast('오늘의 승부예측 챌린지는 이미 참여 완료했습니다!'); return; } window.__sqSafeLS.set('sportiq_challenge_date', today); window.__sqSafeLS.set('sportiq_challenge_pick', pick); lockQuickChallengeUI();
       state.points += 20;
       updatePointsUI();
       showToast(`'${pick}' 승부예측 챌린지 참여 완료! (+20P)`);
@@ -1702,7 +1703,7 @@ setRole(state.role); lockQuickChallengeUI();
       const data = await res.json();
       globalMatchesData = data.matches || [];
       renderGlobalTop10();
-      renderSidebarGlobalTop5(); if (globalMatchesData && globalMatchesData.length) { const top = globalMatchesData[0]; const topTitle = top.matchup || top.match_title || ''; const t = document.getElementById('quickChallengeTitle'); if (t && topTitle) t.textContent = `${topTitle} 예상 승자는?`; const parts = topTitle.split(/\s+vs\s+/i); const hb = document.getElementById('quickChallengeHomeBtn'); const ab = document.getElementById('quickChallengeAwayBtn'); if (parts.length === 2) { if (hb) { hb.textContent = `${parts[0]} 승`; hb.dataset.pick = `${parts[0]} 승`; } if (ab) { ab.textContent = `${parts[1]} 승`; ab.dataset.pick = `${parts[1]} 승`; } } } } catch (e) {} } function lockQuickChallengeUI() { const today = new Date().toISOString().slice(0, 10); if (localStorage.getItem('sportiq_challenge_date') === today) { const st = document.getElementById('quickChallengeStatus'); if (st) { st.classList.remove('hidden'); st.textContent = '✅ 오늘 챌린지 완료 (+20P 지급됨)'; } ['quickChallengeHomeBtn','quickChallengeDrawBtn','quickChallengeAwayBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('opacity-60'); }); } } function quickChallenge(pick) { const today = new Date().toISOString().slice(0, 10); if (localStorage.getItem('sportiq_challenge_date') === today) { showToast('오늘의 승부예측 챌린지는 이미 참여 완료했습니다!'); return; } localStorage.setItem('sportiq_challenge_date', today); localStorage.setItem('sportiq_challenge_pick', pick); lockQuickChallengeUI();
+      renderSidebarGlobalTop5(); if (globalMatchesData && globalMatchesData.length) { const top = globalMatchesData[0]; const topTitle = top.matchup || top.match_title || ''; const t = document.getElementById('quickChallengeTitle'); if (t && topTitle) t.textContent = `${topTitle} 예상 승자는?`; const parts = topTitle.split(/\s+vs\s+/i); const hb = document.getElementById('quickChallengeHomeBtn'); const ab = document.getElementById('quickChallengeAwayBtn'); if (parts.length === 2) { if (hb) { hb.textContent = `${parts[0]} 승`; hb.dataset.pick = `${parts[0]} 승`; } if (ab) { ab.textContent = `${parts[1]} 승`; ab.dataset.pick = `${parts[1]} 승`; } } } } catch (e) {} } function lockQuickChallengeUI() { const today = new Date().toISOString().slice(0, 10); if (window.__sqSafeLS.get('sportiq_challenge_date') === today) { const st = document.getElementById('quickChallengeStatus'); if (st) { st.classList.remove('hidden'); st.textContent = '✅ 오늘 챌린지 완료 (+20P 지급됨)'; } ['quickChallengeHomeBtn','quickChallengeDrawBtn','quickChallengeAwayBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.add('opacity-60'); }); } } function quickChallenge(pick) { const today = new Date().toISOString().slice(0, 10); if (window.__sqSafeLS.get('sportiq_challenge_date') === today) { showToast('오늘의 승부예측 챌린지는 이미 참여 완료했습니다!'); return; } window.__sqSafeLS.set('sportiq_challenge_date', today); window.__sqSafeLS.set('sportiq_challenge_pick', pick); lockQuickChallengeUI();
     
   }
 
@@ -2031,18 +2032,18 @@ let shortsAutoNext = false;
 let shortsSoundOn = false;
 let shortsAudioCtx = null;
 function getSportiqActorKey() {
-  let k = localStorage.getItem('sportiq_actor_key');
-  if (!k) { k = 'act_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36); localStorage.setItem('sportiq_actor_key', k); }
+  let k = window.__sqSafeLS.get('sportiq_actor_key');
+  if (!k) { k = 'act_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36); window.__sqSafeLS.set('sportiq_actor_key', k); }
   return k;
 }
 function loadJsonStorage(key, fallback) {
-  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; }
+  try { const v = JSON.parse(window.__sqSafeLS.get(key) || 'null'); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; }
 }
 let shortsLikedMap = loadJsonStorage('sportiq_shorts_liked', {});
 let shortsVotedMap = loadJsonStorage('sportiq_shorts_voted', {});
 shortsQuizAnswered = loadJsonStorage('sportiq_shorts_quiz_answered', {});
 (function restoreUserPoints() {
-  const saved = localStorage.getItem('sportiq_user_points');
+  const saved = window.__sqSafeLS.get('sportiq_user_points');
   if (saved !== null && !isNaN(Number(saved)) && typeof state === 'object') { state.points = Number(saved); if (typeof updatePointsUI === 'function') updatePointsUI(); }
 })();
 function setShortsSort(val) { shortsSort = val || 'popular'; renderShortsClipGrid(); }
@@ -2703,12 +2704,12 @@ async function likeActiveShort() {
   try {
     const res = await fetch('/api/shorts/interact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clip_id: clip.clip_id, action: 'like', actor_key: getSportiqActorKey() }) });
     const data = await res.json().catch(() => ({}));
-    if (data && data.already_participated) { shortsLikedMap[clip.clip_id] = true; localStorage.setItem('sportiq_shorts_liked', JSON.stringify(shortsLikedMap)); showToast('이미 참여한 클립입니다!'); return; }
+    if (data && data.already_participated) { shortsLikedMap[clip.clip_id] = true; window.__sqSafeLS.set('sportiq_shorts_liked', JSON.stringify(shortsLikedMap)); showToast('이미 참여한 클립입니다!'); return; }
     if (data && data.stats) shortsStatsMap[clip.clip_id] = data.stats;
     else shortsStatsMap[clip.clip_id].likes = (shortsStatsMap[clip.clip_id].likes || 0) + 1;
   } catch (e) { shortsStatsMap[clip.clip_id].likes = (shortsStatsMap[clip.clip_id].likes || 0) + 1; }
   shortsLikedMap[clip.clip_id] = true;
-  localStorage.setItem('sportiq_shorts_liked', JSON.stringify(shortsLikedMap));
+  window.__sqSafeLS.set('sportiq_shorts_liked', JSON.stringify(shortsLikedMap));
   playShortsSfx('like'); renderShortsStatsUI(); renderShortsClipGrid();
 }
 async function sendShortsReaction(emoji) {
@@ -2730,7 +2731,7 @@ function answerShortsQuiz(idx) {
   if (!clip) return;
   if (shortsQuizAnswered[clip.clip_id] !== undefined) { showToast('이미 참여한 클립입니다!'); return; }
   shortsQuizAnswered[clip.clip_id] = idx;
-  localStorage.setItem('sportiq_shorts_quiz_answered', JSON.stringify(shortsQuizAnswered));
+  window.__sqSafeLS.set('sportiq_shorts_quiz_answered', JSON.stringify(shortsQuizAnswered));
   if (idx === clip.quiz.ans) {
     if (typeof state === 'object' && typeof state.points === 'number') { state.points += 15; if (typeof updatePointsUI === 'function') updatePointsUI(); }
     playShortsSfx('quiz'); showToast('정답입니다! +15P 적립!');
@@ -2746,12 +2747,12 @@ async function voteShortsBalance(side) {
   try {
     const res = await fetch('/api/shorts/interact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clip_id: clip.clip_id, action, actor_key: getSportiqActorKey() }) });
     const data = await res.json().catch(() => ({}));
-    if (data && data.already_participated) { shortsVotedMap[clip.clip_id] = side; localStorage.setItem('sportiq_shorts_voted', JSON.stringify(shortsVotedMap)); showToast('이미 참여한 클립입니다!'); return; }
+    if (data && data.already_participated) { shortsVotedMap[clip.clip_id] = side; window.__sqSafeLS.set('sportiq_shorts_voted', JSON.stringify(shortsVotedMap)); showToast('이미 참여한 클립입니다!'); return; }
     if (data && data.stats) shortsStatsMap[clip.clip_id] = data.stats;
     else shortsStatsMap[clip.clip_id][statKey] = (shortsStatsMap[clip.clip_id][statKey] || 0) + 1;
   } catch (e) { shortsStatsMap[clip.clip_id][statKey] = (shortsStatsMap[clip.clip_id][statKey] || 0) + 1; }
   shortsVotedMap[clip.clip_id] = side;
-  localStorage.setItem('sportiq_shorts_voted', JSON.stringify(shortsVotedMap));
+  window.__sqSafeLS.set('sportiq_shorts_voted', JSON.stringify(shortsVotedMap));
   playShortsSfx('vote'); renderShortsStatsUI(); renderShortsClipGrid();
 }
 async function submitCustomShort() {
@@ -2769,8 +2770,8 @@ async function submitCustomShort() {
     const newClip = (data && data.clip) ? data.clip : { clip_id: 'custom-' + Date.now(), title, sport, youtube_url, point_note, nickname, is_custom: true, created_at: new Date().toISOString() };
     shortsCustomClips.unshift(newClip);
     shortsActiveId = newClip.clip_id;
-    if (!localStorage.getItem('sportiq_first_short_bonus')) {
-      localStorage.setItem('sportiq_first_short_bonus', '1');
+    if (!window.__sqSafeLS.get('sportiq_first_short_bonus')) {
+      window.__sqSafeLS.set('sportiq_first_short_bonus', '1');
       if (typeof state === 'object' && typeof state.points === 'number') { state.points += 20; if (typeof updatePointsUI === 'function') updatePointsUI(); }
       showToast('첫 숏츠 제보 보너스 +20P 적립!');
     } else { showToast('숏츠 클립이 등록되었습니다!'); }
@@ -2806,7 +2807,7 @@ var ISSUE_DATA = [
 var activeIssueSport = 'all';
 var openBriefingIds = new Set();
 function getVotedIssuesMap() {
-  try { return JSON.parse(localStorage.getItem('sportiq_issue_voted') || '{}'); } catch (e) { return {}; }
+  try { return JSON.parse(window.__sqSafeLS.get('sportiq_issue_voted') || '{}'); } catch (e) { return {}; }
 }
 function renderIssueFilters() {
   const el = document.getElementById('issueSportFilters');
@@ -2882,7 +2883,7 @@ async function voteIssue(issueId, choice) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { showToast(data.detail || '투표 처리 중 오류가 발생했습니다.'); return; }
     voted[issueId] = choice;
-    localStorage.setItem('sportiq_issue_voted', JSON.stringify(voted));
+    window.__sqSafeLS.set('sportiq_issue_voted', JSON.stringify(voted));
     const target = ISSUE_DATA.find(x => x.id === issueId);
     if (target) {
       if (typeof data.opt_a_votes === 'number') target.aVotes = data.opt_a_votes;
@@ -2954,7 +2955,7 @@ async function loadCheers() {
 async function submitCheer() {
   const team = document.getElementById('cheerTeam')?.value || '전체응원🔥';
   const nickInput = document.getElementById('cheerAuthor')?.value.trim();
-  const savedNick = localStorage.getItem('sportiq_nickname') || '스포츠팬';
+  const savedNick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
   const nickname = nickInput || savedNick;
   const msgEl = document.getElementById('cheerMessage');
   const message = msgEl?.value.trim() || '';
@@ -2991,7 +2992,7 @@ var activeAnalystSport = 'all';
 var activeRankingMode = 'pro';
 window.filterFollowedOnly = false;
 function getFollowedAnalysts() {
-  try { return JSON.parse(localStorage.getItem('sportiq_followed_analysts') || '[]'); } catch (e) { return []; }
+  try { return JSON.parse(window.__sqSafeLS.get('sportiq_followed_analysts') || '[]'); } catch (e) { return []; }
 }
 function toggleFollowAnalyst(name, ev) {
   if (ev) ev.stopPropagation();
@@ -2999,7 +3000,7 @@ function toggleFollowAnalyst(name, ev) {
   const idx = list.indexOf(name);
   if (idx >= 0) { list.splice(idx, 1); showToast(`${name} 팔로우를 해제했습니다.`); }
   else { list.push(name); showToast(`${name}님을 팔로우했습니다! ⭐`); }
-  localStorage.setItem('sportiq_followed_analysts', JSON.stringify(list));
+  window.__sqSafeLS.set('sportiq_followed_analysts', JSON.stringify(list));
   renderRanking();
 }
 function openAnalystModal(name) {
@@ -3115,7 +3116,7 @@ function getMemberTierBadge(pts) {
 function saveMyNickname() {
   const val = document.getElementById('myNicknameInput')?.value.trim();
   if (!val) { showToast('닉네임을 입력해 주세요.'); return; }
-  localStorage.setItem('sportiq_nickname', val);
+  window.__sqSafeLS.set('sportiq_nickname', val);
   showToast(`닉네임이 '${val}'(으)로 반영되었습니다!`);
   syncMemberLeaderboard();
 }
@@ -3124,8 +3125,8 @@ async function syncMemberLeaderboard() {
   if (_syncingLb) return;
   _syncingLb = true;
   try {
-    const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(localStorage.getItem('sportiq_pts') || 0);
-    const nick = localStorage.getItem('sportiq_nickname') || '스포츠팬';
+    const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(window.__sqSafeLS.get('sportiq_pts') || 0);
+    const nick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
     const badge = getMemberTierBadge(pts);
     const votedCount = Object.keys(getVotedIssuesMap()).length;
     await fetch('/api/leaderboard/sync-me', {
@@ -3138,8 +3139,8 @@ async function syncMemberLeaderboard() {
 }
 async function loadMemberLeaderboard() {
   const actorKey = getSportiqActorKey();
-  const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(localStorage.getItem('sportiq_pts') || 0);
-  const nick = localStorage.getItem('sportiq_nickname') || '스포츠팬';
+  const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(window.__sqSafeLS.get('sportiq_pts') || 0);
+  const nick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
   const nickInput = document.getElementById('myNicknameInput');
   if (nickInput && !nickInput.value) nickInput.value = nick;
   const ptsEl = document.getElementById('myRankPoints');
@@ -3222,7 +3223,7 @@ setInterval(loadCheers, 10000);
 var proTickerTimer = null; var proLiveClockTimer = null; function updateProLiveClockKst() { var el = document.getElementById('proLiveClockKst'); if (!el) return; try { var now = new Date(); var parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(now); var map = {}; for (var i = 0; i < parts.length; i++) { map[parts[i].type] = parts[i].value; } var hh = map.hour === '24' ? '00' : map.hour; el.textContent = '🕒 ' + map.year + '.' + map.month + '.' + map.day + ' (' + map.weekday + ') ' + hh + ':' + map.minute + ':' + map.second + ' KST'; } catch (e) { el.textContent = '🕒 KST'; } }
 var proTickerItems = [];
 var proMatchInsightsList = [];
-var proFavMatches = JSON.parse(localStorage.getItem('sportiq_fav_matches') || '[]');
+var proFavMatches = JSON.parse(window.__sqSafeLS.get('sportiq_fav_matches') || '[]');
 var proTacticPlayers = [];
 var proTacticSport = '축구';
 var proTacticFormation = '4-3-3';
@@ -3230,7 +3231,7 @@ var proTacticSelectedIdx = -1;
 var proTacticDraggingIdx = -1;
 
 function saveProFavMatches() {
-  localStorage.setItem('sportiq_fav_matches', JSON.stringify(proFavMatches));
+  window.__sqSafeLS.set('sportiq_fav_matches', JSON.stringify(proFavMatches));
   var cntEl = document.getElementById('myMatchFavCount');
   if (cntEl) cntEl.textContent = String(proFavMatches.length);
 }
@@ -3585,7 +3586,7 @@ function renderLabInjuryBoard(sport) {
   }
 })();
 </script>
-<script src="/api/datacenter/widget.js?v=20261126r2"></script>
+<script src="/api/datacenter/widget.js?v=20261205r2"></script>
   
 <script>(function(){/* Older copy of the hall of fame; sportiq_datacenter_ui.js (widget.js) now renders it with the same ids and click handlers. Run only as a fallback when that widget is absent, so the two never render over each other. */if(window.__sqHofLegacyStandDown||document.querySelector('script[src*="/api/datacenter/widget.js"]')){window.__sqHofLegacyStandDown=true;return;}var hofSort='composite',hofSport='all';function openHofTab(){var g=document.getElementById('dcLaunchCards')||document.getElementById('dcLauncherGrid');if(g){Array.prototype.forEach.call(g.children,function(ch){ch.classList.remove('active');});}var hc=document.getElementById('dcHofLaunchCard');if(hc)hc.classList.add('active');var b=document.getElementById('dcHubBody');if(b)b.style.display='block';var s=document.getElementById('dcMainHubSection');if(s)s.scrollIntoView({behavior:'smooth'});loadHof();}
   function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}function loadHof(){var b=document.getElementById('dcHubBody');if(!b)return;b.innerHTML='<div style="padding:20px;text-align:center;color:#94a3b8">명예의 전당 불러오는 중...</div>';fetch('/api/datacenter/hall-of-fame?sort='+hofSort+'&sport='+hofSport).then(function(r){return r.json();}).then(function(d){var k=d.summary_kpis||{},items=d.items||[],pod=d.podium||items.slice(0,3);

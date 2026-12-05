@@ -6365,7 +6365,8 @@ _FRONTEND_V22_JS = r'''
           var sbAllValid = (Array.isArray(sbJson.items) ? sbJson.items : []).filter(function (x) {
             return x && !isSyntheticScoreItemV4615(x);
           });
-          var rawDcItems = (Array.isArray(dcJson.items) ? dcJson.items : []).filter(function (x) {
+          var dcSourceArr = Array.isArray(dcJson.items) && dcJson.items.length ? dcJson.items : (Array.isArray(dcJson.matches) ? dcJson.matches : []);
+          var rawDcItems = dcSourceArr.filter(function (x) {
             return x && !isSyntheticScoreItemV4615(x);
           });
           var mergedPool = [];
@@ -6418,6 +6419,16 @@ _FRONTEND_V22_JS = r'''
           if ("lck" in cObj) cObj.lck = cObj.esports || 0;
           dcJson.counts = cObj;
           dcJson.items = curItems;
+          dcJson.matches = curItems.map(function (it) {
+            var cp = Object.assign({}, it);
+            var ps = cp.period_scores;
+            if (typeof ps === "string") {
+              cp.period_scores = ps.trim() ? ps.split("·").map(function (seg) { return seg.trim(); }).filter(Boolean) : [];
+            } else if (!Array.isArray(ps)) {
+              cp.period_scores = [];
+            }
+            return cp;
+          });
           if (spReq === "all" && lgReq === "ALL" && (!v30ScoreState.customDateRendered || offReq === v30ScoreState.selectedDateOffset)) {
             v30ScoreState.serverHydratedV4615 = true;
             setTimeout(function () { mergeRawScoreItemsV30(curItems, true); }, 0);
@@ -7052,7 +7063,7 @@ _FRONTEND_V22_JS = r'''
       away: away,
       home_score: hs,
       away_score: as,
-      period_scores: String(raw.period_scores || raw.period_text || raw.sub_score || "").trim(),
+      period_scores: (Array.isArray(raw.period_scores) ? raw.period_scores.filter(Boolean).join(" · ") : String(raw.period_scores || raw.period_text || raw.sub_score || "")).trim(),
       venue: String(raw.venue || "").trim(),
       ai: {
         home_pct: Math.round(hp),
@@ -7343,9 +7354,10 @@ _FRONTEND_V22_JS = r'''
             return resp;
           }
           resp.clone().json().then(function (d) {
-            if (d && Array.isArray(d.items) && d.items.length > 0) {
+            var lsItems = (d && Array.isArray(d.items) && d.items.length > 0) ? d.items : ((d && Array.isArray(d.matches)) ? d.matches : []);
+            if (lsItems.length > 0) {
               var isFullAll = (u.indexOf("sport=all") !== -1 && (u.indexOf("league=all") !== -1 || u.indexOf("league=") === -1));
-              mergeRawScoreItemsV30(d.items, isFullAll);
+              mergeRawScoreItemsV30(lsItems, isFullAll);
             } else {
               recomputeScopedItemsV30();
               refreshScoreboardSuiteV30();
@@ -17377,12 +17389,11 @@ _FRONTEND_V22_JS = r'''
         }
       });
 
-      // 2) Default `#sqTop20BoxV40` (`화제성 TOP 20`) to compact 1-line folded bar AND keep button label (`TOP 20 펼치기 ▼` / `접기 ▲`) 100% synced!
+      // 2) Keep `#sqTop20BoxV40` (`화제성 TOP 20`) expanded by default AND keep button label (`TOP 20 펼치기 ▼` / `접기 ▲`) 100% synced!
       var top20Box = document.getElementById("sqTop20BoxV40");
       if (top20Box) {
         if (!top20Box.hasAttribute("data-sq-v4637-init-folded")) {
           top20Box.setAttribute("data-sq-v4637-init-folded", "1");
-          top20Box.setAttribute("data-sq-top20-folded", "1");
         }
         syncTop20FoldButtonLabelV4638(top20Box);
       }
