@@ -168,7 +168,8 @@ class PublicPagesTests(unittest.TestCase):
     def test_sample_or_unavailable_table_shows_no_rows(self):
         for data in (SAMPLE, {"unavailable": True, "standings": [], "is_sample": False}):
             fresh()
-            with patch.object(dc, "get_standings", return_value=data):
+            with patch.object(dc, "get_standings", return_value=data), \
+                 patch.object(seo, "_standings_today_matches_box_html", return_value=""):
                 t = CLIENT.get("/standings/epl").text
             self.assertNotIn("리버풀", t)
             self.assertIn("불러오지 못했습니다", t)
