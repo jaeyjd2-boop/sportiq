@@ -347,7 +347,7 @@ def build_livescore_html() -> str:
         "라이브스코어 · 오늘 실시간 스포츠 스코어 | SportIQ",
         "오늘 축구·농구·야구·배구·하키·테니스 경기의 실시간 스코어와 경기 상태를 리그별로 확인하세요. 진행 중인 경기를 먼저 보여 줍니다.",
         "오늘 라이브스코어 · 실시간 스포츠 스코어",
-        intro + "".join(blocks),
+        intro + "".join(blocks) + _sister_note(),
         ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": "라이브스코어 · 오늘 실시간 스포츠 스코어 | SportIQ", "url": f"{SITE}/livescore", "inLanguage": "ko-KR"},
     )
 
@@ -404,7 +404,14 @@ def _table_html(rows: List[Dict[str, Any]], sport: str, links: Optional[Dict[str
 
 
 # 경기판 league watch guides (official broadcasters, checked each season); other leagues use its index.
-GYEONGGIPAN_WATCH = {"kleague": "kleague", "epl": "premier-league", "nba": "nba"}
+GYEONGGIPAN_WATCH = {
+    "kleague": "kleague", "epl": "premier-league", "nba": "nba",
+    "laliga": "laliga", "bundesliga": "bundesliga", "ucl": "ucl",
+}
+# ZYNK (zynktv.com) is the sister records site: per-league fixtures/results with
+# head-to-head and recent form. Only leagues it has a /league/<slug> page for.
+ZYNK = "https://zynktv.com"
+ZYNK_LEAGUES = {"epl", "ucl", "laliga", "seriea", "bundesliga", "ligue1", "nba", "nhl", "nfl"}
 
 
 def _stream_note(slug: str, name: str) -> str:
@@ -415,6 +422,27 @@ def _stream_note(slug: str, name: str) -> str:
     return (
         f'<p class="muted">{_e(name)} 경기를 어디서 보는지(공식 중계처)는 '
         f'<a href="{_e(href)}" target="_blank" rel="noopener">경기판 {_e(label)}</a>에서 볼 수 있습니다.</p>'
+        + _zynk_note(slug, name)
+    )
+
+
+def _sister_note() -> str:
+    """/livescore and /standings: where to watch (경기판) and per-match records (ZYNK).
+    Not in the shared footer: team pages must not link zynktv (tests/test_team_pages.py)."""
+    return (
+        '<p class="muted">함께 보면 좋은 곳: '
+        f'<a href="{GYEONGGIPAN}/this-week/" target="_blank" rel="noopener">경기판 이번 주 볼만한 경기·중계 안내</a> · '
+        f'<a href="{ZYNK}/" target="_blank" rel="noopener">징크티비 경기 기록·상대전적</a></p>'
+    )
+
+
+def _zynk_note(slug: str, name: str) -> str:
+    """Fixtures, results and head-to-head per league on ZYNK, where it has the league."""
+    if slug not in ZYNK_LEAGUES:
+        return ""
+    return (
+        f'<p class="muted">{_e(name)} 경기 일정·결과와 경기별 상대전적은 '
+        f'<a href="{ZYNK}/league/{_e(slug)}" target="_blank" rel="noopener">징크티비 {_e(name)} 일정·결과</a>에서 볼 수 있습니다.</p>'
     )
 
 
@@ -609,7 +637,7 @@ def build_standings_index_html() -> str:
         "프리미어리그, 라리가, 분데스리가, K리그, 챔피언스리그, NBA, MLB, NHL, NFL 등 주요 리그의 현재 순위표를 한곳에서 보세요.",
         "리그 순위표",
         '<p class="muted">리그를 고르면 현재 순위표를 볼 수 있습니다.</p>'
-        f'<h2>축구·농구·야구·하키·미식축구</h2><ul class="grid">{items}</ul>',
+        f'<h2>축구·농구·야구·하키·미식축구</h2><ul class="grid">{items}</ul>' + _sister_note(),
         ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": "리그 순위표 · EPL·K리그·NBA·MLB 실시간 순위 | SportIQ", "url": f"{SITE}/standings", "inLanguage": "ko-KR"},
     )
 
