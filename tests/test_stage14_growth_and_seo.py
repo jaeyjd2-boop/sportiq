@@ -175,8 +175,8 @@ class Stage14GrowthAndSeoTests(unittest.TestCase):
         self.assertLess(robots.index("Allow: /api/pro-hub/enhancer.js"), robots.index("Disallow: /api/"))
 
         sm_idx = CLIENT.get("/sitemap.xml").text
-        self.assertIn("https://billnojay.com/sitemap-matches.xml", sm_idx)
-        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "matches", "shorts"))
+        self.assertNotIn("https://billnojay.com/sitemap-matches.xml", sm_idx)
+        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "shorts"))
 
         # First insert triggers async IndexNow push; repeat upsert of same match_key does not re-ping
         sample_match = {

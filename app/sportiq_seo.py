@@ -682,7 +682,7 @@ def seo_robots_txt() -> Response:
         "Allow: /api/member/p0p1-upgrade-bundle\nAllow: /api/member/p0p1-upgrade.js\n"
         "Allow: /api/datacenter/widget.js\nAllow: /api/pro-hub/enhancer.js\nAllow: /api/autonomous/scorecard.csv\n"
         "Disallow: /api/\n"
-        f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-matches.xml\nSitemap: {SITE}/sitemap-shorts.xml\n"
+        f"Sitemap: {SITE}/sitemap.xml\nSitemap: {SITE}/sitemap-shorts.xml\n"
     )
     return Response(content=txt, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
@@ -880,7 +880,7 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
     if kind == "teams":
         try:
             from app import sportiq_team_pages as tp
-            return [(p, today, "daily", "0.6") for p, _lg in tp.sitemap_team_urls()]
+            return [(p, today, "daily", "0.6") for p, lg in tp.sitemap_team_urls() if lg in SITEMAP_TEAM_LEAGUES]
         except Exception:
             return []
     if kind == "matches":
@@ -917,7 +917,14 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
 
 # "results" (/livescore/{date}) is left out while those pages are noindex
 # (sportiq_results_pages.INDEX_DATE_PAGES); /sitemap-results.xml stays as an empty set.
-SITEMAP_KINDS = ("pages", "teams", "picks", "matches", "shorts")
+# "matches" (/match/...) is left out since 2026-12-07: 500 auto match pages (some "TBD vs TBD")
+# took Google's crawl while only 17 pages were indexed. "A vs B" match data is ZYNK's role
+# (zynktv.com did the same on 12-04). The pages stay open and linked from /matches; the
+# /sitemap-matches.xml address stays as an empty set because it was submitted in Search Console.
+SITEMAP_KINDS = ("pages", "teams", "picks", "shorts")
+# Team pages in the sitemap: the leagues Korean fans search most. Other leagues' team pages
+# stay open and linked from their standings pages (2026-12-07: 285 -> about 150 URLs).
+SITEMAP_TEAM_LEAGUES = {"epl", "laliga", "bundesliga", "seriea", "ligue1", "nba", "mlb"}
 
 
 def sitemap_url_blocks(now_iso: str) -> List[str]:
@@ -1063,8 +1070,7 @@ def home_links_html() -> str:
         '<li><a href="/tools/win-expectancy">기대승률 계산기</a></li>'
         '<li><a href="/tools/simulator">승부예측 시뮬레이터</a></li>'
         '<li><a href="/tools/tactical-board">포메이션 전술 보드</a></li>'
-        '<li><a href="/sitemap-picks.xml">3줄 퀵 픽 사이트맵</a></li>'
-        '<li><a href="/sitemap-matches.xml">매치 허브 사이트맵</a></li></ul>'
+        '<li><a href="/sitemap-picks.xml">3줄 퀵 픽 사이트맵</a></li></ul>'
         + '<h2>라이브스코어·순위표</h2><ul>'
         '<li><a href="/livescore">오늘 라이브스코어</a></li><li><a href="/matches">종목별 매치 허브</a></li><li><a href="/standings">리그 순위표 전체</a></li>'
         f"{leagues}</ul>"

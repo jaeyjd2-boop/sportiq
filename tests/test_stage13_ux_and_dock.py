@@ -263,7 +263,7 @@ class Stage13UxAndDockTests(unittest.TestCase):
         # Header wrap guard, overflow-x:clip guard, and SITEMAP_KINDS tuple preserved
         self.assertIn("header.mx-auto{flex-wrap:wrap!important}", compact)
         self.assertIn("overflow-x:clip", compact)
-        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "matches", "shorts"))
+        self.assertEqual(seo.SITEMAP_KINDS, ("pages", "teams", "picks", "shorts"))
 
     def test_05_no_forbidden_wagering_terms_in_modified_user_outputs(self):
         # 1. Static check on modified SSR/SEO modules (full user-facing HTML builders & sources)
