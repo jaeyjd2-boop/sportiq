@@ -2761,7 +2761,12 @@ def sitemap_match_entries() -> List[Tuple[str, str, str, str]]:
 
 @router.api_route("/sitemap-matches.xml", methods=["GET", "HEAD"])
 def sitemap_matches_xml() -> Response:
-    _entries, xml_b = _get_sitemap_matches_cached()
+    # Empty since 2026-12-07: match pages left the sitemap (see sportiq_seo.SITEMAP_KINDS).
+    # The address stays because it was submitted in Search Console.
+    xml_b = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n'
+    ).encode("utf-8")
     return Response(
         content=xml_b,
         media_type="application/xml; charset=utf-8",
