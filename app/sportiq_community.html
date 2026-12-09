@@ -244,7 +244,7 @@
               var a = Math.max(8, Math.min(92, Number(it.agree_pct || 50)));
               var cntBadge = it.has_counter
                 ? '<span class="rounded-full bg-rose-500/20 border border-rose-400/40 px-1.5 py-0.5 text-[10px] font-black text-rose-300">⚡ VS COUNTER</span>'
-                : '<span class="rounded-full bg-sky-500/15 border border-sky-400/35 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">LIVE</span>';
+                : '<span class="rounded-full bg-sky-500/15 border border-sky-400/35 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">투표 중</span>';
               return '<a href="' + _escH(it.url) + '" class="sq-hl-battle-card block rounded-xl border border-slate-800 bg-slate-900/80 p-2.5 hover:border-sky-400/60 transition" style="min-height:44px;text-decoration:none;">'
                 + '<div class="flex items-center justify-between gap-2 text-[11px]">'
                 +   '<span class="font-extrabold text-sky-300 truncate">' + _skinIcon(it.sport_skin) + ' [' + _escH(it.league) + '] ' + _escH(it.home_team) + ' vs ' + _escH(it.away_team) + '</span>'
@@ -263,7 +263,7 @@
                 + '</a>';
             }).join('');
           } else {
-            bEl.innerHTML = '<div class="py-3 text-center text-xs text-slate-400">진행 중인 3D 전술 배틀이 곧 등록됩니다.</div>';
+            bEl.innerHTML = '<div class="py-3 text-center text-xs text-slate-400">아직 열린 전술 배틀이 없습니다. 첫 배틀을 열어 보세요.</div>';
           }
           if (holies.length) {
             hEl.innerHTML = holies.map(function (it) {
@@ -299,10 +299,9 @@
           <span class="text-2xl">🌍</span>
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-lg md:text-xl font-black tracking-tight text-white">실시간 글로벌 빅매치 화제성 TOP 20</h2>
-              <span class="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-bold text-rose-300 border border-rose-500/30">LIVE</span>
-            </div>
-            <p class="text-xs text-slate-400">2026년 11월 3~4주 글로벌 빅매치 실시간 관심 투표 순위 (클릭 시 즉시 반영)</p>
+              <h2 class="text-lg md:text-xl font-black tracking-tight text-white">다가오는 빅매치 관심 순위 TOP 20</h2>
+                          </div>
+            <p class="text-xs text-slate-400">다가오는 경기 · 방문자가 누른 "관심 +1" 수로 순위를 정합니다</p>
           </div>
         </div>
         <button id="globalTop10ToggleBtn" type="button" onclick="toggleGlobalTop10()" class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">
@@ -343,9 +342,10 @@
             </div>
           </div>
           <button type="button" onclick="openAiScorecardModal()" class="rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs px-3 py-2 transition">📊 AI 적중 성적표</button>
-        <button id="btnRunAutoAnalyst" onclick="runAutoAnalystNow()" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3.5 py-2 transition shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
+        <button id="btnRunAutoAnalyst" onclick="runAutoAnalystNow()" style="display:none" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3.5 py-2 transition shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
             <span>⚡ 지금 TOP 20 분석 갱신</span>
           </button>
+          <script>try{if(localStorage.getItem("sq_admin_view")==="1")document.getElementById("btnRunAutoAnalyst").style.display=""}catch(e){}</script>
         </div>
         <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
@@ -377,8 +377,8 @@
       <section id="tab-matches" class="tab-panel hidden space-y-4">
       <div class="rounded-2xl border border-emerald-500/30 bg-slate-900/80 p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-xs font-bold text-emerald-300">🌍 실시간 글로벌 빅매치 화제성 TOP 20 연동 · 총 20경기</span>
-          <span id="matchesSyncBadge" class="text-[11px] text-slate-400">실시간 화제성 순위 기준</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 px-3 py-1 text-xs font-bold text-emerald-300">🌍 다가오는 빅매치 관심 순위 TOP 20 연동 · 총 20경기</span>
+          <span id="matchesSyncBadge" class="text-[11px] text-slate-400">관심 순위 기준</span>
         </div>
         <div id="matchSportFilters" class="flex flex-wrap gap-1.5">
       <button type="button" onclick="setMatchSportFilter('FAV')" data-sport-filter="FAV" class="match-sport-btn rounded-lg px-3 py-1.5 text-xs font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20">⭐ 마이매치 (<span id="myMatchFavCount">0</span>)</button>
@@ -1106,13 +1106,13 @@
             ${p.isAutoAnalyst ? `<span class="rounded-md bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[11px] font-bold text-cyan-300">${p.autoBadge}</span>` : ''}
               ${p.isPro ? '<span class="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-300">PRO 무료열람</span>' : ''}
               <span class="text-xs font-semibold text-slate-200">${p.author}</span>
-              <span class="text-[11px] text-amber-400">신뢰도 ${p.trust}%</span>
+              ${p.isAutoAnalyst ? '' : `<span class="text-[11px] text-amber-400">신뢰도 ${p.trust}%</span>`}
             </div>
             <button onclick="reportPost('${p.id}')" class="text-[11px] text-slate-500 hover:text-rose-400 transition">신고·숨김</button>
           </div>
           <h3 onclick="openComments('${p.id}')" class="text-base font-bold text-white cursor-pointer hover:text-emerald-400 transition">${p.title}</h3>
           <p onclick="openComments('${p.id}')" class="text-xs leading-relaxed text-slate-300 cursor-pointer hover:text-slate-100 transition"${p.league === 'OVERSEAS' ? ' style="white-space:pre-line"' : ''}>${p.body}</p>
-          ${p.isAutoAnalyst ? `<div class="rounded-xl bg-slate-900/80 border border-slate-700/70 p-3 space-y-2"><div class="flex items-center justify-between text-[11px] font-semibold"><span class="text-emerald-300">${p.homeLabel} ${p.homePct}%</span><span class="text-slate-400">커뮤니티 여론 게이지</span><span class="text-rose-300">${p.awayPct}% ${p.awayLabel}</span></div><div class="h-2 w-full rounded-full bg-rose-500/40 overflow-hidden flex"><div class="h-full bg-emerald-400 transition-all" style="width:${p.homePct}%"></div></div><div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1"><span class="text-slate-300">🎯 <strong>핵심 전술:</strong> ${p.tacticalPoints}</span><span class="rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 font-bold text-amber-300">⭐ 추천 픽: ${p.recommendedPick}</span></div></div>` : ''}
+          
           <div class="flex flex-wrap gap-1.5">
             ${p.tags.map(t => `<button onclick="filterByTag('${t}')" class="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition">${t}</button>`).join('')}
           </div>
@@ -1672,8 +1672,8 @@ setRole(state.role); lockQuickChallengeUI();
         + '</div>'
         + '<div class="mt-2.5 flex items-center justify-between gap-3 text-[11px]">'
         +   '<div class="flex-1">'
-        +     '<div class="flex justify-between text-slate-300 mb-1"><span>화제성 <strong class="text-amber-300">' + m.buzz_score + '점</strong></span><span class="font-bold text-slate-200">' + Number(m.votes).toLocaleString() + '표</span></div>'
-        +     '<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500" style="width:' + Math.min(100, m.buzz_score) + '%"></div></div>'
+        +     '<div class="flex justify-between text-slate-300 mb-1"><span>관심</span><span class="font-bold text-slate-200">' + Number(m.votes || 0).toLocaleString() + '</span></div>'
+        +     '<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500" style="width:' + Math.min(100, Number(m.votes || 0)) + '%"></div></div>'
         +   '</div>'
         + '</div>'
         + '</div>';
@@ -1693,7 +1693,7 @@ setRole(state.role); lockQuickChallengeUI();
         +     formatRankChange(m.rank_change)
         +   '</div>'
         +   '<div class="mt-1 truncate text-xs font-bold text-white">' + m.matchup + '</div>'
-        +   '<div class="text-[10px] text-slate-400">' + Number(m.votes).toLocaleString() + '표 · 화제성 ' + m.buzz_score + '점</div>'
+        +   '<div class="text-[10px] text-slate-400">' + '관심 ' + Number(m.votes || 0).toLocaleString() + '</div>'
         + '</div>'
         + '<button type="button" onclick="voteGlobalMatch(' + m.id + ')" class="shrink-0 rounded-lg border border-orange-500/40 bg-orange-500/15 px-2 py-1 text-[11px] font-bold text-orange-300 hover:bg-orange-500/30 transition">🔥 +1</button>'
         + '</div>';
@@ -1775,11 +1775,8 @@ function getActiveMatchList() {
   }
   const base = Array.isArray(globalMatchesData) ? globalMatchesData : [];
   return base.slice(0, 20).map((m, idx) => {
-    const v = Number(m.votes || 100);
-    const b = Math.max(40, Math.floor(v / 10));
-    const hv = Math.max(12, Math.floor(b * 0.44));
-    const dv = Math.max(6, Math.floor(b * 0.16));
-    const av = Math.max(10, b - hv - dv);
+    // No prediction votes stored for this match yet: show 0, not invented splits.
+    const hv = 0, dv = 0, av = 0;
     return Object.assign({}, m, {
       rank: idx + 1,
       home_votes: hv,
@@ -1809,23 +1806,25 @@ function renderMatches() {
     const homeTeam = (parts[0] || '홈팀').trim();
     const awayTeam = (parts[1] || '원정팀').trim();
     const sport = String(m.sport || '스포츠');
-    const drawLabel = (sport.includes('야구') || sport.includes('농구') || sport.includes('하키')) ? '접전/연장 승부' : '무승부';
+    // Only football has draws; basketball/baseball/hockey/NFL get two choices.
+    const hasDraw = detectMatchSport(m) === '축구';
+    const drawLabel = '무승부';
     const hv = Number(m.home_votes || 0);
     const dv = Number(m.draw_votes || 0);
     const av = Number(m.away_votes || 0);
     const total = Math.max(1, hv + dv + av);
     const hp = Math.round((hv / total) * 100);
     const dp = Math.round((dv / total) * 100);
-    const ap = Math.max(0, 100 - hp - dp);
+    const ap = (hv + dv + av) ? Math.max(0, 100 - hp - dp) : 0;
     const rawMk = String(m.match_key || ('match_' + rank)); const isFav = Array.isArray(window.proFavMatches) && window.proFavMatches.includes(rawMk); const insList = Array.isArray(window.proMatchInsightsList) ? window.proMatchInsightsList : []; const ins = insList.find(it => (it.match_key && it.match_key === rawMk) || (it.home && it.away && (matchup.includes(it.home) || homeTeam.includes(it.home) || it.home.includes(homeTeam)) && (matchup.includes(it.away) || awayTeam.includes(it.away) || it.away.includes(awayTeam)))); const aiHp = ins ? Number(ins.ai_home_pct || 0) : null; const mktHp = ins ? Number(ins.mkt_home_pct || 0) : null; const mktDiff = (aiHp !== null && mktHp !== null) ? Number((aiHp - mktHp).toFixed(1)) : 0; const fanDiff = (aiHp !== null) ? Number((aiHp - hp).toFixed(1)) : 0; const hasVal = ins && (ins.is_value || Math.abs(mktDiff) >= 4 || Math.abs(fanDiff) >= 6); const mk = rawMk.replace(/'/g, "\\'");
     return `
       <div class="glass-card rounded-2xl border border-slate-800 p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="space-y-1.5">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 text-xs font-bold text-amber-300">${medal}글로벌 화제성 #${rank}</span>
+              <span class="rounded-full bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 text-xs font-bold text-amber-300">${medal}관심 순위 #${rank}</span>
               <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">${m.league || ''} · ${sport}</span>
-              <span class="text-xs text-slate-400">🔥 화제성 ${m.buzz_score || 90}점 · 관심 ${Number(m.votes || 0).toLocaleString()}표</span>
+              <span class="text-xs text-slate-400">🔥 관심 ${Number(m.votes || 0).toLocaleString()}</span>
             </div>
             <h3 class="text-lg font-bold text-white">${matchup}</h3>
             <p class="text-xs text-slate-400">📅 ${m.schedule_venue || '일정 추후 공지'}</p>
@@ -1833,9 +1832,9 @@ function renderMatches() {
           <button type="button" onclick="toggleFavMatch('${mk}')" title="마이매치 즐겨찾기" class="rounded-xl border ${isFav ? 'border-amber-400/60 bg-amber-500/20 text-amber-300' : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:border-amber-400/50'} px-3 py-2 text-xs font-bold transition">${isFav ? '⭐' : '☆'}</button>${hasVal ? `<span class="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-300">💎 AI 밸류 포착 (${mktDiff >= 0 ? '+' : ''}${mktDiff}%p)</span>` : ''}<button type="button" onclick="openMatchCompareModal('${mk}')" class="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3.5 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20">📊 Chart.js 지표 비교</button>
         </div>
         ${ins ? `<div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><span class="font-bold text-cyan-300">🤖 AI 모델 승률 vs 팬·시장 확률 비교</span><span class="text-[11px] text-slate-400">AI ${aiHp}% · 시장 ${mktHp}% · 팬 ${hp}%</span></div><div class="grid grid-cols-3 gap-2 text-[11px]"><div><div class="mb-1 text-cyan-300">AI ${aiHp}%</div><div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-cyan-400" style="width:${Math.min(100, Math.max(0, aiHp))}%"></div></div></div><div><div class="mb-1 text-indigo-300">시장 ${mktHp}%</div><div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-indigo-400" style="width:${Math.min(100, Math.max(0, mktHp))}%"></div></div></div><div><div class="mb-1 text-emerald-300">팬 ${hp}%</div><div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${Math.min(100, Math.max(0, hp))}%"></div></div></div></div>${(ins.injury_note || ins.risk_note) ? `<div class="border-t border-slate-800/80 pt-2 text-[11px] text-slate-300 space-y-0.5"><div class="font-semibold text-amber-300">🏥 결장 · 리스크 브리핑</div>${ins.injury_note ? `<div>• 결장: ${escHtml(ins.injury_note)}</div>` : ''}${ins.risk_note ? `<div>• 리스크: ${escHtml(ins.risk_note)}</div>` : ''}</div>` : ''}</div>` : ''}<div class="space-y-2">
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid ${hasDraw ? 'grid-cols-3' : 'grid-cols-2'} gap-2">
             <button type="button" onclick="voteMatchPrediction('${mk}','home')" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20">${homeTeam} 승 (${hp}%)</button>
-            <button type="button" onclick="voteMatchPrediction('${mk}','draw')" class="rounded-xl border border-slate-600/50 bg-slate-800/80 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700">${drawLabel} (${dp}%)</button>
+            ${hasDraw ? `<button type="button" onclick="voteMatchPrediction('${mk}','draw')" class="rounded-xl border border-slate-600/50 bg-slate-800/80 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700">${drawLabel} (${dp}%)</button>` : ''}
             <button type="button" onclick="voteMatchPrediction('${mk}','away')" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/20">${awayTeam} 승 (${ap}%)</button>
           </div>
           <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-800 flex">
@@ -1844,7 +1843,7 @@ function renderMatches() {
             <div style="width:${ap}%" class="bg-rose-500 transition-all duration-300"></div>
           </div>
           <div class="flex justify-between text-[11px] text-slate-400">
-            <span>${homeTeam} ${hv}표 · ${drawLabel} ${dv}표 · ${awayTeam} ${av}표</span>
+            <span>${homeTeam} ${hv}표 · ${hasDraw ? drawLabel + ' ' + dv + '표 · ' : ''}${awayTeam} ${av}표</span>
             <span class="font-semibold text-slate-300">총 ${(hv + dv + av).toLocaleString()}명 참여</span>
           </div>
         </div>

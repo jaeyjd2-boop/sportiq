@@ -1,0 +1,94 @@
+"""Home trust fixes (2026-12-09): no invented vote counts, no stale LIVE,
+sport-aware team names, no draw button outside football, admin-only buttons."""
+
+import time
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from app import sportiq_lounge_router as lr
+from app import sportiq_pro_hub as ph
+
+APP = Path(__file__).resolve().parent.parent / "app"
+
+
+def _read(name: str) -> str:
+    return (APP / name).read_text(encoding="utf-8")
+
+
+class StaleHubMatchTests(unittest.TestCase):
+    def test_stuck_live_match_from_days_ago_is_dropped(self):
+        now = time.time()
+        old_day = (datetime.fromtimestamp(now, ph.KST) - timedelta(days=3)).strftime("%Y-%m-%d")
+        today = datetime.fromtimestamp(now, ph.KST).strftime("%Y-%m-%d")
+        stuck = {"league": "EPL", "state": "in", "match_date": old_day, "updated_at": now - 3 * 86400}
+        frozen_today = {"league": "NBA", "state": "in", "match_date": today, "updated_at": now - 8 * 3600}
+        live_now = {"league": "K리그1", "state": "in", "match_date": today, "updated_at": now - 60}
+        upcoming = {"league": "EPL", "state": "pre", "match_date": today, "updated_at": now - 3600}
+        self.assertTrue(ph._is_stale_hub_match(stuck, now))
+        self.assertTrue(ph._is_stale_hub_match(frozen_today, now))
+        self.assertFalse(ph._is_stale_hub_match(live_now, now))
+        self.assertFalse(ph._is_stale_hub_match(upcoming, now))
+        picked = ph.select_bowling_pin_top3([stuck, frozen_today, live_now, upcoming])
+        self.assertNotIn(stuck, picked)
+        self.assertNotIn(frozen_today, picked)
+        self.assertIn(live_now, picked)
+
+
+class TeamNameSportTests(unittest.TestCase):
+    def test_nba_spurs_is_not_tottenham(self):
+        self.assertEqual(lr._localize_team_ko_v37("Spurs", "basketball", "NBA"), "샌안토니오 스퍼스")
+        self.assertEqual(lr._repair_cross_sport_team_ko_v4668("토트넘 홋스퍼", "basketball", "NBA"), "샌안토니오 스퍼스")
+        self.assertEqual(lr._repair_cross_sport_team_ko_v4668("샌안토니오 스퍼스", "soccer", "EPL"), "토트넘 홋스퍼")
+
+    def test_espn_rankings_use_sport_aware_names(self):
+        src = _read("sportiq_autonomous_sec.py")
+        self.assertIn("home_name = _team_ko(home_name, sport, league)", src)
+
+
+class NoInventedNumbersTests(unittest.TestCase):
+    def test_rankings_start_at_zero_and_old_seeds_are_reset(self):
+        src = _read("sportiq_autonomous_sec.py")
+        self.assertNotIn('"votes": 1350', src)
+        self.assertNotIn('"buzz_score": 91,', src)
+        self.assertIn("SET votes = MAX(0, votes - 1350), buzz_score = 0", src)
+
+    def test_posts_do_not_quote_votes_or_buzz(self):
+        src = _read("sportiq_auto_analyst.py")
+        self.assertNotIn("버즈 {buzz_score}점", src)
+        self.assertNotIn("평균 버즈", src)
+
+    def test_home_hides_buzz_score_and_ai_confidence(self):
+        html = _read("sportiq_community.html")
+        self.assertNotIn("m.buzz_score", html)
+        self.assertNotIn("2026년 11월 3~4주", html)
+        self.assertNotIn("커뮤니티 여론 게이지", html)
+        self.assertIn("p.isAutoAnalyst ? '' :", html)
+        self.assertIn("const hv = 0, dv = 0, av = 0;", html)
+
+
+class DrawButtonTests(unittest.TestCase):
+    def test_draw_only_for_football(self):
+        html = _read("sportiq_community.html")
+        self.assertIn("const hasDraw = detectMatchSport(m) === '축구';", html)
+        self.assertNotIn("접전/연장 승부", html)
+
+
+class AdminOnlyButtonsTests(unittest.TestCase):
+    def test_delete_buttons_need_admin_view(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("function sqAdminViewV5()", src)
+        self.assertIn('!actionBar.querySelector("[data-sq-del]") && sqAdminViewV5()', src)
+        self.assertIn("if (!sqAdminViewV5()) return;", src)
+        self.assertIn("var canDelPostV5 = sqAdminViewV5() ||", src)
+
+    def test_admin_triggers_hidden_and_no_internal_terms(self):
+        self.assertIn('id="btnRunAutoAnalyst" onclick="runAutoAnalystNow()" style="display:none"',
+                      _read("sportiq_community.html"))
+        self.assertIn('sq_admin_view', _read("sportiq_datacenter_ui.js"))
+        for name in ("sportiq_lounge_router.py", "sportiq_member_upgrade.py"):
+            self.assertNotIn("워드프레스 통합", _read(name), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

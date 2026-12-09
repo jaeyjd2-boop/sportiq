@@ -182,6 +182,12 @@ def _init_autonomous_db() -> None:
             );
             """
         )
+        # Rows added before 2026-12-09 started at an invented 1,350 votes and
+        # buzz 91. Keep only the real clicks on top; buzz 0 marks them done.
+        conn.execute(
+            "UPDATE global_match_rankings SET votes = MAX(0, votes - 1350), buzz_score = 0 "
+            "WHERE buzz_score = 91 AND votes >= 1350"
+        )
         conn.commit()
     finally:
         conn.close()
@@ -250,6 +256,16 @@ def _stable_match_metrics(match_key: str, sport: str, buzz_score: int) -> Dict[s
     }
 
 
+def _team_ko(name: str, sport: str, league: str) -> str:
+    """Korean team name with the sport as a hint, so NBA "Spurs" never becomes
+    the football club 토트넘 홋스퍼."""
+    try:
+        from app import sportiq_lounge_router as lr
+        return lr._localize_team_ko_v37(name, sport, league) or name
+    except Exception:
+        return name
+
+
 def _parse_espn_events() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     pre_games: List[Dict[str, Any]] = []
     final_games: List[Dict[str, Any]] = []
@@ -293,6 +309,8 @@ def _parse_espn_events() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                 hhmm = dt_kst.strftime("%H:%M")
                 match_date_str = dt_kst.strftime("%Y-%m-%d")
                 venue = comp.get("venue", {}).get("fullName") or f"{league} 스타디움"
+                home_name = _team_ko(home_name, sport, league)
+                away_name = _team_ko(away_name, sport, league)
                 matchup = f"{home_name} vs {away_name}"
                 match_key = f"espn_{league.lower()}_{ev_id}"
 
@@ -322,8 +340,8 @@ def _parse_espn_events() -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
                             "home_team": home_name,
                             "away_team": away_name,
                             "schedule_venue": f"{mmdd} {hhmm} · {venue}",
-                            "votes": 1350,
-                            "buzz_score": 91,
+                            "votes": 0,
+                            "buzz_score": 0,
                             "rank_change": "NEW",
                         })
             except Exception:
@@ -388,8 +406,8 @@ def run_top20_auto_rotation_and_grading() -> Dict[str, Any]:
                         cand["league_color"],
                         cand["matchup"],
                         cand["schedule_venue"],
-                        int(cand.get("votes", 1300)),
-                        int(cand.get("buzz_score", 90)),
+                        0,  # real "관심 +1" clicks only
+                        0,
                         cand.get("rank_change", "NEW"),
                     ),
                 )

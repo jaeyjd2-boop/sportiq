@@ -833,8 +833,28 @@ def resolve_match_by_slug(match_slug: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _is_stale_hub_match(m: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """A stored match whose live feed stopped updating (e.g. an EPL game stuck
+    at "LIVE 후반 90+2'" three days later) must not be shown as today's match."""
+    now = time.time() if now is None else now
+    today = datetime.fromtimestamp(now, KST).date()
+    md = str(m.get("match_date") or "")[:10]
+    try:
+        if md and datetime.strptime(md, "%Y-%m-%d").date() < today - timedelta(days=1):
+            return True
+    except ValueError:
+        pass
+    st = str(m.get("state") or "pre").lower()
+    try:
+        upd = float(m.get("updated_at") or 0)
+    except (TypeError, ValueError):
+        upd = 0.0
+    return st == "in" and upd > 0 and now - upd > 6 * 3600
+
+
 def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     pool = matches if matches is not None else harvest_live_matches()
+    pool = [m for m in (pool or []) if not _is_stale_hub_match(m)]
     if not pool:
         return []
 

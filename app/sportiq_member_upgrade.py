@@ -2097,7 +2097,7 @@ def wp_member_daily_checkin(payload: WPMemberCheckinIn):
             target=_trigger_pg_backup, args=("member_accounts", "wp_point_ledger"), daemon=True
         ).start()
     msg = (
-        "오늘 이미 출석체크를 완료하셨습니다. (오픈 라운지·워드프레스 통합 1일 1회)"
+        "오늘 이미 출석체크를 완료하셨습니다. (1일 1회)"
         if already
         else f"출석체크 완료! +{awarded}P가 통합 계정에 적립되었습니다."
     )
@@ -6953,7 +6953,6 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
   if (window.__SPORTIQ_V15_DOCK_MOBILE__) return;
   window.__SPORTIQ_V15_DOCK_MOBILE__ = true;
 
-  var JJANGDOL_TV_URL = "https://jjangdoltv.com/";
   var LS_DOCK_MIN = "sq_mobile_dock_minimized";
 
   function isDockMinimized() {
@@ -7306,15 +7305,12 @@ IQ_DUAL_DOCK_AND_MOBILE_V15_JS = r"""
       dock.innerHTML = [
         "<button type='button' id='sqDockMinToggleBtn' title='플로팅 탭 작게 접기'>▾ 탭 접기</button>",
         "<div class='sq-dock-items-wrap'>",
-        '  <a id="sqDockIqTvBtn" class="sq-dock-pill sq-dock-pill--tv" href="https://jjangdoltv.com/" target="_blank" rel="noopener noreferrer" aria-label="📺 짱돌티비" title="📺 짱돌티비">',
-        '    <span class="sq-dock-pill-main"><span class="sq-dock-pill-icon">📺</span><span>짱돌티비</span></span>',
-        "  </a>",
         "  <button type='button' id='sqDockAiIqBtn' class='sq-dock-pill sq-dock-pill--ai' data-sq-ai-iq-trigger='1' title='AI 아이큐 — 실시간 온라인 AI 검색 (Ctrl+K)'>",
         "    <span class='sq-dock-pill-main'><span class='sq-dock-pill-icon'>🤖</span><span>AI 아이큐</span></span>",
         "    <span class='sq-dock-badge-ai'>검색</span>",
         "  </button>",
         "</div>",
-        "<button type='button' id='sqDockRestoreFab' title='짱돌티비 · AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
+        "<button type='button' id='sqDockRestoreFab' title='AI 아이큐 펼치기'>⚡ IQ 메뉴 ▴</button>"
       ].join("");
       document.body.appendChild(dock);
 
