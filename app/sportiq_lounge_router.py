@@ -28500,6 +28500,28 @@ def _fetch_livescore_kr_v4616(target_k: datetime, date_offset: int) -> List[Dict
     return collected
 
 
+# ESPN's soccer/all feed mixes in women's leagues (e.g. season slug "2026-27-spanish-liga-f") whose
+# clubs share the men's names (FC 바르셀로나), so they must say they are women's games.
+_WOMENS_SOCCER_KO = (
+    ("liga-f", "스페인 리가 F (여자)"),
+    ("womens-super-league", "잉글랜드 WSL (여자)"),
+    ("nwsl", "미국 NWSL (여자)"),
+    ("frauen", "독일 여자 분데스리가"),
+    ("womens-champions-league", "UEFA 여자 챔피언스리그"),
+)
+
+
+def _womens_soccer_league_ko(*labels: str) -> str:
+    """Korean league label for a women's soccer league, or "" for anything else."""
+    text = " ".join(str(x or "") for x in labels).lower()
+    for key, ko in _WOMENS_SOCCER_KO:
+        if key in text:
+            return ko
+    if re.search(r"\bwomen'?s?\b|\bwomen\b|\bfeminin|\bfemenin|\bfemminile|\.w\.\d|-w-\d|\bw-league\b", text):
+        return "여자 축구"
+    return ""
+
+
 _ESPN_SLUG_KO_MAP_V4616: Dict[str, Tuple[str, str, str]] = {
     "eng.1": ("EPL", "EPL", "프리미어리그"),
     "eng.2": ("챔피언십", "EFL_CHAMP", "잉글랜드 챔피언십"),
@@ -28645,6 +28667,9 @@ def _parse_espn_scoreboard_payload_v4616(
                     _, lg_short, lg_code, lg_full = _classify_league_meta_v4616(ab, "soccer")
                     if lg_full == ab and nm:
                         lg_full = nm
+            womens_lg = _womens_soccer_league_ko(season_slug_ev, lg_name_ev, slug_cand) if lg_code == "SOCCER_ALL" else ""
+            if womens_lg:
+                lg_short, lg_full = "여자축구", womens_lg
 
         for comp in comps[:6]:
             try:
