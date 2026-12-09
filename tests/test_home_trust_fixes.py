@@ -249,5 +249,30 @@ class NoPlantedCommunityDataTests(unittest.TestCase):
         self.assertIn("const pctB = (item.aVotes || 0) + (item.bVotes || 0) ? 100 - pctA : 0;", _read("sportiq_community.html"))
 
 
+class EaslGameTests(unittest.TestCase):
+    def test_easl_game_in_kbl_schedule_is_labelled_and_has_no_fake_score(self):
+        items = [
+            {"league_code": "KBL", "league": "KBL", "league_full": "KBL 남자프로농구", "state": "in",
+             "status_badge": "LIVE 경기중", "home": "고양 소노", "away": "알바크 도쿄", "home_score": 0, "away_score": 0,
+             "period_scores": "공식 기록 수신 대기중"},
+            {"league_code": "KBL", "league": "KBL", "state": "in", "status_badge": "LIVE 1쿼터",
+             "home": "서울 삼성", "away": "부산 KCC", "home_score": 18, "away_score": 24},
+        ]
+        lr._relabel_international_kbl_games_v121(items)
+        easl, kbl = items
+        self.assertEqual((easl["league_code"], easl["league"], easl["league_full"]), ("EASL", "EASL", "EASL 동아시아 슈퍼리그"))
+        self.assertIs(easl["score_available"], False)
+        self.assertEqual(easl["status_badge"], "진행 중")
+        self.assertIn("점수 미제공", easl["period_scores"])
+        # A normal KBL game is left alone.
+        self.assertEqual(kbl["league_code"], "KBL")
+        self.assertNotIn("score_available", kbl)
+
+    def test_phone_board_shows_no_digits_without_a_score(self):
+        html = _read("sportiq_community.html")
+        self.assertIn('st === "pre" || it.score_available === false ? ""', html)
+        self.assertIn("<small>점수 미제공</small>", html)
+
+
 if __name__ == "__main__":
     unittest.main()
