@@ -194,5 +194,21 @@ class TeamLogoTests(unittest.TestCase):
         self.assertNotIn("away_logo", items[3])
 
 
+class FeedHonestyTests(unittest.TestCase):
+    def test_feed_has_no_made_up_posts_or_trust_scores(self):
+        html = _read("sportiq_community.html")
+        for fake in ("데이터헌터 PRO", "세이버매니아 PRO", "클러치랩"):
+            self.assertNotIn(fake, html)
+        self.assertIn("      posts: [],", html)
+        # The fixed "신뢰도 NN%" badge was not measured from anything, so it is gone.
+        self.assertNotIn("신뢰도 ${p.trust}%", html)
+        self.assertNotIn('<option value="trust">', html)
+
+    def test_edit_delete_only_on_posts_with_a_pin(self):
+        self.assertIn(
+            'if (postObj.isMemberServerPost && postObj.hasPin && !art.querySelector(".sq-edit-del-bar"))',
+            _read("sportiq_member_upgrade.py"),
+        )
+
 if __name__ == "__main__":
     unittest.main()
