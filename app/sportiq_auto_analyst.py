@@ -241,6 +241,14 @@ def _fetch_top_20_matches(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         return []
 
 
+_SPORT_KO = {"soccer": "축구", "football": "축구", "basketball": "농구", "hockey": "하키",
+             "baseball": "야구", "nfl": "미식축구", "volleyball": "배구"}
+
+
+def _sport_ko(sport: str) -> str:
+    return _SPORT_KO.get(str(sport or "").strip().lower(), sport or "기타")
+
+
 def _split_teams(matchup: str) -> List[str]:
     for sep in [" vs ", " VS ", " v ", " - "]:
         if sep in matchup:
@@ -264,7 +272,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     if "리버풀" in matchup and ("맨체스터" in matchup or "맨유" in matchup):
         title = f"[00:00 커뮤니티 자동분석] {matchup} — 포체티노 3-4-2-1 쓰리백 대 안필드 하이프레싱 여론"
         content = (
-            f"글로벌 화제성 #{rank_num}에 오른 EPL 최대 라이벌전입니다. "
+            f"관심 순위 #{rank_num}에 오른 EPL 최대 라이벌전입니다. "
             f"국내외 커뮤니티에서는 맨유의 포체티노 3-4-2-1 쓰리백 전환이 안필드 원정의 강한 전방 하이프레싱을 "
             f"얼마나 버텨낼지가 최대 쟁점으로 꼽히고 있습니다. 리버풀의 측면 압박과 하프스페이스 침투 빈도가 높아 "
             f"후반 체력 저하 구간에서 홈팀 우세 여론이 우위입니다."
@@ -277,7 +285,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     elif "대한민국" in matchup and "일본" in matchup:
         title = f"[00:00 커뮤니티 자동분석] {matchup} — 도쿄돔 한일전 초반 투수전 및 타선 화력 커뮤니티 분석"
         content = (
-            f"글로벌 화제성 #{rank_num}APBC 야구 결승 한일전입니다. "
+            f"관심 순위 #{rank_num} APBC 야구 결승 한일전입니다. "
             f"야구 커뮤니티 여론은 도쿄돔 특유의 돔구장 장타 변수보다 1~4회 선발 에이스들의 초반 투수전 양상에 "
             f"무게를 두고 있으며, 6회 이후 불펜 대결에서 좌타 라인과 대타 자원의 타선 화력이 승부를 가를 것으로 분석됩니다."
         )
@@ -289,7 +297,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     elif "스페인" in matchup and "잉글랜드" in matchup:
         title = f"[00:00 커뮤니티 자동분석] {matchup} — 마드리드 조 1위 결정전 라민 야말 측면 매치업 분석"
         content = (
-            f"글로벌 화제성 #{rank_num}네이션스리그 빅매치입니다. "
+            f"관심 순위 #{rank_num} 네이션스리그 빅매치입니다. "
             f"마드리드 홈에서 열리는 조 1위 결정전으로, 해외 축구 커뮤니티에서는 스페인 우측면 라민 야말의 "
             f"1대1 돌파와 하프스페이스 컷백이 잉글랜드 좌측 수비 라인을 흔들 핵심 카드로 평가받고 있습니다."
         )
@@ -301,7 +309,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     elif "아스널" in matchup and "도르트문트" in matchup:
         title = f"[00:00 커뮤니티 자동분석] {matchup} — 아스널 연승 흐름 대 도르트문트 투톱 역습 분석"
         content = (
-            f"글로벌 화제성 #{rank_num}UEFA 챔피언스리그 맞대결입니다. "
+            f"관심 순위 #{rank_num} UEFA 챔피언스리그 맞대결입니다. "
             f"아스널의 최근 공식전 연승 흐름과 견고한 박스 수비가 높은 지지를 받는 가운데, "
             f"도르트문트의 빠른 투톱 역습 전환이 초반 선제골 변수로 거론되며 다득점 공방전 예상이 많습니다."
         )
@@ -313,7 +321,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     elif "보스턴" in matchup and "댈러스" in matchup:
         title = f"[00:00 커뮤니티 자동분석] {matchup} — TD 가든 외곽 3점 효율 및 백코트 매치업 분석"
         content = (
-            f"글로벌 화제성 #{rank_num}NBA 빅매치입니다. "
+            f"관심 순위 #{rank_num} NBA 빅매치입니다. "
             f"농구 커뮤니티에서는 TD 가든 홈 어드밴티지를 안은 보스턴의 스페이싱 기반 외곽 3점슛 효율과 "
             f"댈러스 백코트 듀오의 픽앤롤 클러치 득점력 대결에 높은 관심을 보이고 있습니다."
         )
@@ -325,7 +333,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     elif "플로리다" in matchup and "에드먼턴" in matchup:
         title = f"[00:00 커뮤니티 자동분석] {matchup} — 스탠리컵 리매치 포체킹 대 파워플레이 커뮤니티 여론"
         content = (
-            f"글로벌 화제성 #{rank_num}NHL 스탠리컵 리매치입니다. "
+            f"관심 순위 #{rank_num} NHL 스탠리컵 리매치입니다. "
             f"하키 커뮤니티 여론은 플로리다의 집요한 전방 포체킹(Forechecking) 압박이 에드먼턴의 "
             f"리그 최강급 파워플레이(Power Play) 기회를 얼마나 억제할 수 있는지에 집중되고 있습니다."
         )
@@ -347,7 +355,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
         tactical = f"{league} 최근 5경기 페이스를 반영한 공수 밸런스 및 핵심 로테이션 매치업"
         pick = f"{home_team} 우세 흐름 (커뮤니티 여론 기준)"
         clean_league = league.replace(" ", "")
-        clean_sport = sport.replace(" ", "")
+        clean_sport = _sport_ko(sport).replace(" ", "")
         hashtags = f"#{clean_league} #{clean_sport} #{home_team.replace(' ', '')} #{away_team.replace(' ', '')} #커뮤니티자동분석"
 
     return {
@@ -357,7 +365,7 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
         "is_summary": 0,
         "sport": sport,
         "league": league,
-        "badge_text": f"🤖 00:00 커뮤니티 자동분석 · 글로벌 화제성 #{rank_num}",
+        "badge_text": f"🤖 00:00 커뮤니티 자동분석 · 관심 순위 #{rank_num}",
         "title": title,
         "content": content,
         "tactical_points": tactical,
@@ -384,7 +392,7 @@ def _build_summary_post(top_matches: List[Dict[str, Any]], today_kst: str) -> Di
 
     sport_counts: Dict[str, int] = {}
     for m in top_matches:
-        sp = m.get("sport", "기타")
+        sp = _sport_ko(m.get("sport", "기타"))
         sport_counts[sp] = sport_counts.get(sp, 0) + 1
     sport_summary = ", ".join(f"{k} {v}경기" for k, v in sport_counts.items()) if sport_counts else "전체 종목"
 
