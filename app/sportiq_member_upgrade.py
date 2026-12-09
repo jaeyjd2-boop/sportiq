@@ -5071,7 +5071,10 @@ P3_AND_CHRONO_JS = r"""
       var bar = document.createElement("div");
       bar.className = "sq-p3-pickbar";
       bar.style.cssText = "display:flex;gap:5px;margin-top:8px;padding-top:7px;border-top:1px dashed rgba(148,163,184,.16);";
-      [["HOME","🏠 홈승"],["DRAW","⚖️ 무"],["AWAY","✈️ 원정승"]].forEach(function(pair){
+      // Draw only exists in football; NBA/NHL/NFL/baseball cards get two choices.
+      var cardTxt = String(card.textContent || "").toUpperCase();
+      var noDraw = ["NBA", "NHL", "NFL", "MLB", "KBO", "KBL", "WKBL", "ABL"].some(function(k){ return cardTxt.indexOf(k) !== -1; });
+      [["HOME","🏠 홈승"],["DRAW","⚖️ 무"],["AWAY","✈️ 원정승"]].filter(function(pair){ return !(noDraw && pair[0] === "DRAW"); }).forEach(function(pair){
         var b = document.createElement("button");
         b.type = "button";
         b.className = "dc-pill";
