@@ -353,13 +353,16 @@ def _streak_text(done: List[Dict[str, Any]]) -> str:
         if g["result"] != first:
             break
         n += 1
-    if n >= 2:
-        return f"최근 {n}연{_RES_KO[first]}"
     unbeaten = 0
     for g in done:
         if g["result"] == "L":
             break
         unbeaten += 1
+    if n >= 2 and first != "D":
+        return f"최근 {n}연{_RES_KO[first]}"
+    if first == "D" and n >= 2 and unbeaten <= n:
+        # "2연무" reads oddly; say it in full.
+        return f"최근 {n}경기 연속 무승부"
     if unbeaten >= 3:
         return f"최근 {unbeaten}경기 무패"
     return ""
