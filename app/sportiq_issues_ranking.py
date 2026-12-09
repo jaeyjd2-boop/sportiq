@@ -157,51 +157,8 @@ def init_issues_ranking_db() -> None:
 
     conn = _get_conn()
     try:
-        conn.executescript("""
-            INSERT OR IGNORE INTO hot_issue_votes (issue_id, opt_a_votes, opt_b_votes) VALUES
-                ('iss-1', 142, 98),
-                ('iss-2', 118, 105),
-                ('iss-3', 164, 79),
-                ('iss-4', 93, 127),
-                ('iss-5', 131, 84),
-                ('iss-6', 109, 114),
-                ('iss-7', 152, 68),
-                ('iss-8', 87, 136);
-
-            INSERT OR IGNORE INTO member_leaderboard (actor_key, nickname, role_badge, points, predictions_count, updated_at) VALUES
-                ('seed-member-01', '안필드전술가', 'PRO 분석가', 485, 34, '2026-11-15 09:00:00'),
-                ('seed-member-02', '도쿄돔직관러', '야구 마스터', 440, 29, '2026-11-15 09:05:00'),
-                ('seed-member-03', '보스턴3점장인', 'NBA 슈터', 395, 26, '2026-11-15 09:10:00'),
-                ('seed-member-04', '맥데이비드팬', 'NHL 스카우트', 360, 23, '2026-11-15 09:15:00'),
-                ('seed-member-05', '라리가분석왕', '전술 코치', 325, 21, '2026-11-15 09:20:00'),
-                ('seed-member-06', '세이버메트릭스', '데이터픽', 290, 19, '2026-11-15 09:25:00'),
-                ('seed-member-07', '챔스올빼미', '유럽축구팬', 255, 16, '2026-11-15 09:30:00'),
-                ('seed-member-08', '주말승부사', '베테랑', 215, 14, '2026-11-15 09:35:00'),
-                ('seed-member-09', '데이터픽마스터', '루키 분석가', 180, 11, '2026-11-15 09:40:00'),
-                ('seed-member-10', '하이패스트볼', '선발 투수', 145, 8, '2026-11-15 09:45:00');
-        """)
-
-        cheers_count = conn.execute("SELECT COUNT(*) AS cnt FROM cheers").fetchone()["cnt"]
-        if cheers_count == 0:
-            cols = _ensure_cheers_columns(conn)
-            if "author" in cols:
-                conn.executescript("""
-                    INSERT INTO cheers (session_id, author, nickname, role, team, message, created_at) VALUES
-                        ('seed-cheer-1', '안필드전술가', '안필드전술가', 'MEMBER', '축구 · EPL', '오늘 리버풀 중원 압박 라인 진짜 미쳤네요! 후반 추가골 기대합니다!', '2026-11-15 10:00:00'),
-                        ('seed-cheer-2', '도쿄돔직관러', '도쿄돔직관러', 'MEMBER', '야구 · KBO/MLB', '9회말 투아웃 역전 적시타 한 방만 터져라! 불펜 총력전 가보자!', '2026-11-15 10:05:00'),
-                        ('seed-cheer-3', '보스턴3점장인', '보스턴3점장인', 'MEMBER', '농구 · NBA', '코너 3점슛 성공률 45% 돌파! 4쿼터 클러치 타임 집중합시다!', '2026-11-15 10:10:00'),
-                        ('seed-cheer-4', '맥데이비드팬', '맥데이비드팬', 'MEMBER', '하키 · NHL', '파워플레이 한 번에 분위기 뒤집었다! 3피리어드 셧아웃 가자!', '2026-11-15 10:15:00'),
-                        ('seed-cheer-5', '챔스올빼미', '챔스올빼미', 'MEMBER', '축구 · UCL', '새벽 챔스 직관 중인데 양 팀 골키퍼 선방쇼가 역대급이네요!', '2026-11-15 10:20:00');
-                """)
-            else:
-                conn.executescript("""
-                    INSERT INTO cheers (nickname, team, message, session_id, created_at) VALUES
-                        ('안필드전술가', '축구 · EPL', '오늘 리버풀 중원 압박 라인 진짜 미쳤네요! 후반 추가골 기대합니다!', 'seed-cheer-1', '2026-11-15 10:00:00'),
-                        ('도쿄돔직관러', '야구 · KBO/MLB', '9회말 투아웃 역전 적시타 한 방만 터져라! 불펜 총력전 가보자!', 'seed-cheer-2', '2026-11-15 10:05:00'),
-                        ('보스턴3점장인', '농구 · NBA', '코너 3점슛 성공률 45% 돌파! 4쿼터 클러치 타임 집중합시다!', 'seed-cheer-3', '2026-11-15 10:10:00'),
-                        ('맥데이비드팬', '하키 · NHL', '파워플레이 한 번에 분위기 뒤집었다! 3피리어드 셧아웃 가자!', 'seed-cheer-4', '2026-11-15 10:15:00'),
-                        ('챔스올빼미', '축구 · UCL', '새벽 챔스 직관 중인데 양 팀 골키퍼 선방쇼가 역대급이네요!', 'seed-cheer-5', '2026-11-15 10:20:00');
-                """)
+        # No demo rows are planted any more: vote counts come from issue_vote_actions,
+        # and rows planted earlier (actor/session keys starting with "seed-") are left out of every list.
         conn.commit()
     finally:
         conn.close()
@@ -240,6 +197,7 @@ def _fetch_live_cheers(conn: sqlite3.Connection, limit: int = 50) -> List[Dict[s
                    c.created_at
             FROM cheers c
             WHERE c.id NOT IN (SELECT cheer_id FROM cheer_hidden)
+              AND COALESCE(c.session_id, '') NOT LIKE 'seed-%'
             ORDER BY c.id DESC
             LIMIT ?
             """,
@@ -255,6 +213,7 @@ def _fetch_live_cheers(conn: sqlite3.Connection, limit: int = 50) -> List[Dict[s
                    c.created_at
             FROM cheers c
             WHERE c.id NOT IN (SELECT cheer_id FROM cheer_hidden)
+              AND COALESCE(c.session_id, '') NOT LIKE 'seed-%'
             ORDER BY c.id DESC
             LIMIT ?
             """,
@@ -290,6 +249,7 @@ def _fetch_leaderboard_payload(conn: sqlite3.Connection, actor_key: str = "") ->
         """
         SELECT actor_key, nickname, role_badge, points, predictions_count, updated_at
         FROM member_leaderboard
+        WHERE actor_key NOT LIKE 'seed-%'
         ORDER BY points DESC, predictions_count DESC, updated_at ASC
         LIMIT 15
         """
@@ -316,9 +276,9 @@ def _fetch_leaderboard_payload(conn: sqlite3.Connection, actor_key: str = "") ->
                 """
                 SELECT COUNT(*) AS cnt
                 FROM member_leaderboard
-                WHERE points > ?
+                WHERE actor_key NOT LIKE 'seed-%' AND (points > ?
                    OR (points = ? AND predictions_count > ?)
-                   OR (points = ? AND predictions_count = ? AND updated_at < ?)
+                   OR (points = ? AND predictions_count = ? AND updated_at < ?))
                 """,
                 (
                     me["points"],
@@ -338,22 +298,26 @@ def _fetch_leaderboard_payload(conn: sqlite3.Connection, actor_key: str = "") ->
     }
 
 
+def _real_issue_counts(conn: sqlite3.Connection, issue_id: str = "") -> Dict[str, Dict[str, int]]:
+    """Votes per issue counted from issue_vote_actions, so no planted baseline is included."""
+    sql = "SELECT target_id, choice, COUNT(*) AS cnt FROM issue_vote_actions WHERE action_group = 'issue_vote'"
+    args: tuple = ()
+    if issue_id:
+        sql += " AND target_id = ?"
+        args = (issue_id,)
+    out: Dict[str, Dict[str, int]] = {}
+    for row in conn.execute(sql + " GROUP BY target_id, choice", args).fetchall():
+        slot = out.setdefault(row["target_id"], {"opt_a_votes": 0, "opt_b_votes": 0})
+        key = "opt_a_votes" if str(row["choice"]).lower() == "a" else "opt_b_votes"
+        slot[key] += int(row["cnt"] or 0)
+    return out
+
+
 @router.get("/api/issues/hub")
 def get_issues_hub() -> Dict[str, Any]:
     conn = _get_conn()
     try:
-        rows = conn.execute(
-            "SELECT issue_id, opt_a_votes, opt_b_votes FROM hot_issue_votes ORDER BY issue_id ASC"
-        ).fetchall()
-        issues_map = {
-            row["issue_id"]: {
-                "opt_a_votes": int(row["opt_a_votes"] or 0),
-                "opt_b_votes": int(row["opt_b_votes"] or 0),
-            }
-            for row in rows
-        }
-        # 이슈별 투표 수에는 초기 시드 기준값이 포함되어 있다.
-        return {"status": "ok", "issues": issues_map, "votes_include_seed_baseline": True}
+        return {"status": "ok", "issues": _real_issue_counts(conn), "votes_include_seed_baseline": False}
     finally:
         conn.close()
 
@@ -378,10 +342,7 @@ def vote_hot_issue(payload: IssueVoteRequest) -> Dict[str, Any]:
         ).fetchone()
 
         if existing is not None:
-            row = conn.execute(
-                "SELECT opt_a_votes, opt_b_votes FROM hot_issue_votes WHERE issue_id = ?",
-                (issue_id,),
-            ).fetchone()
+            row = _real_issue_counts(conn, issue_id).get(issue_id)
             return {
                 "status": "ok",
                 "already_participated": True,
@@ -413,10 +374,7 @@ def vote_hot_issue(payload: IssueVoteRequest) -> Dict[str, Any]:
             )
         conn.commit()
 
-        row = conn.execute(
-            "SELECT opt_a_votes, opt_b_votes FROM hot_issue_votes WHERE issue_id = ?",
-            (issue_id,),
-        ).fetchone()
+        row = _real_issue_counts(conn, issue_id).get(issue_id)
         _backup_tables_to_pg("hot_issue_votes", "issue_vote_actions")
         return {
             "status": "ok",

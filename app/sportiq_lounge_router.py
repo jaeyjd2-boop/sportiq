@@ -18461,18 +18461,7 @@ UPDATE global_match_rankings SET votes = 2980 WHERE match_key = 'epl-liv-mun' AN
                     "INSERT OR IGNORE INTO daily_hashtags(tag, count, updated_at) VALUES (?, ?, ?)",
                     [(t, c, now) for t, c in seeds],
                 )
-            crow = conn.execute("SELECT COUNT(*) AS cnt FROM cheers").fetchone()
-            if crow["cnt"] == 0:
-                now = time.time()
-                cseeds = [
-                    ("seed-1", "데이터헌터", "PRO", "토트넘", "오늘 후반전 하프스페이스 침투 xG 수치가 심상치 않네요!", now - 180),
-                    ("seed-2", "야구덕후K", "MEMBER", "KIA", "선발 투수 릴리스 포인트 안정적이라 6이닝 무실점 기대합니다.", now - 90),
-                    ("seed-3", "클러치타임", "GUEST", "NBA", "4쿼터 클러치 수비 로테이션이 승부를 가를 듯합니다!", now - 30),
-                ]
-                conn.executemany(
-                    "INSERT INTO cheers(session_id, author, role, team, message, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    cseeds,
-                )
+            # Demo cheers are no longer planted (rows planted earlier have session_id seed-*).
 
     run_with_db_retry(_op)
 
@@ -19490,7 +19479,7 @@ def _search_sportiq_deep_internal(q_meta: Dict[str, Any], fast_cache_only: bool 
 
             if "community_member_posts" in tables:
                 prows = conn.execute(
-                    "SELECT id, league, author, title, body, tags_json, created_at FROM community_member_posts ORDER BY created_at DESC LIMIT 100"
+                    "SELECT id, league, author, title, body, tags_json, created_at FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 100"
                 ).fetchall()
                 for r in prows:
                     tags_str = " ".join(json.loads(r["tags_json"] or "[]")) if r["tags_json"] else ""
@@ -19960,72 +19949,7 @@ def _init_ux_v22_tables() -> None:
                 );
                 """
             )
-            has_cmp = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='community_member_posts'"
-            ).fetchone()
-            if has_cmp:
-                cnt = int(conn.execute("SELECT COUNT(*) AS c FROM community_member_posts").fetchone()["c"] or 0)
-                if cnt == 0:
-                    seeds = [
-                        (
-                            "mp_seed_epl_nwd",
-                            "EPL",
-                            "안필드전술가",
-                            "🎯 데이터 저격수",
-                            1,
-                            94,
-                            "[전술 프리뷰] 리버풀 vs 맨체스터 유나이티드 — 우측 하프스페이스 압박과 전환 속도 승부처",
-                            "안필드 노스웨스트 더비 핵심은 리버풀 우측 공격 전개(살라-트렌트 연계)와 맨유 아모림 체제 스리백 스토퍼의 전진 수비 간격입니다. 최근 5경기 기대득점(xG) 흐름상 전반 25분 이내 첫 슈팅 볼륨 우위 팀의 승률이 72%에 달해 초반 중원 압박 강도가 승부를 가를 전망입니다.",
-                            json.dumps(["#EPL", "#리버풀", "#맨유", "#xG전술분석"], ensure_ascii=False),
-                            14,
-                            "",
-                            now - 1800,
-                            now - 1800,
-                        ),
-                        (
-                            "mp_seed_nba_bos_dal",
-                            "NBA",
-                            "코트비전PRO",
-                            "🔥 연승 전술가",
-                            1,
-                            92,
-                            "[데이터 리포트] 보스턴 셀틱스 vs 댈러스 매버릭스 — 코너 3점 억제율과 클러치 오펜시브 레이팅 비교",
-                            "보스턴의 파이브아웃 스페이싱은 경기당 3점 시도 1위를 유지 중이며, 댈러스는 돈치치 픽앤롤 이후 약측 코너 킥아웃 효율이 핵심입니다. 4쿼터 클러치 구간 수비 리바운드 확보율에서 앞서는 팀이 핸디캡 우위를 점할 가능성이 높습니다.",
-                            json.dumps(["#NBA", "#보스턴셀틱스", "#댈러스", "#클러치분석"], ensure_ascii=False),
-                            11,
-                            "",
-                            now - 3900,
-                            now - 3900,
-                        ),
-                        (
-                            "mp_seed_kbo_kia",
-                            "KBO",
-                            "세이버마스터",
-                            "⚡ 데이터 헌터",
-                            0,
-                            91,
-                            "[스토브리그 분석] KIA 타이거즈 투타 WAR 보존율과 내년 시즌 상위 타선 출루 시너지 점검",
-                            "통합 우승 전력의 핵심이던 내야 공수 밸런스와 좌우 불펜 필승조 이닝 분담률을 세이버메트릭스 지표로 재점검했습니다. 주축 타선의 컨택률과 장타율 편차가 적어 장기 레이스 연패 억제력이 여전히 리그 최상위권으로 평가됩니다.",
-                            json.dumps(["#KBO", "#KIA타이거즈", "#김도영", "#세이버메트릭스"], ensure_ascii=False),
-                            9,
-                            "",
-                            now - 6400,
-                            now - 6400,
-                        ),
-                    ]
-                    conn.executemany(
-                        """
-                        INSERT OR IGNORE INTO community_member_posts(
-                            id, league, author, author_badge, is_pro, trust, title, body, tags_json, likes, pin_hash, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        seeds,
-                    )
-                    for sid, _lg, _au, _bg, _pr, _tr, _ti, _bo, _tg, lk, _ph, _ca, _ua in seeds:
-                        conn.execute(
-                            "INSERT OR IGNORE INTO community_post_like_totals(post_id, like_count, updated_at) VALUES (?, ?, ?)",
-                            (sid, lk, now),
-                        )
+            # Demo posts are no longer planted; ones planted earlier (id mp_seed_*) are left out of /api/posts.
 
     try:
         run_with_db_retry(_op)
@@ -20090,6 +20014,8 @@ def serve_patched_upgrade_js_v22():
 
 
 def _ensure_tactical_posts_seeded_v22() -> bool:
+    """Demo posts are no longer planted; kept as a no-op for old callers."""
+    return False
     seeded_now = False
 
     def _seed_op() -> bool:
@@ -20202,7 +20128,7 @@ def list_community_posts_v22(actor_key: Optional[str] = "", nickname: Optional[s
                 r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
             }
             p_rows = (
-                conn.execute("SELECT * FROM community_member_posts ORDER BY created_at DESC LIMIT 60").fetchall()
+                conn.execute("SELECT * FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60").fetchall()
                 if "community_member_posts" in tables
                 else []
             )
@@ -23916,7 +23842,7 @@ def _collect_indexable_posts_v38(limit: int = 60) -> List[Dict[str, Any]]:
         if "community_member_posts" in tables:
             try:
                 rows = conn.execute(
-                    "SELECT * FROM community_member_posts ORDER BY rowid DESC LIMIT ?",
+                    "SELECT * FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY rowid DESC LIMIT ?",
                     (limit,),
                 ).fetchall()
                 for idx_r, r in enumerate(rows):

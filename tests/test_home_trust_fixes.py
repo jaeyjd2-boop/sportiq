@@ -211,5 +211,40 @@ class FeedHonestyTests(unittest.TestCase):
             _read("sportiq_member_upgrade.py"),
         )
 
+class NoPlantedCommunityDataTests(unittest.TestCase):
+    def test_issue_votes_count_only_recorded_votes(self):
+        import sqlite3
+        from app import sportiq_issues_ranking as ir
+
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.executescript(
+            """
+            CREATE TABLE issue_vote_actions (id INTEGER PRIMARY KEY, action_group TEXT, target_id TEXT,
+                actor_key TEXT, choice TEXT, created_at TEXT);
+            CREATE TABLE hot_issue_votes (issue_id TEXT PRIMARY KEY, opt_a_votes INTEGER, opt_b_votes INTEGER);
+            INSERT INTO hot_issue_votes VALUES ('iss-1', 142, 98);
+            INSERT INTO issue_vote_actions (action_group, target_id, actor_key, choice) VALUES
+                ('issue_vote', 'iss-1', 'u1', 'a'), ('issue_vote', 'iss-1', 'u2', 'b'), ('issue_vote', 'iss-1', 'u3', 'a'),
+                ('shorts_vote', 'iss-1', 'u4', 'a');
+            """
+        )
+        # The planted 142:98 baseline is ignored; only the three recorded issue votes count.
+        self.assertEqual(ir._real_issue_counts(conn), {"iss-1": {"opt_a_votes": 2, "opt_b_votes": 1}})
+        self.assertEqual(ir._real_issue_counts(conn, "iss-2"), {})
+
+    def test_planted_rows_are_not_listed_or_created(self):
+        ir_src = _read("sportiq_issues_ranking.py")
+        self.assertNotIn("seed-member-01", ir_src)
+        self.assertNotIn("seed-cheer-1", ir_src)
+        self.assertNotIn("('iss-1', 142, 98)", ir_src)
+        self.assertIn("WHERE actor_key NOT LIKE 'seed-%'", ir_src)
+        self.assertIn("AND COALESCE(c.session_id, '') NOT LIKE 'seed-%'", ir_src)
+        lr_src = _read("sportiq_lounge_router.py")
+        self.assertNotIn('("seed-2", "야구덕후K"', lr_src)
+        self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60", lr_src)
+        self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60",
+                      _read("sportiq_member_upgrade.py"))
+
 if __name__ == "__main__":
     unittest.main()
