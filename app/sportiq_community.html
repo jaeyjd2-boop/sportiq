@@ -545,7 +545,6 @@
             </select>
             <select id="sortFilter" onchange="renderFeed()" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200">
               <option value="popular">인기순</option>
-              <option value="trust">신뢰도순</option>
               <option value="latest" selected>최신순</option>
             </select>
           </div>
@@ -1162,29 +1161,8 @@
       activeTab: 'feed',
       activePostId: null,
       chartInstance: null,
-      posts: [
-        {
-          id: 'p1', league: 'EPL', isPro: true, author: '데이터헌터 PRO', trust: 94, likes: 128, bookmarked: false, liked: false, hidden: false,
-          time: 10, title: '[PRO] 아스널 vs 첼시: 하프스페이스 압박 효율과 예상 xG 격차',
-          body: '최근 5경기 PPDA 수치와 측면 전환 빈도를 분석하면 아스널의 우측 하프스페이스 침투 확률이 64%로 높게 나타납니다. 오픈 게스트도 전체 전문 열람이 가능합니다.',
-          tags: ['#EPL전술', '#xG데이터', '#UCL결승'],
-          comments: [{ user: '축덕민수', text: '우측 빌드업 지표가 정말 정확하네요!' }]
-        },
-        {
-          id: 'p2', league: 'KBO', isPro: true, author: '세이버매니아 PRO', trust: 91, likes: 96, bookmarked: false, liked: false, hidden: false,
-          time: 25, title: '[PRO] KIA vs LG: 선발 투수 구속·회전수 변화로 본 5이닝 승부처',
-          body: '직구 수직 무브먼트 편차와 좌타자 상대 체인지업 헛스윙률(31.4%)을 기준으로 초반 3이닝 득점 기대값을 산출했습니다.',
-          tags: ['#KBO리그', '#데이터분석'],
-          comments: [{ user: '타이거즈팬', text: '불펜 소모도 변수일 듯합니다.' }]
-        },
-        {
-          id: 'p3', league: 'NBA', isPro: false, author: '클러치랩', trust: 87, likes: 74, bookmarked: false, liked: false, hidden: false,
-          time: 40, title: '보스턴 vs 덴버: 코너 3점 허용률과 페인트존 수비 로테이션',
-          body: '스위치 디펜스 구간에서 외곽 3점 기대득점이 1.18점까지 상승하는 패턴이 포착되었습니다.',
-          tags: ['#NBA플레이오프', '#손흥민'],
-          comments: []
-        }
-      ],
+      // Real posts only: the feed is filled from /api/posts.
+      posts: [],
       matches: [
         { id: 'm1', league: 'EPL', title: '아스널 vs 첼시', time: '오늘 23:30 KST', home: '아스널', away: '첼시', votesH: 58, votesD: 19, votesA: 23, voted: null, metrics: [82, 76, 85, 79, 88], awayMetrics: [75, 80, 74, 81, 72] },
         { id: 'm2', league: 'KBO', title: 'KIA vs LG', time: '오늘 18:30 KST', home: 'KIA', away: 'LG', votesH: 52, votesD: 8, votesA: 40, voted: null, metrics: [84, 79, 81, 86, 80], awayMetrics: [79, 83, 77, 82, 78] }
@@ -1198,11 +1176,7 @@
         { ts: '00:12', user: '전술노트', text: '여기서 수비형 미드필더 시선이 완전히 끌리네요.' },
         { ts: '00:28', user: '데이터헌터', text: '하프스페이스 공간 열리는 타이밍이 완벽합니다.' }
       ],
-      analysts: [
-        { name: '데이터헌터 PRO', specialty: 'EPL · UCL', hitRate: '78.4%', followers: 1420, followed: false },
-        { name: '세이버매니아 PRO', specialty: 'KBO · MLB', hitRate: '75.9%', followers: 1180, followed: false },
-        { name: '클러치랩', specialty: 'NBA', hitRate: '73.2%', followers: 890, followed: false }
-      ]
+      analysts: []
     };
 
     function showToast(msg) {
@@ -1265,7 +1239,6 @@
         );
       }
       if (sort === 'popular') items.sort((a, b) => b.likes - a.likes);
-      if (sort === 'trust') items.sort((a, b) => b.trust - a.trust);
       if (sort === 'latest') items.sort((a, b) => (b.isAutoAnalyst ? 1 : 0) - (a.isAutoAnalyst ? 1 : 0) || a.time - b.time);
 
       const box = document.getElementById('feedList');
@@ -1281,7 +1254,6 @@
             ${p.isAutoAnalyst ? `<span class="rounded-md bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[11px] font-bold text-cyan-300">${p.autoBadge}</span>` : ''}
               ${p.isPro && !p.isAutoAnalyst ? '<span class="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-300">PRO 무료열람</span>' : ''}
               <span class="text-xs font-semibold text-slate-200">${p.author}</span>
-              ${p.isAutoAnalyst ? '' : `<span class="text-[11px] text-amber-400">신뢰도 ${p.trust}%</span>`}
             </div>
             <button onclick="reportPost('${p.id}')" class="text-[11px] text-slate-500 hover:text-rose-400 transition">신고·숨김</button>
           </div>

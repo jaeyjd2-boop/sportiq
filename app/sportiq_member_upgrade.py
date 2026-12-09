@@ -2755,7 +2755,7 @@ UPGRADE_JS = r"""
             }
           }
 
-          if (postObj.isMemberServerPost && !art.querySelector(".sq-edit-del-bar")) {
+          if (postObj.isMemberServerPost && postObj.hasPin && !art.querySelector(".sq-edit-del-bar")) {
             var actionRow = likeBtn.parentNode;
             var wrap = document.createElement("span");
             wrap.className = "sq-edit-del-bar";
