@@ -102,6 +102,42 @@ class AdminOnlyButtonsTests(unittest.TestCase):
             self.assertNotIn("워드프레스 통합", _read(name), name)
 
 
+class WomensSoccerLabelTests(unittest.TestCase):
+    def _game(self, slug, home="Barcelona", away="Espanyol"):
+        return {
+            "id": "401882440", "uid": "s:600~l:20956~e:401882440", "date": "2026-12-08T17:00Z",
+            "season": {"year": 2026, "slug": slug},
+            "competitions": [{
+                "id": "401882440", "date": "2026-12-08T17:00Z",
+                "status": {"type": {"state": "post", "shortDetail": "FT"}},
+                "competitors": [
+                    {"homeAway": "home", "score": "4", "team": {"shortDisplayName": home, "displayName": home}},
+                    {"homeAway": "away", "score": "1", "team": {"shortDisplayName": away, "displayName": away}},
+                ],
+            }],
+        }
+
+    def test_liga_f_game_says_womens_league(self):
+        from app import sportiq_lounge_router as slr
+        payload = {"leagues": [{"calendar": []}], "events": [self._game("2026-27-spanish-liga-f")]}
+        parsed = slr._parse_espn_scoreboard_payload_v4616(
+            payload, "soccer", "해외축구", "SOCCER_ALL", "글로벌 축구", "12.09", False)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["league"], "여자축구")
+        self.assertEqual(parsed[0]["league_full"], "스페인 리가 F (여자)")
+        self.assertEqual(parsed[0]["league_code"], "SOCCER_ALL")
+
+    def test_mens_and_ncaa_labels_unchanged(self):
+        from app import sportiq_lounge_router as slr
+        self.assertEqual(slr._womens_soccer_league_ko("2026-27-spanish-laliga", "LaLiga"), "")
+        self.assertEqual(slr._womens_soccer_league_ko("2026-27-english-womens-super-league"), "잉글랜드 WSL (여자)")
+        self.assertEqual(slr._womens_soccer_league_ko("", "Primera División Femenina"), "여자 축구")
+        payload = {"events": [self._game("2026-ncaa-division-i-women", "Michigan State", "Kansas")]}
+        parsed = slr._parse_espn_scoreboard_payload_v4616(
+            payload, "soccer", "해외축구", "SOCCER_ALL", "글로벌 축구", "12.09", False)
+        self.assertEqual(parsed[0]["league"], "NCAA 여자축구")
+
+
 class MobileHeaderTests(unittest.TestCase):
     def test_phone_trim_keeps_ai_search_in_header(self):
         html = _read("sportiq_community.html")
