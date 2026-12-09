@@ -415,7 +415,7 @@ class KoreaScoreboardTests(unittest.TestCase):
         self.assertEqual(sport, "basketball")
         self.assertEqual(f["teams"]["home"]["logo"], "https://www.kbl.or.kr/assets/img/ico/logo/ic-ss.svg")
         self.assertEqual(f["teams"]["away"]["logo"], "https://www.kbl.or.kr/assets/img/ico/logo/ic-kcc.svg")
-        kbl = {k: v for k, v in kr_scoreboard.LOGOS["basketball"].items() if "kbl.or.kr" in v}
+        kbl = {k: v for k, v in kr_scoreboard.LOGOS["basketball"].items() if "//www.kbl.or.kr/" in v}
         self.assertEqual(len(kbl), 10)                                        # all ten KBL clubs
         self.assertIn("wkbl.or.kr", kr_scoreboard.LOGOS["basketball"]["BNK썸"])  # WKBL logos kept
 
