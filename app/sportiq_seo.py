@@ -1030,6 +1030,10 @@ def home_links_html() -> str:
         )
     except Exception:
         days = ""
+    try:
+        recent = rp.home_recent_results_html()
+    except Exception:
+        recent = ""
     css = (
         f"#{HOME_LINKS_ID}{{max-width:80rem;margin:24px auto 0;padding:16px;border-top:1px solid #2c3038;"
         "font-size:13px;color:#c4c9d1}"
@@ -1061,6 +1065,7 @@ def home_links_html() -> str:
     )
     return (
         f'<style>{css}</style><nav id="{HOME_LINKS_ID}" aria-label="SportIQ 바로가기">'
+        + recent
         + (f"<h2>공개 경기 분석과 리포트</h2><ul>{reports}</ul>" if reports else "")
         + '<h2>승부예측 3줄 퀵 픽 · 실측 리더보드</h2><ul>'
         '<li><a class="sq-qp-cta" href="/picks">⚡ 3줄 퀵 픽 바로 쓰기</a></li>'

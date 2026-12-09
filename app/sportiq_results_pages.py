@@ -408,6 +408,64 @@ def _team_link(league: Optional[str], team: Dict[str, Any], sport: str) -> str:
     return _e(name)
 
 
+def _stored_results_no_fetch(day: date) -> Optional[Dict[str, Any]]:
+    """Results already in memory or SQLite; never calls ESPN (the home page must stay fast)."""
+    mem = _MEM.get(day.isoformat())
+    if mem:
+        return mem[1]
+    try:
+        return _load(day)
+    except Exception:
+        return None
+
+
+def _team_name_cached(league: Optional[str], team: Dict[str, Any], sport: str) -> str:
+    """Team name, linked to its team page only when that league's standings are already cached."""
+    from app import sportiq_team_pages as tp
+
+    name = tp.korean_name(team["name"], sport) or team["name"]
+    hit = tp._CACHE.get(f"teams:{league}") if league else None
+    teams = (hit[1] if hit else None) or []
+    slug = next((t["slug"] for t in teams if t["id"] == team["id"]), None)
+    if slug:
+        return f'<a href="/team/{_e(league)}/{_e(slug)}">{_e(name)}</a>'
+    return _e(name)
+
+
+def home_recent_results_html(max_games: int = 12, today: Optional[date] = None) -> str:
+    """Yesterday's final scores as plain HTML for the home page's first response.
+
+    The home scoreboard is drawn by JS, so crawlers saw "불러오는 중..." and no
+    scores. Only stored results are used; with none, nothing is shown."""
+    from app import sportiq_team_pages as tp
+
+    day = (today or today_kst()) - timedelta(days=1)
+    res = _stored_results_no_fetch(day)
+    if not res:
+        return ""
+    meta = {k: (sport, name, tl) for k, _path, sport, name, tl in RESULT_LEAGUES}
+    rows: List[str] = []
+    for lg in res.get("leagues") or []:
+        if lg.get("key") not in meta:
+            continue
+        sport, lg_name, tl = meta[lg["key"]]
+        for g in lg.get("games") or []:
+            if len(rows) >= max_games:
+                break
+            rows.append(
+                f"<li>{_e(lg_name)} · {_team_name_cached(tl, g['home'], sport)} "
+                f"{int(g['hs'])}:{int(g['as'])} {_team_name_cached(tl, g['away'], sport)}</li>"
+            )
+    if not rows:
+        return ""
+    total = int(res.get("finished") or len(rows))
+    more = (
+        f'<li><a href="{ZYNKTV}/schedule/{day.isoformat()}">{day.month}월 {day.day}일 전체 결과 {total}경기 보기</a></li>'
+        if total > len(rows) else ""
+    )
+    return f"<h2>어제({day.month}월 {day.day}일) 경기 결과</h2><ul>{''.join(rows)}{more}</ul>"
+
+
 def zynktv_note(day: date, today: Optional[date] = None) -> str:
     """One line to the same day on zynktv (date search is zynktv's role), within its range."""
     today = today or today_kst()

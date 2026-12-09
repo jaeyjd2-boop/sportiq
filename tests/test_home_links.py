@@ -44,6 +44,28 @@ class HomeLinksTests(unittest.TestCase):
         self.assertNotIn("display:none", block)
         self.assertNotIn("visibility:hidden", block)
 
+    def test_yesterday_scores_in_first_html(self):
+        day = date(2026, 11, 24)
+        games = [{"id": str(i), "start": "2026-11-24T05:00:00+09:00",
+                  "home": {"id": "h%d" % i, "name": "Arsenal"}, "away": {"id": "a%d" % i, "name": "Chelsea"},
+                  "hs": 2, "as": 1, "detail": "FT"} for i in range(14)]
+        rp._MEM[day.isoformat()] = (0.0, {"day": day.isoformat(), "finished": 14,
+                                          "leagues": [{"key": "EPL", "games": games}]})
+        try:
+            html = rp.home_recent_results_html(today=date(2026, 11, 25))
+            self.assertIn("<h2>어제(11월 24일) 경기 결과</h2>", html)
+            self.assertIn("<li>프리미어리그 · 아스널 2:1 첼시</li>", html)
+            self.assertEqual(html.count("<li>프리미어리그"), 12)
+            self.assertIn('href="https://zynktv.com/schedule/2026-11-24">11월 24일 전체 결과 14경기 보기', html)
+            with patch.object(rp, "today_kst", return_value=date(2026, 11, 25)):
+                self.assertIn("어제(11월 24일) 경기 결과", CLIENT.get("/").text)
+        finally:
+            rp._MEM.pop(day.isoformat(), None)
+
+    def test_no_stored_results_shows_nothing(self):
+        with patch.object(rp, "_load", return_value=None):
+            self.assertEqual(rp.home_recent_results_html(today=date(2031, 1, 2)), "")
+
     def test_inject_is_idempotent(self):
         html = "<html><body><p>x</p></body></html>"
         once = seo.inject_home_links(html)
