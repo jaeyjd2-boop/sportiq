@@ -102,5 +102,18 @@ class AdminOnlyButtonsTests(unittest.TestCase):
             self.assertNotIn("워드프레스 통합", _read(name), name)
 
 
+class MobileHeaderTests(unittest.TestCase):
+    def test_phone_trim_keeps_ai_search_in_header(self):
+        html = _read("sportiq_community.html")
+        self.assertIn('<style id="sqMobileTrimCss">', html)
+        self.assertIn("#sqDualFloatingDock { display: none !important; }", html)
+        self.assertNotIn("PARTNER SPONSOR", html)
+        # The floating dock is hidden on phones, so the AI 아이큐 search lives in the header there.
+        self.assertIn('id="sqHeaderAiIqBtn" type="button" data-sq-ai-iq-trigger="1"', html)
+        self.assertIn("#sqHeaderAiIqBtn { display: inline-flex !important; }", html)
+        # The launcher script opens the AI 아이큐 window for any data-sq-ai-iq-trigger button.
+        self.assertIn('btn.hasAttribute("data-sq-ai-iq-trigger")', _read("sportiq_member_upgrade.py"))
+
+
 if __name__ == "__main__":
     unittest.main()
