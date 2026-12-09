@@ -867,7 +867,7 @@ def list_community_posts():
     def _op() -> Dict[str, Any]:
         with _db_session(write=False) as conn:
             p_rows = conn.execute(
-                "SELECT * FROM community_member_posts ORDER BY created_at DESC LIMIT 60"
+                "SELECT * FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60"
             ).fetchall()
             c_rows = conn.execute(
                 "SELECT post_id, user_name, user_badge, comment_text, created_at FROM community_post_comments ORDER BY id ASC"
@@ -5570,7 +5570,7 @@ def _search_sportiq_internal_context(query: str) -> Dict[str, List[Dict[str, Any
 
             if "community_member_posts" in tables:
                 prows = conn.execute(
-                    "SELECT id, league, author, title, body FROM community_member_posts ORDER BY created_at DESC LIMIT 40"
+                    "SELECT id, league, author, title, body FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 40"
                 ).fetchall()
                 for r in prows:
                     hay = f"{r['league']} {r['author']} {r['title']} {r['body']}".lower()
