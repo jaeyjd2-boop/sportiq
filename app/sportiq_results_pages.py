@@ -419,12 +419,48 @@ def _stored_results_no_fetch(day: date) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _team_name_cached(league: Optional[str], team: Dict[str, Any], sport: str) -> str:
+_WARM_TEAMS_INFLIGHT: set = set()
+
+
+def _warm_team_leagues_bg(leagues: List[str]) -> None:
+    """Load standings for leagues missing from the team-page cache, off the request thread.
+
+    The site runs several worker processes with their own caches, so the home
+    page linked team names on some responses and not on others."""
+    from app import sportiq_team_pages as tp
+
+    todo = []
+    with _SWR_LOCK:
+        for lg in leagues:
+            if lg not in _WARM_TEAMS_INFLIGHT:
+                _WARM_TEAMS_INFLIGHT.add(lg)
+                todo.append(lg)
+    if not todo or tp._espn_is_mocked():
+        with _SWR_LOCK:
+            _WARM_TEAMS_INFLIGHT.difference_update(todo)
+        return
+
+    def run() -> None:
+        for lg in todo:
+            try:
+                tp.league_teams(lg)
+            except Exception:
+                pass
+            finally:
+                with _SWR_LOCK:
+                    _WARM_TEAMS_INFLIGHT.discard(lg)
+
+    threading.Thread(target=run, daemon=True, name="sq-home-team-warm").start()
+
+
+def _team_name_cached(league: Optional[str], team: Dict[str, Any], sport: str, missing: Optional[set] = None) -> str:
     """Team name, linked to its team page only when that league's standings are already cached."""
     from app import sportiq_team_pages as tp
 
     name = tp.korean_name(team["name"], sport) or team["name"]
     hit = tp._CACHE.get(f"teams:{league}") if league else None
+    if league and missing is not None and (not hit or time.time() - hit[0] >= tp.STANDINGS_TTL):
+        missing.add(league)
     teams = (hit[1] if hit else None) or []
     slug = next((t["slug"] for t in teams if t["id"] == team["id"]), None)
     if slug:
@@ -445,6 +481,7 @@ def home_recent_results_html(max_games: int = 12, today: Optional[date] = None) 
         return ""
     meta = {k: (sport, name, tl) for k, _path, sport, name, tl in RESULT_LEAGUES}
     rows: List[str] = []
+    missing: set = set()
     for lg in res.get("leagues") or []:
         if lg.get("key") not in meta:
             continue
@@ -453,9 +490,11 @@ def home_recent_results_html(max_games: int = 12, today: Optional[date] = None) 
             if len(rows) >= max_games:
                 break
             rows.append(
-                f"<li>{_e(lg_name)} · {_team_name_cached(tl, g['home'], sport)} "
-                f"{int(g['hs'])}:{int(g['as'])} {_team_name_cached(tl, g['away'], sport)}</li>"
+                f"<li>{_e(lg_name)} · {_team_name_cached(tl, g['home'], sport, missing)} "
+                f"{int(g['hs'])}:{int(g['as'])} {_team_name_cached(tl, g['away'], sport, missing)}</li>"
             )
+    if missing:
+        _warm_team_leagues_bg(sorted(missing))
     if not rows:
         return ""
     total = int(res.get("finished") or len(rows))

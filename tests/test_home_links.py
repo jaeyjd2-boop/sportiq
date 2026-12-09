@@ -62,6 +62,27 @@ class HomeLinksTests(unittest.TestCase):
         finally:
             rp._MEM.pop(day.isoformat(), None)
 
+    def test_uncached_league_is_warmed_in_background(self):
+        from app import sportiq_team_pages as tp
+        day = date(2026, 11, 20)
+        g = {"id": "1", "start": "", "home": {"id": "359", "name": "Arsenal"},
+             "away": {"id": "363", "name": "Chelsea"}, "hs": 1, "as": 0}
+        rp._MEM[day.isoformat()] = (0.0, {"finished": 1, "leagues": [{"key": "EPL", "games": [g]}]})
+        tp._CACHE.pop("teams:epl", None)
+        try:
+            with patch.object(rp, "_warm_team_leagues_bg") as warm:
+                html = rp.home_recent_results_html(today=date(2026, 11, 21))
+            warm.assert_called_once_with(["epl"])
+            self.assertNotIn('href="/team/', html)
+            tp._CACHE["teams:epl"] = (__import__("time").time(), [{"id": "359", "slug": "arsenal"}])
+            with patch.object(rp, "_warm_team_leagues_bg") as warm:
+                html = rp.home_recent_results_html(today=date(2026, 11, 21))
+            warm.assert_not_called()
+            self.assertIn('<a href="/team/epl/arsenal">아스널</a> 1:0 첼시', html)
+        finally:
+            rp._MEM.pop(day.isoformat(), None)
+            tp._CACHE.pop("teams:epl", None)
+
     def test_no_stored_results_shows_nothing(self):
         with patch.object(rp, "_load", return_value=None):
             self.assertEqual(rp.home_recent_results_html(today=date(2031, 1, 2)), "")
