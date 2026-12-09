@@ -31030,15 +31030,17 @@ def _resolve_fsm_kr_club_v4639(raw_name: str, lg_code: str) -> str:
     elif lg_code == "JLEAGUE2":
         tables_to_try.append(_FSM_CLUB_MAP_BY_LG_V4639.get("JLEAGUE", ()))
 
-    for table in tables_to_try:
-        for ko_nm, aliases in table:
-            for al in aliases:
-                if al == low:
-                    return ko_nm
-                if len(al) >= 5 and al in low:
-                    return ko_nm
-                if re.search(rf"(?:^|\s|[-./]){re.escape(al)}(?:$|\s|[-./])", low):
-                    return ko_nm
+    # Longest alias first across all tables, so "Seoul E-Land" in a promotion
+    # play-off listed under K League 1 is 서울 이랜드, not FC 서울 ("seoul").
+    candidates = [(ko_nm, al) for table in tables_to_try for ko_nm, aliases in table for al in aliases]
+    candidates.sort(key=lambda c: len(c[1]), reverse=True)
+    for ko_nm, al in candidates:
+        if al == low:
+            return ko_nm
+        if len(al) >= 5 and al in low:
+            return ko_nm
+        if re.search(rf"(?:^|\s|[-./]){re.escape(al)}(?:$|\s|[-./])", low):
+            return ko_nm
 
     sp_hint = "soccer" if is_soc else ("volleyball" if lg_code in ("VLEAGUE_M", "VLEAGUE_W") else "basketball")
     c_fb, _, _ = _clean_team_label_v4616(s, sp_hint)
