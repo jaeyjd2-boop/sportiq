@@ -409,6 +409,16 @@ class KoreaScoreboardTests(unittest.TestCase):
         self.assertIsNone(kr_scoreboard.normalize(self.pages[0][2]))         # not a Korean league
         self.assertIsNone(kr_scoreboard.normalize({"league_code": "KLEAGUE", "home": "A"}))
 
+    def test_kbl_teams_get_official_kbl_logos(self):
+        item = dict(self.pages[0][0], league_code="KBL", home="서울 삼성", away="부산 KCC")
+        sport, f = kr_scoreboard.normalize(item)
+        self.assertEqual(sport, "basketball")
+        self.assertEqual(f["teams"]["home"]["logo"], "https://www.kbl.or.kr/assets/img/ico/logo/ic-ss.svg")
+        self.assertEqual(f["teams"]["away"]["logo"], "https://www.kbl.or.kr/assets/img/ico/logo/ic-kcc.svg")
+        kbl = {k: v for k, v in kr_scoreboard.LOGOS["basketball"].items() if "kbl.or.kr" in v}
+        self.assertEqual(len(kbl), 10)                                        # all ten KBL clubs
+        self.assertIn("wkbl.or.kr", kr_scoreboard.LOGOS["basketball"]["BNK썸"])  # WKBL logos kept
+
     def test_collect_stores_korean_games(self):
         res = multisport.collect_korea(self.client(), offsets=(0, 1))
         self.assertEqual(res["kr:football"], 1)
