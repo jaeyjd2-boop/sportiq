@@ -75,7 +75,8 @@ class NoInventedNumbersTests(unittest.TestCase):
         self.assertNotIn("m.buzz_score", html)
         self.assertNotIn("2026년 11월 3~4주", html)
         self.assertNotIn("커뮤니티 여론 게이지", html)
-        self.assertIn("p.isAutoAnalyst ? '' :", html)
+        # The made-up "신뢰도 NN%" badge is gone for every post (FeedHonestyTests).
+        self.assertNotIn("text-amber-400">신뢰도", html)
         self.assertIn("const hv = 0, dv = 0, av = 0;", html)
 
 
