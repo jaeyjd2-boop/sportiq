@@ -11,7 +11,7 @@ Ids are stable without a provider id: "kr:" + hash of league code, KST date
 and both team names. League names are stored in English (K League 1,
 V-League, ...) with country "South Korea" so downstream league maps work;
 team names stay Korean as the portals give them. Team logos are the official
-emblems published by kleague.com, kovo.co.kr and wkbl.or.kr.
+emblems published by kleague.com, kovo.co.kr, wkbl.or.kr and kbl.or.kr.
 
 The scoreboard's "ai" percentages are name-hash samples and are ignored.
 """
@@ -44,6 +44,7 @@ COUNTRY = "South Korea"
 _K = "https://www.kleague.com/assets/images/emblem/emblem_%s.png"
 _V = "https://cdn.kovo.co.kr/emblems/%s.svg"
 _W = "https://www.wkbl.or.kr/static/images/team/teamlogo_%s.png"
+_B = "https://www.kbl.or.kr/assets/img/ico/logo/ic-%s.svg"  # KBL team icons (teamLogoClass), read 2026-12-09
 # Korean team name as the scoreboard writes it -> official emblem (read from each league site, 2026-11-27)
 LOGOS = {
     "football": {k: _K % v for k, v in {
@@ -62,6 +63,9 @@ LOGOS = {
     }.items()},
     "basketball": {k: _W % v for k, v in {
         "KB스타즈": "01", "삼성생명": "03", "우리은행": "05", "신한은행": "07", "하나은행": "09", "BNK썸": "11",
+    }.items()} | {k: _B % v for k, v in {
+        "서울 SK": "sk", "서울 삼성": "ss", "창원 LG": "lg", "수원 KT": "kt", "울산 현대모비스": "hd",
+        "원주 DB": "db", "안양 정관장": "kgc", "고양 소노": "sono", "부산 KCC": "kcc", "대구 한국가스공사": "pega",
     }.items()},
 }
 
