@@ -28469,6 +28469,33 @@ def _attach_kr_team_logos_v116(items: List[Dict[str, Any]]) -> None:
                 it[side + "_logo"] = url
 
 
+_KBL_CLUBS_V121 = frozenset((
+    "서울 SK", "서울 삼성", "창원 LG", "수원 KT", "울산 현대모비스",
+    "원주 DB", "안양 정관장", "고양 소노", "부산 KCC", "대구 한국가스공사",
+))
+
+
+def _relabel_international_kbl_games_v121(items: List[Dict[str, Any]]) -> None:
+    """The KBL schedule also lists EASL (East Asia Super League) games, e.g. 고양 소노 vs 알바크 도쿄.
+    KBL publishes no score for them, so they are labelled EASL and, while no score has come in,
+    marked score_available False instead of showing a made-up 0:0."""
+    for it in items:
+        if str(it.get("league_code") or "") != "KBL":
+            continue
+        home = str(it.get("home") or "").strip()
+        away = str(it.get("away") or "").strip()
+        if not home or not away or (home in _KBL_CLUBS_V121 and away in _KBL_CLUBS_V121):
+            continue
+        it["league_code"] = "EASL"
+        it["league"] = "EASL"
+        it["league_full"] = "EASL 동아시아 슈퍼리그"
+        no_score = not (int(it.get("home_score") or 0) or int(it.get("away_score") or 0))
+        if no_score and it.get("state") in ("in", "post"):
+            it["score_available"] = False
+            it["status_badge"] = "진행 중" if it.get("state") == "in" else "종료"
+            it["period_scores"] = "점수 미제공 · EASL 공식 사이트에서 확인"
+
+
 def _womens_soccer_league_ko(*labels: str) -> str:
     """Korean league label for a women's soccer league, or "" for anything else."""
     text = " ".join(str(x or "") for x in labels).lower()
@@ -33692,6 +33719,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         now_k_fin = datetime.now(KST)
         _reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)
         _attach_kr_team_logos_v116(deduped)
+        _relabel_international_kbl_games_v121(deduped)
         deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
 
         wd_fin = ["월", "화", "수", "목", "금", "토", "일"]
