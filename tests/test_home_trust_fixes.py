@@ -46,6 +46,18 @@ class TeamNameSportTests(unittest.TestCase):
         self.assertIn("home_name = _team_ko(home_name, sport, league)", src)
 
 
+class KLeagueClubNameTests(unittest.TestCase):
+    def test_seoul_e_land_in_k1_listing_is_not_fc_seoul(self):
+        # Promotion play-off games are listed under K League 1.
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("Seoul E-Land", "KLEAGUE"), "서울 이랜드")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("FC Seoul", "KLEAGUE"), "FC 서울")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("Gwangju FC", "KLEAGUE"), "광주 FC")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("Suwon FC", "KLEAGUE2"), "수원 FC")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("Suwon Bluewings", "KLEAGUE2"), "수원 삼성")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("Tokyo Verdy", "JLEAGUE"), "도쿄 베르디")
+        self.assertEqual(lr._resolve_fsm_kr_club_v4639("FC Tokyo", "JLEAGUE"), "FC 도쿄")
+
+
 class NoInventedNumbersTests(unittest.TestCase):
     def test_rankings_start_at_zero_and_old_seeds_are_reset(self):
         src = _read("sportiq_autonomous_sec.py")
