@@ -2987,7 +2987,8 @@ function renderHotIssues() {
   listEl.innerHTML = items.map(item => {
     const total = Math.max(1, (item.aVotes || 0) + (item.bVotes || 0));
     const pctA = Math.round(((item.aVotes || 0) / total) * 100);
-    const pctB = 100 - pctA;
+    // With no votes yet both sides read 0%, not 0% vs 100%.
+    const pctB = (item.aVotes || 0) + (item.bVotes || 0) ? 100 - pctA : 0;
     const myChoice = voted[item.id];
     const showBrief = openBriefingIds.has(item.id);
     return `

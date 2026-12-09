@@ -245,6 +245,9 @@ class NoPlantedCommunityDataTests(unittest.TestCase):
         self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60", lr_src)
         self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' ORDER BY created_at DESC LIMIT 60",
                       _read("sportiq_member_upgrade.py"))
+    def test_issue_with_no_votes_reads_zero_on_both_sides(self):
+        self.assertIn("const pctB = (item.aVotes || 0) + (item.bVotes || 0) ? 100 - pctA : 0;", _read("sportiq_community.html"))
+
 
 if __name__ == "__main__":
     unittest.main()
