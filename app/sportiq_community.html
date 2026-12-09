@@ -105,7 +105,7 @@
       </a>
 
       <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs">
+        <div id="presencePill" class="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs">
           <span class="inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400"></span>
           <span class="text-slate-300">접속 <strong id="activeCount" class="text-emerald-400">1</strong>명</span>
           <span class="text-slate-600">|</span>
@@ -152,7 +152,7 @@
     <div class="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-4 py-6 md:flex-row md:items-center">
       <div>
         <div class="mb-1.5 inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
-          실시간 SQLite-WAL 영구 저장 · 모든 PRO 분석 오픈 열람
+          가입 없이 무료 · 모든 분석글 열람
         </div>
         <h1 class="text-2xl font-extrabold tracking-tight text-white md:text-3xl">SportIQ 라이브스코어 · 리그 순위표 · 승부예측 커뮤니티</h1>
         <p class="mt-1 text-sm text-slate-300">오픈 게스트도 제한 없이 모든 PRO 분석글과 전술 지표 비교, 실시간 응원톡을 바로 이용할 수 있습니다.</p>
@@ -770,7 +770,7 @@
   </div>
   <div class="glass-card rounded-2xl p-5 border border-slate-800 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-      <h2 class="text-base font-extrabold text-white">📋 인터랙티브 라인업 전술판 (드래그 배치 · DB 공유 · 이미지 저장)</h2>
+      <h2 class="text-base font-extrabold text-white">📋 인터랙티브 라인업 전술판 (드래그 배치 · 저장·공유 · 이미지 저장)</h2>
       <div class="flex flex-wrap gap-1.5 text-xs">
         <button type="button" onclick="setTacticPreset('soccer_433')" class="rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-slate-200 font-semibold">⚽ 축구 4-3-3</button>
         <button type="button" onclick="setTacticPreset('soccer_4231')" class="rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-slate-200 font-semibold">⚽ 축구 4-2-3-1</button>
@@ -789,7 +789,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <input id="tacticMemoInput" type="text" placeholder="핵심 전술 메모를 입력하세요..." class="flex-1 min-w-[200px] rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white">
-          <button type="button" onclick="saveTacticToDb()" class="rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 transition">💾 전술판 DB 공유</button>
+          <button type="button" onclick="saveTacticToDb()" class="rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 transition">💾 전술판 공유</button>
           <button type="button" onclick="downloadTacticPng()" class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2 transition">🖼️ PNG 이미지 다운로드</button>
         </div>
       </div>
@@ -1371,6 +1371,7 @@
       showToast(`'${pick}' 승부예측 챌린지 참여 완료! (+20P)`);
     }
 
+    const PRESENCE_MIN_TODAY = 50;
     async function pingPresence() {
       try {
         const res = await fetch('/api/presence/ping', {
@@ -1381,6 +1382,9 @@
         const data = await res.json();
         if (data.active_now) document.getElementById('activeCount').textContent = data.active_now;
         if (data.today_visitors) document.getElementById('todayCount').textContent = data.today_visitors;
+        // 방문자가 적을 때 '접속 1명'은 빈 사이트로 보여서, 오늘 방문자가 일정 수를 넘을 때만 보인다.
+        const pill = document.getElementById('presencePill');
+        if (pill && Number(data.today_visitors || 0) >= PRESENCE_MIN_TODAY) { pill.classList.remove('hidden'); pill.classList.add('flex'); }
       } catch (e) {}
     }
 
@@ -3486,7 +3490,7 @@ function saveTacticToDb() {
     body: JSON.stringify({title: title, sport: proTacticSport, formation: proTacticFormation, author: author, memo: memo, players: proTacticPlayers})
   }).then(function(r){ return r.json(); }).then(function() {
     loadTacticsGallery();
-    if (typeof window.showToast === 'function') window.showToast('전술판이 DB에 저장 및 공유되었습니다!');
+    if (typeof window.showToast === 'function') window.showToast('전술판이 저장·공유되었습니다!');
   }).catch(function(){});
 }
 
