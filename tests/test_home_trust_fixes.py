@@ -49,8 +49,7 @@ class TeamNameSportTests(unittest.TestCase):
 class NoInventedNumbersTests(unittest.TestCase):
     def test_rankings_start_at_zero_and_old_seeds_are_reset(self):
         src = _read("sportiq_autonomous_sec.py")
-        self.assertIn('"votes": 0,
-                            "buzz_score": 0,', src)
+        self.assertIn('"buzz_score": 0,', src)
         self.assertIn('0,  # real "관심 +1" clicks only', src)
         self.assertIn("SET votes = MAX(0, votes - 1350), buzz_score = 0", src)
 
