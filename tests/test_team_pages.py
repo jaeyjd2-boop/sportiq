@@ -131,6 +131,8 @@ class TeamPageTests(unittest.TestCase):
         self.assertEqual(tp._streak_text([g("L"), g("L"), g("L")]), "최근 3연패")
         self.assertEqual(tp._streak_text([g("W"), g("D"), g("W"), g("L")]), "최근 3경기 무패")
         self.assertEqual(tp._streak_text([g("W"), g("L")]), "")
+        self.assertEqual(tp._streak_text([g("D"), g("D"), g("L")]), "최근 2경기 연속 무승부")
+        self.assertEqual(tp._streak_text([g("D"), g("D"), g("W"), g("L")]), "최근 3경기 무패")
         self.assertEqual(tp.season_summary_html([], "soccer", str), "")
 
     def test_too_few_games_is_noindex_and_out_of_sitemap(self):
