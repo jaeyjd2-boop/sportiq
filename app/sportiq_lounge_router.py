@@ -28511,6 +28511,38 @@ _WOMENS_SOCCER_KO = (
 )
 
 
+def _espn_team_logo_v116(side: Dict[str, Any]) -> str:
+    """The team logo ESPN sends with a scoreboard competitor (https only), or ""."""
+    team = (side or {}).get("team") or {}
+    url = str(team.get("logo") or "")
+    if not url:
+        logos = team.get("logos") or []
+        if logos and isinstance(logos[0], dict):
+            url = str(logos[0].get("href") or "")
+    return url if url.startswith("https://") else ""
+
+
+def _attach_kr_team_logos_v116(items: List[Dict[str, Any]]) -> None:
+    """Fill home_logo/away_logo for Korean league games from the official emblem table."""
+    try:
+        from app.providers.kr_scoreboard import LOGOS as _kr_logos
+    except Exception:
+        return
+    for it in items:
+        sport = str(it.get("sport") or "")
+        table = _kr_logos.get("football" if sport == "soccer" else sport) or {}
+        if not table:
+            continue
+        squashed_table = {k.replace(" ", ""): v for k, v in table.items()}
+        for side in ("home", "away"):
+            if it.get(side + "_logo"):
+                continue
+            name = str(it.get(side) or "").strip()
+            url = table.get(name) or squashed_table.get(name.replace(" ", ""))
+            if url:
+                it[side + "_logo"] = url
+
+
 def _womens_soccer_league_ko(*labels: str) -> str:
     """Korean league label for a women's soccer league, or "" for anything else."""
     text = " ".join(str(x or "") for x in labels).lower()
@@ -28770,6 +28802,8 @@ def _parse_espn_scoreboard_payload_v4616(
                     "period_scores": p_txt,
                     "venue": venue_nm,
                     "ai": _ai_probs_with_real_odds_v4616(ht, at, sport),
+                    "home_logo": _espn_team_logo_v116(hc),
+                    "away_logo": _espn_team_logo_v116(ac),
                 }
                 out.append(item)
             except Exception:
@@ -33731,6 +33765,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         deduped = _with_espn_supplement_v50(deduped, off_i)
         now_k_fin = datetime.now(KST)
         _reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)
+        _attach_kr_team_logos_v116(deduped)
         deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
 
         wd_fin = ["월", "화", "수", "목", "금", "토", "일"]
