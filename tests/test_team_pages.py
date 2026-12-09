@@ -114,6 +114,25 @@ class TeamPageTests(unittest.TestCase):
         for word in ("예상", "프리뷰", "배당", "분석"):
             self.assertNotIn(word, t)
 
+    def test_season_summary_from_finished_games(self):
+        t = CLIENT.get("/team/epl/arsenal").text
+        self.assertIn("<h2>시즌 기록 요약</h2>", t)
+        self.assertIn("이 팀의 종료된 3경기 결과로 계산했습니다.", t)
+        self.assertIn("<li>홈: 2경기 1승 1무 0패 · 득점 4골 실점 3골</li>", t)
+        self.assertIn("<li>원정: 1경기 1승 0패 · 득점 1골 실점 0골</li>", t)
+        self.assertIn("경기당 평균 득점 1.7골 · 실점 1.0골", t)
+        self.assertIn("최근 3경기 흐름(오래된 순): 승 승 무 · 최근 3경기 무패", t)
+        self.assertIn("가장 큰 점수 차 승리: 11월 2일 (월) 첼시전 2:1 (홈)", t)
+
+    def test_streak_text(self):
+        def g(res):
+            return {"result": res}
+        self.assertEqual(tp._streak_text([g("W"), g("W"), g("L")]), "최근 2연승")
+        self.assertEqual(tp._streak_text([g("L"), g("L"), g("L")]), "최근 3연패")
+        self.assertEqual(tp._streak_text([g("W"), g("D"), g("W"), g("L")]), "최근 3경기 무패")
+        self.assertEqual(tp._streak_text([g("W"), g("L")]), "")
+        self.assertEqual(tp.season_summary_html([], "soccer", str), "")
+
     def test_too_few_games_is_noindex_and_out_of_sitemap(self):
         r = CLIENT.get("/team/epl/brighton-hove-albion")
         self.assertEqual(r.status_code, 200)

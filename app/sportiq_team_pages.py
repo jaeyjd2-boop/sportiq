@@ -329,6 +329,75 @@ def _record(team: Dict[str, Any], sport: str) -> str:
     return rec
 
 
+_UNIT = {"soccer": "골", "hockey": "골"}
+_RES_KO = {"W": "승", "D": "무", "L": "패"}
+
+
+def _split_line(games: List[Dict[str, Any]], unit: str) -> str:
+    w = sum(1 for g in games if g["result"] == "W")
+    d = sum(1 for g in games if g["result"] == "D")
+    l = len(games) - w - d
+    gf = sum(g["us"] for g in games)
+    ga = sum(g["them"] for g in games)
+    rec = f"{len(games)}경기 {w}승 " + (f"{d}무 " if d else "") + f"{l}패"
+    return f"{rec} · 득점 {gf}{unit} 실점 {ga}{unit}"
+
+
+def _streak_text(done: List[Dict[str, Any]]) -> str:
+    """Current run from the newest finished game (done is newest first)."""
+    if not done:
+        return ""
+    first = done[0]["result"]
+    n = 0
+    for g in done:
+        if g["result"] != first:
+            break
+        n += 1
+    if n >= 2:
+        return f"최근 {n}연{_RES_KO[first]}"
+    unbeaten = 0
+    for g in done:
+        if g["result"] == "L":
+            break
+        unbeaten += 1
+    if unbeaten >= 3:
+        return f"최근 {unbeaten}경기 무패"
+    return ""
+
+
+def season_summary_html(done: List[Dict[str, Any]], sport: str, opp_name) -> str:
+    """Plain facts computed from the finished games on the page; nothing estimated."""
+    if len(done) < MIN_GAMES:
+        return ""
+    unit = _UNIT.get(sport, "점")
+    home = [g for g in done if g["home"]]
+    away = [g for g in done if not g["home"]]
+    n = len(done)
+    gf = sum(g["us"] for g in done)
+    ga = sum(g["them"] for g in done)
+    items = []
+    if home:
+        items.append(f"<li>홈: {_e(_split_line(home, unit))}</li>")
+    if away:
+        items.append(f"<li>원정: {_e(_split_line(away, unit))}</li>")
+    items.append(f"<li>경기당 평균 득점 {gf / n:.1f}{unit} · 실점 {ga / n:.1f}{unit}</li>")
+    last5 = done[:5]
+    flow = " ".join(_RES_KO[g["result"]] for g in reversed(last5))
+    streak = _streak_text(done)
+    items.append(f"<li>최근 {len(last5)}경기 흐름(오래된 순): {_e(flow)}" + (f" · {_e(streak)}" if streak else "") + "</li>")
+    wins = [g for g in done if g["result"] == "W"]
+    if wins:
+        big = max(wins, key=lambda g: (g["us"] - g["them"], g["us"], g["when"]))
+        items.append(
+            f"<li>가장 큰 점수 차 승리: {_e(_date_ko(big['when']))} {_e(opp_name(big['opp_en']))}전 "
+            f"{big['us']}:{big['them']} ({'홈' if big['home'] else '원정'})</li>"
+        )
+    return (
+        f"<h2>시즌 기록 요약</h2><p class=\"muted\">이 팀의 종료된 {n}경기 결과로 계산했습니다.</p>"
+        f"<ul>{''.join(items)}</ul>"
+    )
+
+
 def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
     """(html, indexable)"""
     from app import sportiq_seo as seo
@@ -380,6 +449,7 @@ def build_team_page(league: str, team: Dict[str, Any]) -> Tuple[str, bool]:
                 )
         except Exception:
             pass
+    body.append(season_summary_html(done, sport, opp_name))
     if recent:
         trs = "".join(
             f"<tr><td>{_e(_date_ko(r['when']))}</td><td>{_e(opp_name(r['opp_en']))}</td>"
