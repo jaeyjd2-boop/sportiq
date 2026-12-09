@@ -794,6 +794,16 @@ _FRONTEND_V22_JS = r'''
    ========================================================================== */
 (function () {
   if (window.__SPORTIQ_MEMBER_UX_V22__) return;
+  // Admin-only delete buttons are shown only in admin view (open any page with
+  // ?admin=1 once; ?admin=0 turns it off). The server still checks the master key.
+  function sqAdminViewV5() {
+    try {
+      var q = String(location.search || "");
+      if (q.indexOf("admin=1") !== -1) localStorage.setItem("sq_admin_view", "1");
+      if (q.indexOf("admin=0") !== -1) localStorage.removeItem("sq_admin_view");
+      return localStorage.getItem("sq_admin_view") === "1";
+    } catch (e) { return false; }
+  }
   window.__SPORTIQ_MEMBER_UX_V22__ = true;
 
   // v4.6.3 Zero-Redundant DOM Mutation Shield:
@@ -3675,7 +3685,7 @@ _FRONTEND_V22_JS = r'''
           if (node.children && node.children.length > 0) return;
           var t = node.textContent || "";
           if (t.indexOf("+10P") !== -1 && node !== attBtn) {
-            node.textContent = "매일 출석 시 +20P 적립 (7일 연속 +30P · 워드프레스 통합)";
+            node.textContent = "매일 출석 시 +20P 적립 (7일 연속 +30P)";
           }
         });
       }
@@ -3895,7 +3905,7 @@ _FRONTEND_V22_JS = r'''
         }
       }
       var actionBar = (cmtBtn && cmtBtn.parentElement) || (bmBtn && bmBtn.parentElement);
-      if (actionBar && !actionBar.querySelector("[data-sq-del]")) {
+      if (actionBar && !actionBar.querySelector("[data-sq-del]") && sqAdminViewV5()) {
         var admDelBtn = document.createElement("button");
         admDelBtn.type = "button";
         admDelBtn.setAttribute("data-sq-del", cid);
@@ -15375,7 +15385,8 @@ _FRONTEND_V22_JS = r'''
 
     // Also add an admin post delete button inside #sqModalPostBodyBoxV29 header if not present
     var headerBox = document.getElementById("sqModalPostBodyBoxV29");
-    if (headerBox && activePid && !headerBox.querySelector("[data-sq-modal-post-del-v4612]")) {
+    var canDelPostV5 = sqAdminViewV5() || Boolean(postObj && postObj.isMemberServerPost);
+    if (headerBox && activePid && canDelPostV5 && !headerBox.querySelector("[data-sq-modal-post-del-v4612]")) {
       var topRow = headerBox.firstElementChild;
       var btnWrap = topRow ? topRow.lastElementChild : null;
       if (btnWrap) {
@@ -15401,6 +15412,7 @@ _FRONTEND_V22_JS = r'''
     children.forEach(function (itemEl, idx) {
       if (!itemEl || itemEl.tagName === "P" && itemEl.textContent.indexOf("아직") !== -1) return;
       if (itemEl.querySelector && itemEl.querySelector("[data-sq-del-cmt-v4612]")) return;
+      if (!sqAdminViewV5()) return;
       var rawTxt = String(itemEl.textContent || "").trim();
       if (!rawTxt || rawTxt.indexOf("첫 댓글") !== -1 || rawTxt.indexOf("의견을 남겨") !== -1) return;
 
@@ -20605,7 +20617,7 @@ def lounge_unified_daily_checkin_v22(payload: LoungeCheckinIn):
                         "last_checkin_date": today_kst,
                         "nickname": row["nickname"],
                         "synced_member": True,
-                        "message": "오늘은 이미 출석 체크를 완료하셨습니다. (라운지·워드프레스 통합 1일 1회)",
+                        "message": "오늘은 이미 출석 체크를 완료하셨습니다. (1일 1회)",
                     }
 
                 prev_streak = int(row["streak_days"] or 0)
@@ -24590,6 +24602,12 @@ _CROSS_SPORT_KO_REPAIR_V4668: Dict[str, Dict[str, str]] = {
     "basketball": {
         "LA 킹스": "새크라멘토 킹스",
         "토트넘": "샌안토니오 스퍼스",
+        "토트넘 홋스퍼": "샌안토니오 스퍼스",
+        "울버햄프턴": "미네소타 팀버울브스",
+    },
+    "soccer": {
+        "샌안토니오 스퍼스": "토트넘 홋스퍼",
+        "미네소타 팀버울브스": "울버햄프턴",
     },
     "baseball": {
         "애리조나 카디널스": "세인트루이스 카디널스",

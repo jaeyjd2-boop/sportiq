@@ -1844,6 +1844,7 @@ def _row_to_short_dict(row: sqlite3.Row, danmaku_list: Optional[List[Dict[str, A
         "home_team": str(d["home_team"]),
         "away_team": str(d["away_team"]),
         "kickoff_at": str(d.get("kickoff_at") or ""),
+        "is_ai_seed": int(d.get("is_ai_seed") or 0),
         "author": str(d["author"]),
         "pick_direction": str(d["pick_direction"]),
         "pick_label": ALLOWED_PICKS.get(str(d["pick_direction"]).upper(), str(d["pick_direction"])),
@@ -2369,8 +2370,10 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
 def api_shorts_highlights() -> JSONResponse:
     """Lightweight homepage widget payload: top 3 hot LIVE battles + top 3 recent HOLY_LAND (+100P) hall of fame."""
     _ensure_ready()
-    live_items = list_tactical_shorts(status="BATTLE", limit=3)
-    holy_items = list_tactical_shorts(status="HOLY_LAND", limit=3)
+    # Home shows real visitors' battles only: AI seed cards carry invented
+    # authors and vote counts (e.g. a KBO game in December).
+    live_items = [it for it in list_tactical_shorts(status="BATTLE", limit=30) if not it.get("is_ai_seed")]
+    holy_items = [it for it in list_tactical_shorts(status="HOLY_LAND", limit=30) if not it.get("is_ai_seed")]
 
     hot_battles: List[Dict[str, Any]] = []
     for it in live_items[:3]:

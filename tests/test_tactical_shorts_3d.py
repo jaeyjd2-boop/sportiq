@@ -641,15 +641,24 @@ class TacticalShorts3DTests(unittest.TestCase):
     def test_15_highlights_endpoint_fallback_and_four_filters(self) -> None:
         from unittest.mock import patch
 
-        # 1. GET /api/shorts/highlights returns hot_battles (<=3) and holy_lands (<=3) with required fields
-        r_hl = CLIENT.get("/api/shorts/highlights")
+        # 1. GET /api/shorts/highlights returns hot_battles (<=3) and holy_lands (<=3) with required fields.
+        #    AI seed cards (invented authors/votes) never reach the home widget.
+        def _fake_list(status="ALL", limit=30):
+            base = {"league": "EPL", "sport_skin": "soccer", "home_team": "아스널", "away_team": "첼시",
+                    "agree_votes": 7, "disagree_votes": 3, "agree_pct": 70.0, "disagree_pct": 30.0,
+                    "has_counter": False, "counter_author": "", "final_score": "2 : 1", "fire_count": 4}
+            return [
+                dict(base, id=11, headline="시드 카드", author="잠실타격코치", is_ai_seed=1),
+                dict(base, id=12, headline="방문자 카드", author="실제팬", is_ai_seed=0),
+            ]
+
+        with patch.object(sr, "list_tactical_shorts", side_effect=_fake_list):
+            r_hl = CLIENT.get("/api/shorts/highlights")
         self.assertEqual(r_hl.status_code, 200)
         d_hl = r_hl.json()
         self.assertTrue(d_hl["ok"])
-        self.assertGreaterEqual(len(d_hl["hot_battles"]), 1)
-        self.assertLessEqual(len(d_hl["hot_battles"]), 3)
-        self.assertGreaterEqual(len(d_hl["holy_lands"]), 1)
-        self.assertLessEqual(len(d_hl["holy_lands"]), 3)
+        self.assertEqual([b["author"] for b in d_hl["hot_battles"]], ["실제팬"])
+        self.assertEqual([h["author"] for h in d_hl["holy_lands"]], ["실제팬"])
 
         b0 = d_hl["hot_battles"][0]
         self.assertIn(b0["sport_skin"], ("soccer", "basketball", "baseball"))

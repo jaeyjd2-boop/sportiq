@@ -75,15 +75,9 @@ class Stage13UxAndDockTests(unittest.TestCase):
         self.assertEqual(bundle_res.status_code, 200)
         bundle_js = bundle_res.text
 
-        # #sqDockIqTvBtn must be an <a> link directly targeting https://jjangdoltv.com/
-        m = re.search(r'<a\b[^>]*id="sqDockIqTvBtn"[^>]*>.*?</a>', bundle_js, re.S)
-        self.assertIsNotNone(m, "Expected <a id=\"sqDockIqTvBtn\"> in upgrade bundle")
-        anchor_html = m.group(0)
-        self.assertIn('href="https://jjangdoltv.com/"', anchor_html)
-        self.assertIn('target="_blank"', anchor_html)
-        self.assertIn('rel="noopener noreferrer"', anchor_html)
-        self.assertIn("📺 짱돌티비", anchor_html)
-        self.assertIn("짱돌티비", anchor_html)
+        # The dock links no unofficial stream site (짱돌티비 removed 2026-12-09).
+        self.assertNotIn("jjangdoltv", bundle_js)
+        self.assertNotIn('id="sqDockIqTvBtn"', bundle_js)
         # No legacy modal or click preventDefault on #sqDockIqTvBtn
         self.assertNotIn("sqIqTvModal", bundle_js)
         self.assertNotIn("openIqTvModal", bundle_js)
