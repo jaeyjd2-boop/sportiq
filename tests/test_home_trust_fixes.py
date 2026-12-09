@@ -151,5 +151,48 @@ class MobileHeaderTests(unittest.TestCase):
         self.assertIn('btn.hasAttribute("data-sq-ai-iq-trigger")', _read("sportiq_member_upgrade.py"))
 
 
+class MobileBoardTests(unittest.TestCase):
+    def test_phone_first_screen_is_the_scoreboard(self):
+        html = _read("sportiq_community.html")
+        self.assertIn('<section id="sqMobileBoard" aria-label="오늘 경기">', html)
+        self.assertLess(html.index('id="sqMobileBoard"'), html.index('id="proLiveTickerBar"'))
+        self.assertIn('<section id="sqHeroBanner"', html)
+        # Phones fold the long desktop panels until "전체 경기 보기" adds sq-mb-full.
+        self.assertIn("body:not(.sq-mb-full) #proLiveTickerBar", html)
+        self.assertIn('document.body.classList.add("sq-mb-full")', html)
+        self.assertIn("/api/member/scoreboard-v30?date_offset=0", html)
+        # Real games only: no sample rows and no made-up vote ratios on the board.
+        board = html[html.index('<style id="sqMobileBoardCss">'):html.index('<div id="proLiveTickerBar"')]
+        self.assertIn("!x.is_sample", board)
+        self.assertNotIn("home_pct", board)
+        self.assertNotIn("odds", board)
+
+
+class TeamLogoTests(unittest.TestCase):
+    def test_espn_logo_is_https_only(self):
+        self.assertEqual(lr._espn_team_logo_v116({"team": {"logo": "https://a.espncdn.com/i/teamlogos/soccer/500/83.png"}}),
+                         "https://a.espncdn.com/i/teamlogos/soccer/500/83.png")
+        self.assertEqual(lr._espn_team_logo_v116({"team": {"logos": [{"href": "https://a.espncdn.com/x.png"}]}}), "https://a.espncdn.com/x.png")
+        self.assertEqual(lr._espn_team_logo_v116({"team": {"logo": "http://insecure/x.png"}}), "")
+        self.assertEqual(lr._espn_team_logo_v116({}), "")
+
+    def test_korean_league_games_get_official_emblems(self):
+        items = [
+            {"sport": "soccer", "home": "서울 이랜드", "away": "광주 FC"},
+            {"sport": "basketball", "home": "서울 삼성", "away": "부산 KCC"},
+            {"sport": "basketball", "home": "BNK썸", "away": "하나은행"},
+            {"sport": "soccer", "home": "Arsenal", "away": "Chelsea", "home_logo": "https://a.espncdn.com/ars.png"},
+        ]
+        lr._attach_kr_team_logos_v116(items)
+        self.assertTrue(items[0]["home_logo"].endswith("emblem_K31.png"))
+        self.assertTrue(items[0]["away_logo"].endswith("emblem_K22.png"))
+        self.assertTrue(items[1]["home_logo"].endswith("ic-ss.svg"))
+        self.assertTrue(items[1]["away_logo"].endswith("ic-kcc.svg"))
+        self.assertTrue(items[2]["home_logo"].endswith("teamlogo_11.png"))
+        # An ESPN logo that is already there stays, and unknown names get none.
+        self.assertEqual(items[3]["home_logo"], "https://a.espncdn.com/ars.png")
+        self.assertNotIn("away_logo", items[3])
+
+
 if __name__ == "__main__":
     unittest.main()
