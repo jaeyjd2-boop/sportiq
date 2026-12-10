@@ -1481,7 +1481,7 @@ def get_standings(league: str = Query("EPL")):
     cached = _cache_get(cache_key, 1800)
     if cached is not None:
         return cached
-    sport, _, league_full = LEAGUE_CONFIG[lg]
+    sport, slug, league_full = LEAGUE_CONFIG[lg]
     rows = _fetch_espn_standings(lg)
     source = "ESPN Live API"
     if not rows and lg == "KLEAGUE":
@@ -1493,7 +1493,7 @@ def get_standings(league: str = Query("EPL")):
     if not rows:
         # No live table: show nothing. The hand-written _FALLBACK_STANDINGS tables (KBO, LCK, UFC,
         # and every league when ESPN failed) were invented numbers, so they are no longer served.
-        source = "실시간 연동 실패"
+        source = "실시간 연동 실패" if slug or lg == "KLEAGUE" else "공식 순위 미연동"
         unavailable = True
         rows = []
     elif False:
@@ -1552,6 +1552,8 @@ def get_standings(league: str = Query("EPL")):
     }
     if unavailable:
         res["unavailable"] = True
+        if source == "공식 순위 미연동":
+            res["not_connected"] = True  # no source at all (KBO, LCK): not a temporary failure
         res["leaders"] = {"scorers": [], "assists": []}
         with _CACHE_LOCK:
             # Cached as if 25 min old, so ESPN is retried after 5 min instead of 30.

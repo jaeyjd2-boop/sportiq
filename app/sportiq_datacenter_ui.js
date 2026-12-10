@@ -145,7 +145,8 @@
     {id:'esports',lbl:'🎮 LCK',cntKey:'esports'},{id:'ufc',lbl:'🥊 UFC',cntKey:'ufc'},{id:'tennis',lbl:'🎾 테니스',cntKey:'tennis'},{id:'f1',lbl:'🏎️ F1',cntKey:'f1'}
   ];
   var LEAGUES18=['all','EPL','LALIGA','BUNDESLIGA','SERIEA','LIGUE1','KLEAGUE','JLEAGUE','MLS','UCL','UNL','WC2026','KBO','MLB','NPB','NBA','WNBA','VLEAGUE_M','VLEAGUE_W','NHL','LCK','UFC','ATP','WTA','F1'];
-  var LEAGUES11=['EPL','LALIGA','BUNDESLIGA','SERIEA','LIGUE1','KLEAGUE','NBA','KBO','MLB','NHL','NFL','LCK'];
+  // KBO·LCK have no standings source (the API only had invented tables), so they get no pill.
+  var LEAGUES11=['EPL','LALIGA','BUNDESLIGA','SERIEA','LIGUE1','KLEAGUE','NBA','MLB','NHL','NFL'];
 
   var modal=document.createElement('div');
   modal.id='dcMatchModal';
@@ -507,8 +508,8 @@
       var leaders=d.leaders_is_sample?{}:(d.leaders||{});
       var sc=leaders.scorers||[];
       var as=leaders.assists||[];
-      var h=leaguePillsHtml(state.standingsLeague,'data-stlg');h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px">';var ext=[{id:'VLEAGUE',l:'🏐 V-리그'},{id:'UFC',l:'🥊 UFC 랭킹'},{id:'TENNIS',l:'🎾 ATP 랭킹'},{id:'F1',l:'🏎️ F1 순위'}];for(var ei=0;ei<ext.length;ei++){var ex=ext[ei];h+='<button class="dc-pill'+(state.standingsLeague===ex.id?' active':'')+'" data-stlg="'+ex.id+'">'+ex.l+'</button>';}h+='</div>';
-      if(d.unavailable||!rows.length){h+='<div class="dc-card" style="color:#94a3b8;font-size:12px;margin-bottom:10px">'+dcEsc(d.league_name||d.league)+' 순위를 지금 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>';}
+      var h=leaguePillsHtml(state.standingsLeague,'data-stlg');h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px">';var ext=[{id:'VLEAGUE',l:'🏐 V-리그'},{id:'F1',l:'🏎️ F1 순위'}];for(var ei=0;ei<ext.length;ei++){var ex=ext[ei];h+='<button class="dc-pill'+(state.standingsLeague===ex.id?' active':'')+'" data-stlg="'+ex.id+'">'+ex.l+'</button>';}h+='</div>';
+      if(d.unavailable||!rows.length){h+='<div class="dc-card" style="color:#94a3b8;font-size:12px;margin-bottom:10px">'+dcEsc(d.league_name||d.league)+(d.not_connected?' 순위는 아직 연동되지 않았어요.':' 순위를 지금 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')+'</div>';}
       h+='<div class="dc-grid-2">';
       h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🏆 '+dcEsc(d.league_name||d.league)+' 실시간 순위 ('+dcEsc(d.updated_at_kst)+')</div>';
       if(d.grouped){

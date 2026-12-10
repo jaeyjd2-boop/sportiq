@@ -1162,5 +1162,35 @@ class KrJpSoccerStandingsTests(unittest.TestCase):
         self.assertTrue(res["is_sample"])
 
 
+class DcNoSourcePillsTests(unittest.TestCase):
+    """Leagues with no standings source get no pill and an honest 'not connected' answer."""
+
+    def test_kbo_not_connected(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        dc._CACHE.pop("standings_KBO", None)
+        with mock.patch.object(dc, "_fetch_json", return_value=None):
+            res = dc.get_standings("KBO")
+        dc._CACHE.pop("standings_KBO", None)
+        self.assertTrue(res["unavailable"])
+        self.assertTrue(res.get("not_connected"))
+
+    def test_espn_failure_is_not_not_connected(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        dc._CACHE.pop("standings_NHL", None)
+        with mock.patch.object(dc, "_fetch_json", return_value=None):
+            res = dc.get_standings("NHL")
+        dc._CACHE.pop("standings_NHL", None)
+        self.assertTrue(res["unavailable"])
+        self.assertFalse(res.get("not_connected"))
+
+    def test_widget_pills(self):
+        js = _read("sportiq_datacenter_ui.js")
+        self.assertIn("var LEAGUES11=['EPL','LALIGA','BUNDESLIGA','SERIEA','LIGUE1','KLEAGUE','NBA','MLB','NHL','NFL'];", js)
+        self.assertNotIn("UFC 랭킹", js)
+        self.assertIn("순위는 아직 연동되지 않았어요.", js)
+
+
 if __name__ == "__main__":
     unittest.main()
