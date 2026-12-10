@@ -250,6 +250,7 @@ def _fetch_leaderboard_payload(conn: sqlite3.Connection, actor_key: str = "") ->
         SELECT actor_key, nickname, role_badge, points, predictions_count, updated_at
         FROM member_leaderboard
         WHERE actor_key NOT LIKE 'seed-%'
+          AND TRIM(COALESCE(nickname, '')) NOT IN ('', '스포츠팬', '익명팬', '회원')
         ORDER BY points DESC, predictions_count DESC, updated_at ASC
         LIMIT 15
         """
@@ -276,7 +277,9 @@ def _fetch_leaderboard_payload(conn: sqlite3.Connection, actor_key: str = "") ->
                 """
                 SELECT COUNT(*) AS cnt
                 FROM member_leaderboard
-                WHERE actor_key NOT LIKE 'seed-%' AND (points > ?
+                WHERE actor_key NOT LIKE 'seed-%'
+                  AND TRIM(COALESCE(nickname, '')) NOT IN ('', '스포츠팬', '익명팬', '회원')
+                  AND (points > ?
                    OR (points = ? AND predictions_count > ?)
                    OR (points = ? AND predictions_count = ? AND updated_at < ?))
                 """,
