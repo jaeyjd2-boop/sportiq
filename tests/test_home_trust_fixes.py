@@ -747,5 +747,29 @@ class Top20ZeroInterestTests(unittest.TestCase):
             self.assertNotIn("3D 전술 반박", _read(name), name)
 
 
+class NoFakeShortsQuizTests(unittest.TestCase):
+    """/shorts must not invent scenes, quizzes, tactical analysis or a stove-league clip."""
+
+    def setUp(self):
+        self.src = _read("sportiq_lounge_router.py")
+
+    def test_no_invented_quiz_scenes(self):
+        for phrase in ("00:14 하프스페이스", "00:14 클러치", "00:14 블루라인", "00:14 볼카운트", "🎯 +15P 예측 퀴즈", "미니 예측 퀴즈 (+15P"):
+            self.assertNotIn(phrase, self.src)
+
+    def test_quiz_action_gives_no_points(self):
+        self.assertIn("이 영상에는 퀴즈가 없어요.", self.src)
+
+    def test_no_fake_tactical_text(self):
+        for phrase in ("측면 하프스페이스 침투 및 페널티박스 컷백 패턴", "9:16 AI 전술 시뮬레이션", "득점 구간 포메이션 움직임 집중 분석",
+                       "9:16 전술보드 & 실영상 연동", "PITCH TUNNEL", "세이버메트릭스 브리핑", "전술스카우터"):
+            self.assertNotIn(phrase, self.src)
+
+    def test_honest_fan_vote(self):
+        self.assertIn("이 경기, 어느 팀을 응원하나요?", self.src)
+        self.assertIn("⚖️ 팬 투표", self.src)
+        self.assertNotIn("VAR 밸런스 투표</button>", self.src)
+
+
 if __name__ == "__main__":
     unittest.main()
