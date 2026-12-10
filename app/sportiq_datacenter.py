@@ -1878,7 +1878,7 @@ def _publish_daily_briefing(force: bool = False) -> bool:
         now = _now_kst()
         today_md = now.strftime("%m.%d")
         title = f"[📊 데이터센터 자동업로드] {today_md} 리그 순위 · 시즌 시뮬레이션 · 이적 뉴스 브리핑"
-        # v133: 부상자 명단이 예시값일 때 "실시간 추적 중"이라 쓰지 않는다. 이적 뉴스는 BBC·ESPN RSS 제목 모음이다.
+        # v133: 부상자 명단이 예시값일 때 실시간으로 추적한다고 쓰지 않는다. 이적 뉴스는 BBC·ESPN RSS 제목 모음이다.
         try:
             inj_live = not (get_injuries("EPL", "all", "") or {}).get("is_sample", True)
         except Exception:
