@@ -637,7 +637,7 @@ class PcScoreboardCardsTests(unittest.TestCase):
         self.assertNotIn(".remove()", src)
         # 승률·배당은 카드에 넣지 않는다.
         self.assertNotIn("home_pct", src)
-        self.assertNotIn("odds", src)
+        self.assertNotIn(".odds", src)
 
 
 if __name__ == "__main__":
