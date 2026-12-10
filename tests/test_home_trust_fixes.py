@@ -1139,5 +1139,28 @@ class NoInventedInjuriesTests(unittest.TestCase):
         self.assertTrue(unk["unavailable"])
 
 
+class KrJpSoccerStandingsTests(unittest.TestCase):
+    """K리그·J리그 match details use the official table, never the hand-written one."""
+
+    def test_official_table_used(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        real = {"standings": [{"rank": 1, "team": "FC 서울", "gp": 38, "w": 22, "d": 8, "l": 8, "pts_label": "74점"}],
+                "source": "K리그1 공식 순위 연동", "is_sample": False}
+        with mock.patch.object(dc, "get_standings", return_value=real):
+            res = lr._build_kr_jp_soccer_meta_v4640("standings", "KLEAGUE")
+        self.assertFalse(res["is_sample"])
+        self.assertEqual(res["standings"][0]["gp"], 38)
+        self.assertEqual(res["standings"][0]["pts"], 74)
+
+    def test_no_official_table_is_empty(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        with mock.patch.object(dc, "get_standings", return_value={"standings": [], "unavailable": True}):
+            res = lr._build_kr_jp_soccer_meta_v4640("standings", "KLEAGUE2")
+        self.assertEqual(res["standings"], [])
+        self.assertTrue(res["is_sample"])
+
+
 if __name__ == "__main__":
     unittest.main()
