@@ -2678,11 +2678,11 @@ async def share_briefing_to_feed(request: Request):
         opp_rank_summary = str(card.get("opp_rank_summary") or "")
         injury_summary = str(card.get("injury_summary") or "")
         ai_pick = str(card.get("ai_pick") or "")
-        confidence_score = int(card.get("confidence") or 72)
+        confidence_score = 0  # v126: 브리핑 카드의 신뢰도는 근거 없는 추정치라 글에 넣지 않는다.
         odds_note = str(card.get("odds_note") or "")
         tactical_tip = str(card.get("tactical_tip") or "")
-        sentiment_home_pct = int(card.get("my_win_pct") or 55)
-        sentiment_away_pct = 100 - sentiment_home_pct
+        sentiment_home_pct = 0
+        sentiment_away_pct = 0
         sentiment_home_label = f"{team} 우세"
         sentiment_away_label = f"{opponent} 반격"
         title = f"[⭐ 마이팀 브리핑] {team} vs {opponent} — {comment[:36]}"
@@ -2692,12 +2692,10 @@ async def share_briefing_to_feed(request: Request):
             f"📅 경기 일정: {match_dt_kst} ({venue})",
             f"📊 전력·순위 비교: {my_rank_summary} vs {opp_rank_summary}",
             f"🏥 부상·결장: {injury_summary}",
-            f"🎯 AI 승부 픽: {ai_pick} (신뢰도 {confidence_score}%)",
-            f"💰 배당: {odds_note}",
             f"🧠 전술 팁: {tactical_tip}",
         ])
         tactical_points = json.dumps([f"한줄평: {comment[:60]}", f"부상변수: {injury_summary[:60]}", f"전술팁: {tactical_tip[:60]}"], ensure_ascii=False)
-        recommended_pick = f"{ai_pick} (신뢰도 {confidence_score}%)"
+        recommended_pick = ""
         hashtags = f"#마이팀브리핑 #{team.replace(' ', '')} #{opponent.replace(' ', '')} #{league}"
         match_key = f"briefing_{team}_{opponent}_{today_ymd}_{int(now_kst.timestamp())}"
         badge_text = "⭐ 마이팀 브리핑"
@@ -2830,7 +2828,7 @@ def _build_analyst_reward_summaries(
 ) -> tuple:
     rows = conn.execute(
         "SELECT reward_key, post_key, user_key, author_name, best_rank, bonus_points, badge_name, post_title, awarded_at_kst "
-        "FROM datacenter_best_analyst_rewards ORDER BY awarded_at_kst DESC, best_rank ASC"
+        "FROM datacenter_best_analyst_rewards WHERE user_key NOT LIKE 'sample%' ORDER BY awarded_at_kst DESC, best_rank ASC"
     ).fetchall()
     grouped: Dict[str, Dict[str, Any]] = {}
     author_totals: Dict[str, Dict[str, int]] = {}
@@ -2911,14 +2909,7 @@ def get_briefing_votes() -> Dict[str, Any]:
         for post_key, agree_cnt, oppose_cnt, base_agree_pct in rows:
             a_cnt = int(agree_cnt or 0)
             o_cnt = int(oppose_cnt or 0)
-            b_pct = max(15, min(85, int(base_agree_pct or 55)))
-            base_agree = round(10 * b_pct / 100)
-            base_oppose = 10 - base_agree
-            disp_agree = base_agree + a_cnt
-            disp_oppose = base_oppose + o_cnt
-            total = max(1, disp_agree + disp_oppose)
-            agree_pct = round(disp_agree * 100 / total)
-            oppose_pct = 100 - agree_pct
+            disp_agree, disp_oppose, total, agree_pct, oppose_pct = _real_vote_split_v126(a_cnt, o_cnt)
             votes[str(post_key)] = {"agree": disp_agree, "oppose": disp_oppose, "raw_agree": a_cnt, "raw_oppose": o_cnt, "agree_pct": agree_pct, "oppose_pct": oppose_pct, "total": total}
         return {"ok": True, "votes": votes}
     except Exception as exc:
@@ -2960,13 +2951,7 @@ async def cast_briefing_vote(request: Request) -> Dict[str, Any]:
             "UPDATE datacenter_briefing_votes SET agree_cnt = ?, oppose_cnt = ?, updated_at = ? WHERE post_key = ?",
             (agree_cnt, oppose_cnt, now_str, post_key),
         )
-        base_agree = round(10 * b_pct / 100)
-        base_oppose = 10 - base_agree
-        disp_agree = base_agree + agree_cnt
-        disp_oppose = base_oppose + oppose_cnt
-        total = max(1, disp_agree + disp_oppose)
-        agree_pct = round(disp_agree * 100 / total)
-        oppose_pct = 100 - agree_pct
+        disp_agree, disp_oppose, total, agree_pct, oppose_pct = _real_vote_split_v126(agree_cnt, oppose_cnt)
         has_posts = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='auto_analyst_posts'"
         ).fetchone()
@@ -2983,7 +2968,24 @@ async def cast_briefing_vote(request: Request) -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)}
 
 
+def _is_sample_briefing_key_v126(match_key: str) -> bool:
+    return str(match_key or "").lower().startswith("best-sample-")
+
+
+def _real_vote_split_v126(agree_cnt: Any, oppose_cnt: Any) -> tuple:
+    """실제 공감·반대 수만으로 비율을 낸다. 예전에는 투표마다 가짜 10표를 깔아 두었다."""
+    a = max(0, int(agree_cnt or 0))
+    o = max(0, int(oppose_cnt or 0))
+    total = a + o
+    if total <= 0:
+        return a, o, 0, 0, 0
+    agree_pct = round(a * 100 / total)
+    return a, o, total, agree_pct, 100 - agree_pct
+
+
 def _ensure_sample_briefings_for_best() -> None:
+    # v126: 예시 브리핑(가짜 작성자·가짜 공감 수)을 더 만들지 않는다. 기존 예시 글은 목록에서 숨긴다.
+    return None
     try:
         conn = sqlite3.connect(DB_PATH)
         has_posts = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auto_analyst_posts'").fetchone()
@@ -3049,16 +3051,11 @@ def get_best_briefings(sort: str = Query("hot"), limit: int = Query(3, ge=1, le=
         for row in post_rows:
             post_id = int(row["id"])
             match_key = str(row["match_key"] or "")
+            if _is_sample_briefing_key_v126(match_key):
+                continue
             title = str(row["title"] or "")
-            base_pct = max(15, min(85, int(row["sentiment_home_pct"] or 55)))
-            base_agree = round(10 * base_pct / 100)
-            base_oppose = 10 - base_agree
             v_pair = vote_map.get(str(post_id)) or vote_map.get(f"post-{post_id}") or vote_map.get(match_key) or vote_map.get(title[:120]) or (0, 0)
-            disp_agree = base_agree + int(v_pair[0])
-            disp_oppose = base_oppose + int(v_pair[1])
-            total = max(1, disp_agree + disp_oppose)
-            agree_pct = round(disp_agree * 100 / total)
-            oppose_pct = 100 - agree_pct
+            disp_agree, disp_oppose, total, agree_pct, oppose_pct = _real_vote_split_v126(v_pair[0], v_pair[1])
             likes = int(row["likes"] or 0)
             hot_score = round(total * 3.5 + agree_pct * 0.8 + likes * 1.5, 1)
             raw_content = str(row["content"] or "").strip()
@@ -3072,7 +3069,7 @@ def get_best_briefings(sort: str = Query("hot"), limit: int = Query(3, ge=1, le=
         now_kst_str = _fmt_kst(_now_kst())
         hot_rank_map = {}
         inserted_new = False
-        for rk_idx, hit in enumerate(hot_sorted[:3]):
+        for rk_idx, hit in enumerate([h for h in hot_sorted if h["total_votes"] > 0][:3]):
             rk = rk_idx + 1
             b_pts = _BEST_RANK_BONUS[rk_idx]
             p_key = str(hit["post_key"])
@@ -3171,7 +3168,7 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
         _ensure_best_analyst_tables(conn)
         rows = conn.execute(
             "SELECT author_name, best_rank, bonus_points, post_title, awarded_at_kst "
-            "FROM datacenter_best_analyst_rewards ORDER BY awarded_at_kst DESC"
+            "FROM datacenter_best_analyst_rewards WHERE user_key NOT LIKE 'sample%' ORDER BY awarded_at_kst DESC"
         ).fetchall()
         conn.close()
         for r in rows:
@@ -3187,120 +3184,8 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
                 st["latest_title"] = str(r["post_title"])
     except Exception:
         pass  
-    seeds = [
-        {
-            "analyst_name": "안필드전술가",
-            "specialty": "⚽ EPL·유럽축구",
-            "sport_code": "soccer",
-            "base_awards": 6,
-            "base_rank1": 4,
-            "base_bonus": 260,
-            "total_picks": 42,
-            "hit_picks": 33,
-            "accuracy_pct": 78.6,
-            "avg_like_pct": 84.5,
-            "streak_badge": "🔥 6연승 행진",
-            "featured_pick": "리버풀 vs 사우샘프턴 — 리버풀 승",
-        },
-        {
-            "analyst_name": "분데스인사이드",
-            "specialty": "⚽ 분데스·UCL",
-            "sport_code": "soccer",
-            "base_awards": 5,
-            "base_rank1": 2,
-            "base_bonus": 190,
-            "total_picks": 38,
-            "hit_picks": 28,
-            "accuracy_pct": 73.7,
-            "avg_like_pct": 76.2,
-            "streak_badge": "⚡ 최근 10픽 8적중",
-            "featured_pick": "바이에른 뮌헨 -1.5 핸디캡 승",
-        },
-        {
-            "analyst_name": "스카이워커스분석",
-            "specialty": "🏐 V-리그·배구",
-            "sport_code": "volleyball",
-            "base_awards": 4,
-            "base_rank1": 1,
-            "base_bonus": 150,
-            "total_picks": 35,
-            "hit_picks": 26,
-            "accuracy_pct": 74.3,
-            "avg_like_pct": 79.0,
-            "streak_badge": "✅ 4연속 적중",
-            "featured_pick": "현대캐피탈 vs 대한항공 — 현대캐피탈 승",
-        },
-        {
-            "analyst_name": "잠실불펜연구소",
-            "specialty": "⚾ KBO·MLB",
-            "sport_code": "baseball",
-            "base_awards": 4,
-            "base_rank1": 2,
-            "base_bonus": 170,
-            "total_picks": 44,
-            "hit_picks": 31,
-            "accuracy_pct": 70.5,
-            "avg_like_pct": 74.8,
-            "streak_badge": "⚾ 언더/오버 특화",
-            "featured_pick": "LA 다저스 vs 샌디에이고 — 다저스 승",
-        },
-        {
-            "analyst_name": "코트비전NBA",
-            "specialty": "🏀 NBA·농구",
-            "sport_code": "basketball",
-            "base_awards": 3,
-            "base_rank1": 1,
-            "base_bonus": 120,
-            "total_picks": 40,
-            "hit_picks": 30,
-            "accuracy_pct": 75.0,
-            "avg_like_pct": 77.4,
-            "streak_badge": "🔥 4연승",
-            "featured_pick": "보스턴 셀틱스 -4.5 핸디캡 승",
-        },
-        {
-            "analyst_name": "라리가마에스트로",
-            "specialty": "⚽ 라리가·세리에",
-            "sport_code": "soccer",
-            "base_awards": 3,
-            "base_rank1": 1,
-            "base_bonus": 110,
-            "total_picks": 36,
-            "hit_picks": 25,
-            "accuracy_pct": 69.4,
-            "avg_like_pct": 71.5,
-            "streak_badge": "⚡ 최근 5픽 4적중",
-            "featured_pick": "레알 마드리드 vs 오사수나 — 레알 승",
-        },
-        {
-            "analyst_name": "옥타곤전략가",
-            "specialty": "🥊 UFC·테니스",
-            "sport_code": "other",
-            "base_awards": 2,
-            "base_rank1": 1,
-            "base_bonus": 80,
-            "total_picks": 26,
-            "hit_picks": 20,
-            "accuracy_pct": 76.9,
-            "avg_like_pct": 81.2,
-            "streak_badge": "🎯 메인카드 5연승",
-            "featured_pick": "UFC 넘버링 메인 — 판정승 픽",
-        },
-        {
-            "analyst_name": "설원퍽마스터",
-            "specialty": "🏒 NHL·하키",
-            "sport_code": "other",
-            "base_awards": 2,
-            "base_rank1": 0,
-            "base_bonus": 60,
-            "total_picks": 29,
-            "hit_picks": 19,
-            "accuracy_pct": 65.5,
-            "avg_like_pct": 68.9,
-            "streak_badge": "✅ 역배 발굴",
-            "featured_pick": "토론토 메이플리프스 승",
-        },
-    ]
+    # v126: 지어낸 분석가 8명(적중률·수상 횟수 예시값)을 뺐다. 실제 베스트 브리핑 수상 기록만 보여 준다.
+    seeds: List[Dict[str, Any]] = []
     seen_names = set()
     items: List[Dict[str, Any]] = []
     for s in seeds:
@@ -3340,10 +3225,11 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
         awards_count = int(st.get("awards_cnt", 0))
         rank1_count = int(st.get("rank1_cnt", 0))
         total_bonus_pts = int(st.get("bonus_sum", 0))
-        total_picks = max(awards_count, 1)
-        hit_picks = max(awards_count, 1)
-        accuracy_pct = 75.0
-        composite_score = round(awards_count * 18.0 + total_bonus_pts * 0.22 + accuracy_pct * 1.15, 1)
+        # 픽 적중을 채점한 기록이 없으므로 적중률은 비워 둔다(예전에는 75%로 지어냈다).
+        total_picks = None
+        hit_picks = None
+        accuracy_pct = None
+        composite_score = round(awards_count * 18.0 + total_bonus_pts * 0.22, 1)
         tier_badge = (
             "👑 레전드 분석가"
             if (composite_score >= 240 or awards_count >= 6)
@@ -3359,8 +3245,8 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
             "total_picks": total_picks,
             "hit_picks": hit_picks,
             "accuracy_pct": accuracy_pct,
-            "avg_like_pct": 80.0,
-            "streak_badge": "🌟 신규 명예 입성",
+            "avg_like_pct": None,
+            "streak_badge": "",
             "featured_pick": st.get("latest_title") or "베스트 브리핑 수상",
             "composite_score": composite_score,
             "tier_badge": tier_badge,
@@ -3370,9 +3256,7 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
     if sport_norm and sport_norm != "all":
         items = [x for x in items if x["sport_code"] == sport_norm]
     sort_norm = (sort or "composite").strip().lower()
-    if sort_norm == "accuracy":
-        items.sort(key=lambda x: (x["accuracy_pct"], x["composite_score"]), reverse=True)
-    elif sort_norm == "bonus":
+    if sort_norm == "bonus":
         items.sort(key=lambda x: (x["total_bonus_pts"], x["composite_score"]), reverse=True)
     elif sort_norm == "awards":
         items.sort(key=lambda x: (x["awards_count"], x["rank1_count"], x["composite_score"]), reverse=True)
@@ -3384,10 +3268,11 @@ def get_hall_of_fame(sort: str = Query("composite"), sport: str = Query("all"), 
     summary_kpis = {
         "total_analysts": len(items),
         "total_bonus_pts": sum(int(x["total_bonus_pts"]) for x in items),
-        "avg_accuracy_pct": round(sum(float(x["accuracy_pct"]) for x in items) / len(items), 1) if items else 0.0,
+        "avg_accuracy_pct": None,
         "top1_name": items[0]["analyst_name"] if items else "-",
         "top1_score": items[0]["composite_score"] if items else 0.0,
-        "formula_text": "종합점수 = (수상횟수×18) + (누적보너스P×0.22) + (적중률%×1.15)",
+        "formula_text": "종합점수 = (수상횟수×18) + (누적보너스P×0.22)",
+        "accuracy_note": "픽 적중률은 아직 채점 기록이 없어 표시하지 않습니다.",
     }
     return {
         "ok": True,

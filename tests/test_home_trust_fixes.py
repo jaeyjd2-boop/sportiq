@@ -350,5 +350,42 @@ class RealHashtagTests(unittest.TestCase):
         self.assertNotIn('${h.tag} <span class="text-slate-500 ml-1">${h.count}</span>', html)
 
 
+class NoFakeAnalystsTests(unittest.TestCase):
+    def test_hall_of_fame_has_no_invented_analysts(self):
+        src = _read("sportiq_datacenter.py")
+        for name in ("잠실불펜연구소", "코트비전NBA", "라리가마에스트로", "옥타곤전략가", "설원퍽마스터"):
+            self.assertNotIn(name, src)
+        self.assertNotIn("accuracy_pct = 75.0", src)
+        self.assertIn("seeds: List[Dict[str, Any]] = []", src)
+
+    def test_votes_have_no_padding(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("base_agree = round(10 * ", src)
+        self.assertIn("def _real_vote_split_v126", src)
+        self.assertIn("WHERE user_key NOT LIKE 'sample%'", src)
+
+    def test_sample_briefings_are_not_created(self):
+        src = _read("sportiq_datacenter.py")
+        start = src.index("def _ensure_sample_briefings_for_best() -> None:")
+        body = src[start:start + 300]
+        self.assertIn("return None", body)
+
+    def test_shared_briefing_has_no_default_confidence(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn('card.get("confidence") or 72', src)
+        self.assertNotIn('card.get("my_win_pct") or 55', src)
+
+    def test_vote_split_counts_only_real_votes(self):
+        import importlib
+        try:
+            dc = importlib.import_module("app.sportiq_datacenter")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+        self.assertEqual(dc._real_vote_split_v126(0, 0), (0, 0, 0, 0, 0))
+        self.assertEqual(dc._real_vote_split_v126(3, 1), (3, 1, 4, 75, 25))
+        self.assertTrue(dc._is_sample_briefing_key_v126("best-sample-liverpool-southampton"))
+        self.assertFalse(dc._is_sample_briefing_key_v126("briefing_토트넘_첼시"))
+
+
 if __name__ == "__main__":
     unittest.main()
