@@ -2367,6 +2367,95 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
     }
 
 
+# --- Analysis shorts from the YouTube channel (official RSS feed, YouTube's own embed player) ---
+# Only match preview videos the channel made itself are shown (title has "프리뷰"); broadcast clips are left out.
+# While the channel header still links to the unofficial streaming site, nothing is shown at all.
+_YT_SHORTS_CHANNEL_ID = "UC4L8SD33F45rxyfqNH88Tvg"
+_YT_SHORTS_TITLE_KEEP = ("프리뷰",)
+_YT_BLOCKED_LINK_MARKERS = ("xn--pq1bo2rfnji5i", "짱돌티비.com", "%EC%A7%B1%EB%8F%8C%ED%8B%B0%EB%B9%84")
+_YT_FEED_TTL = 900
+_YT_LINK_TTL = 3600
+_yt_cache: Dict[str, Any] = {"feed_at": 0.0, "feed": [], "link_at": 0.0, "link_clean": None}
+_yt_lock = threading.Lock()
+
+
+def _yt_http_get(url: str, timeout: float = 8.0) -> str:
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (SportIQ shorts sync)", "Accept-Language": "ko"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed youtube.com URLs only
+        return resp.read(2_500_000).decode("utf-8", errors="ignore")
+
+
+def _yt_parse_feed(xml_text: str) -> List[Dict[str, Any]]:
+    import xml.etree.ElementTree as ET
+
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    out: List[Dict[str, Any]] = []
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return out
+    for entry in root.findall("a:entry", ns):
+        vid = (entry.findtext("yt:videoId", default="", namespaces=ns) or "").strip()
+        title = (entry.findtext("a:title", default="", namespaces=ns) or "").strip()
+        link_el = entry.find("a:link", ns)
+        href = link_el.get("href", "") if link_el is not None else ""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", vid):
+            continue
+        if "/shorts/" not in href:
+            continue
+        if not any(k in title for k in _YT_SHORTS_TITLE_KEEP):
+            continue
+        clean_title = re.sub(r"\s*#\s*shorts\b", "", title, flags=re.I).strip()
+        out.append({
+            "video_id": vid,
+            "title": clean_title,
+            "published": (entry.findtext("a:published", default="", namespaces=ns) or "").strip(),
+            "thumb": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+        })
+    return out
+
+
+def _yt_channel_link_clean(html_text: str) -> bool:
+    return not any(m in html_text for m in _YT_BLOCKED_LINK_MARKERS)
+
+
+def get_youtube_analysis_shorts(now: Optional[float] = None) -> Dict[str, Any]:
+    now = time.time() if now is None else now
+    with _yt_lock:
+        if now - _yt_cache["link_at"] > _YT_LINK_TTL:
+            try:
+                page = _yt_http_get(f"https://www.youtube.com/channel/{_YT_SHORTS_CHANNEL_ID}")
+                if len(page) > 50_000:  # a real channel page, not a consent/error shell
+                    _yt_cache["link_clean"] = _yt_channel_link_clean(page)
+                    _yt_cache["link_at"] = now
+            except Exception:
+                pass
+        if now - _yt_cache["feed_at"] > _YT_FEED_TTL:
+            try:
+                _yt_cache["feed"] = _yt_parse_feed(
+                    _yt_http_get(f"https://www.youtube.com/feeds/videos.xml?channel_id={_YT_SHORTS_CHANNEL_ID}")
+                )
+                _yt_cache["feed_at"] = now
+            except Exception:
+                pass
+        link_clean = _yt_cache["link_clean"]
+        items = list(_yt_cache["feed"]) if link_clean is True else []
+    return {
+        "ok": True,
+        "enabled": link_clean is True,
+        "reason": "" if link_clean is True else ("channel_links_blocked_site" if link_clean is False else "not_checked_yet"),
+        "count": len(items),
+        "items": items[:12],
+    }
+
+
+@router.get("/api/shorts/youtube")
+def api_youtube_analysis_shorts() -> Dict[str, Any]:
+    return get_youtube_analysis_shorts()
+
+
 @router.get("/api/shorts/highlights")
 def api_shorts_highlights() -> JSONResponse:
     """Lightweight homepage widget payload: top 3 hot LIVE battles + top 3 recent HOLY_LAND (+100P) hall of fame."""

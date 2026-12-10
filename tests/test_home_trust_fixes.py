@@ -967,6 +967,70 @@ class DockAboveBottomNavTests(unittest.TestCase):
         self.assertNotIn('dockWrapper.style.setProperty("bottom", "14px", "important");', src)
 
 
+class AnalysisShortsLabelTests(unittest.TestCase):
+    def test_top_button_reads_analysis_shorts_live(self):
+        html = _read("sportiq_community.html")
+        self.assertIn('⚡ 분석숏츠 <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-black text-white">LIVE</span>', html)
+        self.assertNotIn("9:16 3D 전술숏츠", html)
+        # The button opens the home shorts tab (real clips) instead of the near-empty /shorts page.
+        self.assertIn("switchTab('shorts');document.getElementById('tab-shorts').scrollIntoView", html)
+class YoutubeAnalysisShortsTests(unittest.TestCase):
+    """Channel shorts come from the RSS feed; only previews, and nothing while the channel links the blocked site."""
+
+    FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+ <entry><yt:videoId>-AUM0vkJYlU</yt:videoId><title>12월 10일 V리그 대한항공 vs 우리카드 프리뷰 #Shorts</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/-AUM0vkJYlU"/><published>2026-12-10T07:21:00+00:00</published></entry>
+ <entry><yt:videoId>abcdEFGH123</yt:videoId><title>축구국가대표팀_친선경기_카타르_vs_대한민국_11/16</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/abcdEFGH123"/><published>2026-11-17T07:00:00+00:00</published></entry>
+ <entry><yt:videoId>longVideo12</yt:videoId><title>주간 프리뷰 풀영상</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=longVideo12"/><published>2026-11-17T07:00:00+00:00</published></entry>
+</feed>"""
+
+    def _mod(self):
+        try:
+            from routers import shorts_router as sr
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"shorts_router import failed: {exc}")
+        return sr
+
+    def test_feed_keeps_only_preview_shorts(self):
+        sr = self._mod()
+        items = sr._yt_parse_feed(self.FEED)
+        self.assertEqual([i["video_id"] for i in items], ["-AUM0vkJYlU"])
+        self.assertEqual(items[0]["title"], "12월 10일 V리그 대한항공 vs 우리카드 프리뷰")
+
+    def _run(self, page_html):
+        sr = self._mod()
+        from unittest import mock
+        sr._yt_cache.update({"feed_at": 0.0, "feed": [], "link_at": 0.0, "link_clean": None})
+
+        def fake_get(url, timeout=8.0):
+            return self.FEED if "feeds/videos.xml" in url else page_html
+
+        with mock.patch.object(sr, "_yt_http_get", side_effect=fake_get):
+            return sr.get_youtube_analysis_shorts(now=1_000_000.0)
+
+    def test_hidden_while_channel_links_blocked_site(self):
+        res = self._run("x" * 60000 + 'href="https://www.youtube.com/redirect?q=https%3A%2F%2Fxn--pq1bo2rfnji5i.com%2F"')
+        self.assertFalse(res["enabled"])
+        self.assertEqual(res["items"], [])
+
+    def test_shown_once_link_is_gone(self):
+        res = self._run("x" * 60000)
+        self.assertTrue(res["enabled"])
+        self.assertEqual(res["count"], 1)
+
+    def test_unknown_page_stays_hidden(self):
+        res = self._run("consent")
+        self.assertFalse(res["enabled"])
+        self.assertEqual(res["reason"], "not_checked_yet")
+
+    def test_page_section_uses_nocookie_embed(self):
+        tpl = (Path(__file__).resolve().parents[1] / "templates" / "shorts.html").read_text(encoding="utf-8")
+        self.assertIn('id="sqYtShorts" hidden', tpl)
+        self.assertIn("https://www.youtube-nocookie.com/embed/", tpl)
+        self.assertIn('fetch("/api/shorts/youtube")', tpl)
 class ShortsMatchCardTests(unittest.TestCase):
     """The shorts viewer shows a match card (team badges + real score) instead of an empty court drawing."""
 
