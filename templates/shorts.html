@@ -2817,6 +2817,7 @@
   .sq-yt-card:hover, .sq-yt-card:focus-visible { border-color: var(--accent); outline: none; }
   .sq-yt-thumb { width: 100%; aspect-ratio: 9 / 14; object-fit: cover; display: block; background: #000; }
   .sq-yt-cap { font-size: 12px; line-height: 1.35; padding: 7px 8px 9px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .sq-yt-ch { display: block; font-size: 11px; color: var(--text-sub); padding: 0 8px 9px; margin-top: -4px; }
   .sq-yt-modal { position: fixed; inset: 0; z-index: 10050; background: rgba(2, 6, 23, .82); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .sq-yt-modal[hidden], .sq-yt-shorts[hidden] { display: none; }
   .sq-yt-modal-box { position: relative; width: min(380px, 92vw); }
@@ -2851,7 +2852,7 @@
     row.innerHTML = items.map(function (it) {
       return '<button type="button" class="sq-yt-card" data-yt-id="' + esc(it.video_id) + '">' +
         '<img class="sq-yt-thumb" loading="lazy" alt="" src="' + esc(it.thumb) + '">' +
-        '<span class="sq-yt-cap">' + esc(it.title) + '</span></button>';
+        '<span class="sq-yt-cap">' + esc(it.title) + '</span>' + (it.channel ? '<span class="sq-yt-ch">' + esc(it.channel) + '</span>' : '') + '</button>';
     }).join("");
     box.hidden = false;
   }).catch(function () {});
