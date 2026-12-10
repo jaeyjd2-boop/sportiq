@@ -2367,19 +2367,20 @@ def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, 
     }
 
 
-# --- Analysis shorts from the YouTube channel (official RSS feed, YouTube's own embed player) ---
-# Only match preview videos the channel made itself are shown (title has "프리뷰"); broadcast clips are left out.
-# While the channel header still links to the unofficial streaming site, nothing is shown at all.
-_YT_SHORTS_CHANNEL_ID = "UC4L8SD33F45rxyfqNH88Tvg"
-_YT_SHORTS_TITLE_KEEP = ("프리뷰",)
-_YT_BLOCKED_LINK_MARKERS = ("xn--pq1bo2rfnji5i", "짱돌티비.com", "%EC%A7%B1%EB%8F%8C%ED%8B%B0%EB%B9%84")
+# --- Shorts from Korean leagues' official YouTube channels (public RSS feeds, YouTube's own embed player) ---
+# Each channel is the one linked from the league's own site (kleague.com, kbl.or.kr, wkbl.or.kr, koreabaseball.com).
+_YT_OFFICIAL_SHORTS_CHANNELS: Tuple[Tuple[str, str], ...] = (
+    ("K리그 공식", "UCak5ZEX4BjijJcf7fdppuIQ"),
+    ("KBL 공식", "UCoki0B1g_yItdxRWRxe_syg"),
+    ("WKBL 공식", "UCLyyt15iUOMUQovmJVde1Zg"),
+    ("KBO 공식", "UCoVz66yWHzVsXAFG8WhJK9g"),
+)
 _YT_FEED_TTL = 900
-_YT_LINK_TTL = 3600
-_yt_cache: Dict[str, Any] = {"feed_at": 0.0, "feed": [], "link_at": 0.0, "link_clean": None}
+_yt_cache: Dict[str, Any] = {"feed_at": 0.0, "feed": []}
 _yt_lock = threading.Lock()
 
 
-def _yt_http_get(url: str, timeout: float = 8.0) -> str:
+def _yt_http_get(url: str, timeout: float = 6.0) -> str:
     import urllib.request
 
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (SportIQ shorts sync)", "Accept-Language": "ko"})
@@ -2387,7 +2388,8 @@ def _yt_http_get(url: str, timeout: float = 8.0) -> str:
         return resp.read(2_500_000).decode("utf-8", errors="ignore")
 
 
-def _yt_parse_feed(xml_text: str) -> List[Dict[str, Any]]:
+def _yt_parse_feed(xml_text: str, channel_label: str = "") -> List[Dict[str, Any]]:
+    """Shorts only (link under /shorts/); long videos and full-game uploads are left out."""
     import xml.etree.ElementTree as ET
 
     ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
@@ -2401,54 +2403,39 @@ def _yt_parse_feed(xml_text: str) -> List[Dict[str, Any]]:
         title = (entry.findtext("a:title", default="", namespaces=ns) or "").strip()
         link_el = entry.find("a:link", ns)
         href = link_el.get("href", "") if link_el is not None else ""
-        if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", vid):
-            continue
-        if "/shorts/" not in href:
-            continue
-        if not any(k in title for k in _YT_SHORTS_TITLE_KEEP):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", vid) or "/shorts/" not in href:
             continue
         clean_title = re.sub(r"\s*#\s*shorts\b", "", title, flags=re.I).strip()
         out.append({
             "video_id": vid,
             "title": clean_title,
+            "channel": channel_label,
             "published": (entry.findtext("a:published", default="", namespaces=ns) or "").strip(),
             "thumb": f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
         })
     return out
 
 
-def _yt_channel_link_clean(html_text: str) -> bool:
-    return not any(m in html_text for m in _YT_BLOCKED_LINK_MARKERS)
-
-
 def get_youtube_analysis_shorts(now: Optional[float] = None) -> Dict[str, Any]:
     now = time.time() if now is None else now
     with _yt_lock:
-        if now - _yt_cache["link_at"] > _YT_LINK_TTL:
-            try:
-                page = _yt_http_get(f"https://www.youtube.com/channel/{_YT_SHORTS_CHANNEL_ID}")
-                if len(page) > 50_000:  # a real channel page, not a consent/error shell
-                    _yt_cache["link_clean"] = _yt_channel_link_clean(page)
-                    _yt_cache["link_at"] = now
-            except Exception:
-                pass
         if now - _yt_cache["feed_at"] > _YT_FEED_TTL:
-            try:
-                _yt_cache["feed"] = _yt_parse_feed(
-                    _yt_http_get(f"https://www.youtube.com/feeds/videos.xml?channel_id={_YT_SHORTS_CHANNEL_ID}")
-                )
+            from concurrent.futures import ThreadPoolExecutor
+
+            def _one(ch: Tuple[str, str]) -> List[Dict[str, Any]]:
+                try:
+                    return _yt_parse_feed(_yt_http_get(f"https://www.youtube.com/feeds/videos.xml?channel_id={ch[1]}"), ch[0])
+                except Exception:
+                    return []
+
+            with ThreadPoolExecutor(max_workers=len(_YT_OFFICIAL_SHORTS_CHANNELS)) as pool:
+                merged = [it for chunk in pool.map(_one, _YT_OFFICIAL_SHORTS_CHANNELS) for it in chunk]
+            if merged:
+                merged.sort(key=lambda x: x.get("published") or "", reverse=True)
+                _yt_cache["feed"] = merged
                 _yt_cache["feed_at"] = now
-            except Exception:
-                pass
-        link_clean = _yt_cache["link_clean"]
-        items = list(_yt_cache["feed"]) if link_clean is True else []
-    return {
-        "ok": True,
-        "enabled": link_clean is True,
-        "reason": "" if link_clean is True else ("channel_links_blocked_site" if link_clean is False else "not_checked_yet"),
-        "count": len(items),
-        "items": items[:12],
-    }
+        items = list(_yt_cache["feed"])
+    return {"ok": True, "enabled": bool(items), "count": min(len(items), 12), "items": items[:12]}
 
 
 @router.get("/api/shorts/youtube")
