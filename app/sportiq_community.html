@@ -19,6 +19,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>window.escHtml=window.escHtml||function(s){if(s===null||s===undefined)return "";return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");};</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script>
@@ -1257,15 +1258,15 @@
               <span class="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-emerald-400">${p.league === 'OVERSEAS' ? '🌏 해외파' : p.league}</span>
             ${p.isAutoAnalyst ? `<span class="rounded-md bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[11px] font-bold text-cyan-300">${p.autoBadge}</span>` : ''}
               ${p.isPro && !p.isAutoAnalyst ? '<span class="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-300">PRO 무료열람</span>' : ''}
-              <span class="text-xs font-semibold text-slate-200">${p.author}</span>
+              <span class="text-xs font-semibold text-slate-200">${escHtml(p.author)}</span>
             </div>
             <button onclick="reportPost('${p.id}')" class="text-[11px] text-slate-500 hover:text-rose-400 transition">신고·숨김</button>
           </div>
-          <h3 onclick="openComments('${p.id}')" class="text-base font-bold text-white cursor-pointer hover:text-emerald-400 transition">${p.title}</h3>
-          <p onclick="openComments('${p.id}')" class="text-xs leading-relaxed text-slate-300 cursor-pointer hover:text-slate-100 transition"${p.league === 'OVERSEAS' ? ' style="white-space:pre-line"' : ''}>${p.body}</p>
+          <h3 onclick="openComments('${p.id}')" class="text-base font-bold text-white cursor-pointer hover:text-emerald-400 transition">${escHtml(p.title)}</h3>
+          <p onclick="openComments('${p.id}')" class="text-xs leading-relaxed text-slate-300 cursor-pointer hover:text-slate-100 transition"${p.league === 'OVERSEAS' ? ' style="white-space:pre-line"' : ''}>${escHtml(p.body)}</p>
           
           <div class="flex flex-wrap gap-1.5">
-            ${p.tags.map(t => `<button onclick="filterByTag('${t}')" class="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition">${t}</button>`).join('')}
+            ${p.tags.map(t => `<button onclick="filterByTag(${escHtml(JSON.stringify(String(t)))})" class="rounded-full bg-slate-800/90 px-2.5 py-0.5 text-[11px] text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition">${escHtml(t)}</button>`).join('')}
           </div>
           <div class="flex items-center gap-3 pt-2 border-t border-slate-800/80 text-xs">
             <button onclick="toggleLike('${p.id}')" class="rounded-lg px-2.5 py-1 ${p.liked ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-slate-800 text-slate-300'}">♥ 좋아요 ${p.likes}</button>
@@ -1329,7 +1330,7 @@
     function renderCommentModalList(p) {
       const list = document.getElementById('commentModalList');
       list.innerHTML = (p.comments ? p.comments.length : 0)
-        ? p.comments.map(c => `<div class="rounded-lg bg-slate-950 p-2.5 text-xs"><strong class="text-emerald-400">${c.user}</strong><p class="mt-0.5 text-slate-300">${c.text}</p></div>`).join('')
+        ? p.comments.map(c => `<div class="rounded-lg bg-slate-950 p-2.5 text-xs"><strong class="text-emerald-400">${escHtml(c.user)}</strong><p class="mt-0.5 text-slate-300">${escHtml(c.text)}</p></div>`).join('')
         : '<p class="text-xs text-slate-500">첫 댓글을 남겨보세요.</p>';
     }
 
@@ -1550,8 +1551,8 @@
     function renderHashtags(list) {
       const box = document.getElementById('hashtagList');
       box.innerHTML = list.map(h => `
-        <button onclick="filterByTag('${h.tag}')" class="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-semibold text-emerald-300 hover:border-emerald-400 hover:bg-emerald-500/15 transition">
-          ${h.tag}
+        <button onclick="filterByTag(${escHtml(JSON.stringify(String(h.tag)))})" class="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs font-semibold text-emerald-300 hover:border-emerald-400 hover:bg-emerald-500/15 transition">
+          ${escHtml(h.tag)}
         </button>
       `).join('');
     }
@@ -1582,9 +1583,9 @@
         box.innerHTML = (data.cheers || []).map(c => `
           <div class="rounded-xl border border-slate-800 bg-slate-900/80 px-3.5 py-2.5 text-xs flex items-center justify-between gap-2">
             <div>
-              <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">${c.team}</span>
-              <strong class="ml-1.5 text-white">${c.author}</strong>
-              <span class="ml-2 text-slate-300">${c.message}</span>
+              <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">${escHtml(c.team)}</span>
+              <strong class="ml-1.5 text-white">${escHtml(c.author)}</strong>
+              <span class="ml-2 text-slate-300">${escHtml(c.message)}</span>
             </div>
             <span class="text-[10px] text-slate-500 whitespace-nowrap">${c.time_label || ''}</span>
           </div>
@@ -2645,8 +2646,8 @@ async function reportCustomShort(clipId, event) {
       const sec = String(c.time_sec).padStart(2, '0');
       return `<div class="flex items-center gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-3 py-1.5 text-xs">
         <span class="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">00:${sec}</span>
-        <span class="font-bold text-cyan-300">${c.nickname}</span>
-        <span class="text-slate-200 flex-1">${c.comment}</span>
+        <span class="font-bold text-cyan-300">${escHtml(c.nickname)}</span>
+        <span class="text-slate-200 flex-1">${escHtml(c.comment)}</span>
       </div>`;
     }).join('');
   }
@@ -2704,7 +2705,7 @@ async function reportCustomShort(clipId, event) {
         const activeComments = (shortsCommentsMap[clip.clip_id] || []).filter(c => shortsTime >= c.time_sec && shortsTime <= c.time_sec + 3.2);
         overlay.innerHTML = activeComments.slice(-2).map(c =>
           `<div class="rounded-full bg-slate-950/85 border border-emerald-400/50 px-3 py-1 text-[11px] text-white shadow-lg backdrop-blur">
-            <span class="font-mono text-emerald-300">[00:${String(c.time_sec).padStart(2, '0')} ${c.nickname}]</span> ${c.comment}
+            <span class="font-mono text-emerald-300">[00:${String(c.time_sec).padStart(2, '0')} ${escHtml(c.nickname)}]</span> ${escHtml(c.comment)}
           </div>`
         ).join('');
       }
@@ -3102,11 +3103,11 @@ function renderCheersList() {
       <div class="flex items-start justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5">
         <div class="space-y-1 min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeCls}">${c.team || '전체응원🔥'}</span>
-            <span class="text-xs font-bold text-white">${c.nickname || '익명팬'}</span>
+            <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${badgeCls}">${escHtml(c.team || '전체응원🔥')}</span>
+            <span class="text-xs font-bold text-white">${escHtml(c.nickname || '익명팬')}</span>
             <span class="text-[10px] text-slate-500">${timeText}</span>
           </div>
-          <p class="text-xs text-slate-200 break-words">${c.message || ''}</p>
+          <p class="text-xs text-slate-200 break-words">${escHtml(c.message || '')}</p>
         </div>
         <button onclick="reportCheer('${c.id}')" class="shrink-0 rounded-lg border border-slate-700 px-2 py-1 text-[10px] text-slate-400 hover:border-rose-500/40 hover:text-rose-300">🚨 신고</button>
       </div>`;

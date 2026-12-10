@@ -925,5 +925,35 @@ class CheersAndRankingCleanupTests(unittest.TestCase):
         self.assertIn("닉네임을 정하면 랭킹에 올라가요.", html)
 
 
+class EscapeUserContentTests(unittest.TestCase):
+    """Posts, comments, cheers and hashtags are shown as text, and HTML is refused when saved."""
+
+    def test_ui_escapes_user_fields(self):
+        html = _read("sportiq_community.html")
+        for needle in ("${escHtml(p.author)}", "${escHtml(p.title)}", ">${escHtml(p.body)}</p>",
+                       "${escHtml(c.user)}", "${escHtml(c.text)}", "${escHtml(h.tag)}",
+                       "${escHtml(c.author)}", "${escHtml(c.message)}", "${escHtml(c.comment)}"):
+            self.assertIn(needle, html)
+        self.assertNotIn("filterByTag('${h.tag}')", html)
+        self.assertNotIn("<strong class=\"ml-1.5 text-white\">${c.author}</strong>", html)
+        # escHtml is available before any render runs
+        self.assertLess(html.index("window.escHtml=window.escHtml||"), html.index("function renderFeed"))
+
+    def test_server_refuses_angle_brackets(self):
+        try:
+            from app import sportiq_lounge_router as lr
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"router import failed: {exc}")
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as ctx:
+            lr._validate_clean_content_v4613(["<img src=x onerror=alert(1)>"], kind_label="테스트", actor="t", check_flood=False)
+        self.assertEqual(ctx.exception.status_code, 400)
+        lr._validate_clean_content_v4613(["손흥민 골 3:1 승리!"], kind_label="테스트", actor="t2", check_flood=False)
+
+    def test_hashtag_charset(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('re.fullmatch(r"#[0-9A-Za-z_가-힣]{1,31}", tag)', src)
+
+
 if __name__ == "__main__":
     unittest.main()
