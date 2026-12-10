@@ -449,7 +449,10 @@
                 + '</a>';
             }).join('');
           } else {
+            // 열린 배틀이 없으면 빈 칸 대신 배틀 칸을 숨기고 옆 칸(성지 전당)을 넓게 쓴다.
             bEl.innerHTML = '<div class="py-3 text-center text-xs text-slate-400">아직 열린 전술 배틀이 없습니다. 첫 배틀을 열어 보세요.</div>';
+            var bCard = bEl.parentElement;
+            if (bCard && bCard.parentElement) { bCard.style.display = 'none'; bCard.parentElement.classList.remove('lg:grid-cols-2'); }
           }
           if (holies.length) {
             hEl.innerHTML = holies.map(function (it) {

@@ -2887,10 +2887,11 @@ _ENHANCER_JS = r"""
       var tEl = document.getElementById('sqVerifiedHitTicker');
       if (tEl && bp && bp.ok) {
         var parts = [];
-        if (bp.top_predictor && bp.top_predictor.author_name) {
+        // 채점된 픽이 10건은 넘어야 1위로 내세운다(3건 중 2건 같은 표본은 보여 주지 않는다).
+        if (bp.top_predictor && bp.top_predictor.author_name && Number(bp.top_predictor.settled_total || 0) >= 10) {
           var tp = bp.top_predictor;
           var rateTxt = (tp.hit_rate_pct !== null && tp.hit_rate_pct !== undefined) ? (tp.hit_rate_pct + '% · ') : '';
-          parts.push('<a href="' + esc(tp.profile_path || '/leaderboard') + '" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.48);color:#ffd166;font-weight:800;text-decoration:none;box-sizing:border-box;">🏆 공인 1위 ' + esc(tp.author_name) + ' (' + esc(rateTxt) + Number(tp.hits || 0) + '/' + Number(tp.settled_total || 0) + ')</a>');
+          parts.push('<a href="' + esc(tp.profile_path || '/leaderboard') + '" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.48);color:#ffd166;font-weight:800;text-decoration:none;box-sizing:border-box;">🏆 리더보드 1위 ' + esc(tp.author_name) + ' (' + esc(rateTxt) + Number(tp.hits || 0) + '/' + Number(tp.settled_total || 0) + ')</a>');
           parts.push('<a href="/leaderboard" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 8px;color:#8ec0ff;font-weight:700;text-decoration:none;box-sizing:border-box;">리더보드 →</a>');
         }
         if (Array.isArray(bp.recent_hits) && bp.recent_hits.length) {
