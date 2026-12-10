@@ -50,6 +50,8 @@ _CSS = """
   #sqHomeV2 .h2duo{grid-template-columns:1fr}
 }
 /* 홈에서는 긴 글 본문을 몇 줄만 보여 준다(제목을 누르면 전체 글). */
+/* 홈에서는 배틀·성지 칸을 숨긴다(기록은 /shorts에 그대로 있다). */
+#shortsHighlightsWidget{display:none!important}
 #feedList>article p.text-xs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 """
@@ -99,7 +101,23 @@ _JS = r"""
     if (hub && sec.nextElementSibling !== hub) sec.insertAdjacentElement('afterend', hub);
     var hero = document.getElementById('sqHeroBanner'), links = document.getElementById('sqSeoSiteLinks');
     if (hero && links && hero.nextElementSibling !== links) links.insertAdjacentElement('beforebegin', hero);
+    tidyTabs();
     return true;
+  }
+
+  // 피드 탭 줄: 위 칸들과 폭을 맞추고, 겹치는 숏츠·데이터센터 탭을 숨긴다.
+  function tidyTabs(){
+    var first = document.querySelector('button.tab-btn[data-tab="feed"]');
+    var nav = first && first.closest('nav');
+    if (!nav) return;
+    var row = first.parentElement;
+    // 사이트의 다른 스타일이 !important를 쓰므로 여기서도 important로 덮는다.
+    if (row && row !== nav) [['max-width','80rem'],['margin-left','auto'],['margin-right','auto'],['padding-left','12px'],['padding-right','12px']].forEach(function(p){ row.style.setProperty(p[0], p[1], 'important'); });
+    var sb = nav.querySelector('button[data-tab="shorts"]');
+    if (sb && sb.textContent !== '숏폼') sb.textContent = '숏폼';
+    Array.prototype.forEach.call(nav.querySelectorAll('a,button'), function(b){
+      if (b.id === 'sqTopTacticalShortsBtn' || /데이터센터/.test(b.textContent || '')) b.style.setProperty('display', 'none', 'important');
+    });
   }
 
   function resultRow(m){
