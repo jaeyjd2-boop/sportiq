@@ -3326,6 +3326,11 @@ async function loadMemberLeaderboard() {
     const listEl = document.getElementById('memberLeaderboardList');
     if (!listEl) return;
     const members = Array.isArray(data.members) ? data.members : [];
+    // 기본 닉네임(스포츠팬)은 랭킹에 올리지 않는다. 아무도 없으면 닉네임 설정을 안내한다.
+    if (!members.length) {
+      listEl.innerHTML = '<div class="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-xs text-slate-400">아직 랭킹에 오른 회원이 없어요. 닉네임을 정하면 랭킹에 올라가요.</div>';
+      return;
+    }
     listEl.innerHTML = members.map((m, i) => {
       const isMe = m.actor_key === actorKey || m.is_me;
       const r = m.rank || (i + 1);
@@ -3335,9 +3340,9 @@ async function loadMemberLeaderboard() {
             <span class="w-7 text-center text-sm font-extrabold ${r <= 3 ? 'text-amber-300' : 'text-slate-400'}">${r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : '#' + r}</span>
             <div>
               <div class="flex items-center gap-1.5">
-                <span class="text-xs font-bold text-white">${m.nickname || '회원'}</span>
+                <span class="text-xs font-bold text-white">${escHtml(m.nickname || '회원')}</span>
                 ${isMe ? '<span class="rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">ME</span>' : ''}
-                <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">${m.role_badge || getMemberTierBadge(m.points || 0)}</span>
+                <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">${escHtml(m.role_badge || getMemberTierBadge(m.points || 0))}</span>
               </div>
             </div>
           </div>

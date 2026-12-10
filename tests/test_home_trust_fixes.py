@@ -896,5 +896,34 @@ class SeasonSimNoSampleTests(unittest.TestCase):
         self.assertNotIn("Elo·5,000회 시뮬·FIFA/클럽", ui)
 
 
+class CheersAndRankingCleanupTests(unittest.TestCase):
+    """Seed cheers stay out of /api/cheers; default nicknames don't fill the ranking; names are escaped."""
+
+    def test_cheers_list_skips_seed_sessions(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("WHERE COALESCE(session_id, '') NOT LIKE 'seed-%' ORDER BY id DESC LIMIT 50", src)
+
+    def test_leaderboard_skips_default_nicknames(self):
+        import sqlite3
+        try:
+            from app import sportiq_issues_ranking as ir
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"issues_ranking import failed: {exc}")
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute("CREATE TABLE member_leaderboard (actor_key TEXT PRIMARY KEY, nickname TEXT, role_badge TEXT, points INTEGER, predictions_count INTEGER, updated_at TEXT)")
+        rows = [("a1", "스포츠팬", "M", 900, 0, "2026-12-01"), ("a2", "칸지", "M", 141, 0, "2026-12-02"),
+                ("a3", "", "M", 500, 0, "2026-12-03"), ("seed-1", "데모", "M", 999, 0, "2026-12-01")]
+        conn.executemany("INSERT INTO member_leaderboard VALUES (?, ?, ?, ?, ?, ?)", rows)
+        res = ir._fetch_leaderboard_payload(conn, actor_key="a2")
+        self.assertEqual([m["nickname"] for m in res["members"]], ["칸지"])
+        self.assertEqual(res.get("my_rank"), 1)
+
+    def test_ui_escapes_names_and_has_empty_state(self):
+        html = _read("sportiq_community.html")
+        self.assertIn("${escHtml(m.nickname || '회원')}", html)
+        self.assertIn("닉네임을 정하면 랭킹에 올라가요.", html)
+
+
 if __name__ == "__main__":
     unittest.main()

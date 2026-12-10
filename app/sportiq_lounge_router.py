@@ -27291,7 +27291,8 @@ def list_cheers():
     def _op() -> list[dict]:
         with _db_session(write=False) as conn:
             rows = conn.execute(
-                "SELECT id, author, role, team, message, created_at FROM cheers ORDER BY id DESC LIMIT 50"
+                "SELECT id, author, role, team, message, created_at FROM cheers "
+                "WHERE COALESCE(session_id, '') NOT LIKE 'seed-%' ORDER BY id DESC LIMIT 50"
             ).fetchall()
             return [dict(r) for r in rows]
 
