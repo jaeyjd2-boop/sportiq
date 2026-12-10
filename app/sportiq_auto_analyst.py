@@ -445,12 +445,8 @@ def run_auto_analysis(force: bool = False, trigger_source: str = "scheduler") ->
                 "analyzed_top_count": 20,
             }
 
-        try:
-            from routers.shorts_router import seed_auto_analyst_ai_shorts
-            seed_res = seed_auto_analyst_ai_shorts(top_matches[:5], today_kst=today_kst, limit=5)
-            run_result["shorts_seeded_count"] = int(seed_res.get("inserted_count") or 0)
-        except Exception:
-            pass
+        # Bot-made 3D tactical shorts are no longer created (they invented picks, votes and comments).
+        run_result["shorts_seeded_count"] = 0
         return run_result
 
 
