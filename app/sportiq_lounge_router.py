@@ -27314,6 +27314,20 @@ def report_post(post_id: str, payload: Optional[ReportIn] = None):
     return {"ok": True, "post_id": post_id, "reported": True}
 
 
+def _gm_matchup_ko(matchup: str, sport: str, league: str) -> str:
+    """Rows written from feeds may carry English short names ("Fulham vs Brentford"); show Korean names."""
+    mu = str(matchup or "").strip()
+    parts = mu.split(" vs ")
+    if len(parts) != 2 or _HANGUL_RE_V4653.search(mu):
+        return mu
+    try:
+        h_ko = _localize_team_ko_v37(parts[0].strip(), sport or "", league or "") or parts[0].strip()
+        a_ko = _localize_team_ko_v37(parts[1].strip(), sport or "", league or "") or parts[1].strip()
+        return f"{h_ko} vs {a_ko}"
+    except Exception:
+        return mu
+
+
 @router.get("/api/rankings/global-matches")
 def get_global_matches():
     today_mmdd = datetime.now(KST).strftime("%m.%d")
@@ -27344,7 +27358,7 @@ def get_global_matches():
                     "sport": r["sport"],
                     "league": r["league"],
                     "league_color": r["league_color"],
-                    "matchup": r["matchup"],
+                    "matchup": _gm_matchup_ko(r["matchup"], r["sport"], r["league"]),
                     "schedule_venue": r["schedule_venue"],
                     "votes": r["votes"],
                     "buzz_score": r["buzz_score"],
@@ -27434,7 +27448,7 @@ def vote_global_match(match_id: int, request: Request):
                     "sport": r["sport"],
                     "league": r["league"],
                     "league_color": r["league_color"],
-                    "matchup": r["matchup"],
+                    "matchup": _gm_matchup_ko(r["matchup"], r["sport"], r["league"]),
                     "schedule_venue": r["schedule_venue"],
                     "votes": r["votes"],
                     "buzz_score": r["buzz_score"],
