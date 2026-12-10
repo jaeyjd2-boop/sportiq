@@ -3126,7 +3126,7 @@ async function loadCheers() {
 async function submitCheer() {
   const team = document.getElementById('cheerTeam')?.value || '전체응원🔥';
   const nickInput = document.getElementById('cheerAuthor')?.value.trim();
-  const savedNick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
+  const savedNick = getRankNick();
   const nickname = nickInput || savedNick;
   const msgEl = document.getElementById('cheerMessage');
   const message = msgEl?.value.trim() || '';
@@ -3284,9 +3284,31 @@ function getMemberTierBadge(pts) {
   if (pts >= 100) return '⚡ 실버 예측러';
   return '🌱 루키';
 }
+// The site keeps nicknames under several keys (회원 가입, 글쓰기, 손님, 랭킹). Ranking used only its own
+// key, so people who had already picked a name elsewhere stayed '스포츠팬' and were left off the list.
+const SQ_DEFAULT_NICKS = ['스포츠팬', '익명팬', '회원'];
+function sqValidNick(v) {
+  v = String(v || '').trim();
+  return v.length >= 2 && v.length <= 20 && !/[<>]/.test(v) && SQ_DEFAULT_NICKS.indexOf(v) < 0;
+}
+function getRankNick() {
+  const keys = ['sportiq_nickname', 'sportiq_member_nick', 'sportiq_sync_nick', 'sportiq_guest_nick'];
+  for (let i = 0; i < keys.length; i++) {
+    const v = String(window.__sqSafeLS.get(keys[i]) || '').trim();
+    if (sqValidNick(v)) return v;
+  }
+  return '스포츠팬';
+}
+function focusMyNickname() {
+  const el = document.getElementById('myNicknameInput');
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(function () { try { el.focus(); } catch (e) {} }, 300);
+}
 function saveMyNickname() {
   const val = document.getElementById('myNicknameInput')?.value.trim();
   if (!val) { showToast('닉네임을 입력해 주세요.'); return; }
+  if (!sqValidNick(val)) { showToast('닉네임은 2~20자로, 꺾쇠(<, >)와 기본 이름(스포츠팬 등)은 쓸 수 없어요.'); return; }
   window.__sqSafeLS.set('sportiq_nickname', val);
   showToast(`닉네임이 '${val}'(으)로 반영되었습니다!`);
   syncMemberLeaderboard();
@@ -3297,7 +3319,7 @@ async function syncMemberLeaderboard() {
   _syncingLb = true;
   try {
     const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(window.__sqSafeLS.get('sportiq_pts') || 0);
-    const nick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
+    const nick = getRankNick();
     const badge = getMemberTierBadge(pts);
     const votedCount = Object.keys(getVotedIssuesMap()).length;
     await fetch('/api/leaderboard/sync-me', {
@@ -3311,9 +3333,9 @@ async function syncMemberLeaderboard() {
 async function loadMemberLeaderboard() {
   const actorKey = getSportiqActorKey();
   const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(window.__sqSafeLS.get('sportiq_pts') || 0);
-  const nick = window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬';
+  const nick = getRankNick();
   const nickInput = document.getElementById('myNicknameInput');
-  if (nickInput && !nickInput.value) nickInput.value = nick;
+  if (nickInput && !nickInput.value && sqValidNick(nick)) nickInput.value = nick;
   const ptsEl = document.getElementById('myRankPoints');
   const tierEl = document.getElementById('myRankTierBadge');
   if (ptsEl) ptsEl.textContent = `${pts} P`;
@@ -3329,7 +3351,7 @@ async function loadMemberLeaderboard() {
     const members = Array.isArray(data.members) ? data.members : [];
     // 기본 닉네임(스포츠팬)은 랭킹에 올리지 않는다. 아무도 없으면 닉네임 설정을 안내한다.
     if (!members.length) {
-      listEl.innerHTML = '<div class="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-xs text-slate-400">아직 랭킹에 오른 회원이 없어요. 닉네임을 정하면 랭킹에 올라가요.</div>';
+      listEl.innerHTML = '<div class="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-xs text-slate-400">아직 랭킹에 오른 회원이 없어요. 닉네임을 정하면 랭킹에 올라가요. <button type="button" onclick="focusMyNickname()" class="ml-1 font-bold text-emerald-300 underline">닉네임 정하기</button></div>';
       return;
     }
     listEl.innerHTML = members.map((m, i) => {
