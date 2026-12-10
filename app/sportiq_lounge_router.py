@@ -35057,7 +35057,7 @@ threading.Thread(target=_retention_cleaner_daemon_v4654, daemon=True, name="sq54
 #           + Persistent Likes / Danmaku / +15P Quiz / VAR Vote / Comments + Autoplay ON)
 # ==============================================================================
 from concurrent.futures import wait as _cf_wait_v4655
-_YT_RSS_POOL_V4655 = ThreadPoolExecutor(max_workers=6, thread_name_prefix="sq55-ytrss")
+_YT_RSS_POOL_V4655 = ThreadPoolExecutor(max_workers=16, thread_name_prefix="sq55-ytrss")
 _AUTO_SHORTS_LOCK_V4655 = threading.Lock()
 _AUTO_SHORTS_CACHE_V4655: Dict[str, Any] = {
     "mono_ts": 0.0,
@@ -35068,7 +35068,7 @@ _AUTO_SHORTS_CACHE_V4655: Dict[str, Any] = {
 }
 _AUTO_SHORTS_LAST_FORCE_TS_V4655: float = 0.0
 
-# 12 Wikidata-verified Official Sports League & Broadcaster YouTube Channel IDs (keyless Atom RSS)
+# Official sports league & broadcaster YouTube channel IDs (keyless Atom RSS)
 _OFFICIAL_YT_CHANNELS_V4655: Tuple[Tuple[str, str, str, str, str], ...] = (
     ("EPL", "soccer", "⚽ 축구", "Premier League 공식", "UCG5qGWdu8nIRZqJ_GgDwQ-w"),
     ("LALIGA", "soccer", "⚽ 축구", "LaLiga 공식", "UCTv-XvfzLX3i4IGWAm4sbmA"),
@@ -35076,7 +35076,11 @@ _OFFICIAL_YT_CHANNELS_V4655: Tuple[Tuple[str, str, str, str, str], ...] = (
     ("BUNDESLIGA", "soccer", "⚽ 축구", "Bundesliga 공식", "UC6UL29enLNe4mqwTfAyeNuw"),
     ("LIGUE1", "soccer", "⚽ 축구", "Ligue 1 공식", "UC58LMAlfwtGRNR6Xpd4DlSA"),
     ("UCL", "soccer", "⚽ 축구", "UEFA 공식", "UCyGa1YEx9ST66rYrJTGIKOw"),
-    ("KLEAGUE", "soccer", "⚽ 축구", "FC 서울 · K리그 공식", "UCXtWUl6qmPtibHVKIXbZlcA"),
+    # Korean leagues: each channel is the one linked from the league's own site (kleague.com, kbl.or.kr, wkbl.or.kr).
+    ("KLEAGUE", "soccer", "⚽ 축구", "K리그 공식", "UCak5ZEX4BjijJcf7fdppuIQ"),
+    ("KLEAGUE", "soccer", "⚽ 축구", "FC서울 공식", "UCXtWUl6qmPtibHVKIXbZlcA"),
+    ("KBL", "basketball", "🏀 농구", "KBL 공식", "UCoki0B1g_yItdxRWRxe_syg"),
+    ("WKBL", "basketball", "🏀 농구", "WKBL 공식", "UCLyyt15iUOMUQovmJVde1Zg"),
     ("NBA", "basketball", "🏀 농구", "NBA 공식", "UCWJ2lWNubArHWmf3FIHbfcQ"),
     ("NHL", "hockey", "🏒 하키", "NHL 공식", "UCqFMzb-4AUf6WAIbl132QKA"),
     ("MLB", "baseball", "⚾ 야구", "MLB 공식", "UCoLrcjPV5PbUrUyXq5mjc_A"),
