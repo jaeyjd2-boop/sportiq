@@ -18387,9 +18387,11 @@ def _ensure_upgrade_js_dedup_patched() -> bool:
     if "__SPORTIQ_MEMBER_UX_V22__" not in updated:
         updated = updated + "\n" + _FRONTEND_V22_JS
 
-    if "var __sqSafeLS =" not in updated:
-        _ls_prelude = 'var __sqSafeLS = (function () { try { var s = window.localStorage; s.getItem("__sq_probe"); return s; } catch (e) { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; } })();' + chr(10)
-        updated = _ls_prelude + re.sub(r"(?<![.\w])localStorage\.", "__sqSafeLS.", updated)
+    # Own name: a top-level "var __sqSafeLS" replaced the page's window.__sqSafeLS (get/set helper),
+    # so every __sqSafeLS.get(...) call on the home page threw "get is not a function".
+    if "var __sqLSv22 =" not in updated:
+        _ls_prelude = 'var __sqLSv22 = (function () { try { var s = window.localStorage; s.getItem("__sq_probe"); return s; } catch (e) { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; } })();' + chr(10)
+        updated = _ls_prelude + re.sub(r"(?<![.\w])localStorage\.", "__sqLSv22.", updated)
 
     if updated != js_raw:
         _smu.UPGRADE_JS = updated

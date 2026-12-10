@@ -1206,5 +1206,19 @@ class RankingUsesSiteNicknameTests(unittest.TestCase):
         self.assertIn('nickname = payload.nickname.replace("<", "").replace(">", "").strip()[:20]', src)
 
 
+class SafeLsNameClashTests(unittest.TestCase):
+    """The injected localStorage fallback must not reuse window.__sqSafeLS (the page's get/set helper)."""
+
+    def test_injected_prelude_uses_own_name(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertNotIn("'var __sqSafeLS = (function", src)
+        self.assertIn("'var __sqLSv22 = (function", src)
+
+    def test_served_upgrade_js_does_not_declare_page_helper(self):
+        import app.sportiq_member_upgrade as smu  # noqa: F401
+        js = getattr(smu, "UPGRADE_JS", "")
+        self.assertNotIn("var __sqSafeLS =", js)
+
+
 if __name__ == "__main__":
     unittest.main()
