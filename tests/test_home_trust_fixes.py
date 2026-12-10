@@ -810,5 +810,26 @@ class DemoPostsHiddenTests(unittest.TestCase):
         self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' LIMIT 60", self.src)
 
 
+class Top20KoreanNamesTests(unittest.TestCase):
+    """TOP 20 / TOP 5 show Korean team names even when the row was stored in English."""
+
+    def setUp(self):
+        self.src = _read("sportiq_lounge_router.py")
+
+    def test_helper_localizes_both_sides(self):
+        start = self.src.index("def _gm_matchup_ko")
+        body = self.src[start:start + 900]
+        self.assertIn("_localize_team_ko_v37(parts[0].strip()", body)
+        self.assertIn("_localize_team_ko_v37(parts[1].strip()", body)
+        self.assertIn("_HANGUL_RE_V4653.search(mu)", body)
+
+    def test_list_and_vote_responses_use_helper(self):
+        self.assertEqual(self.src.count('"matchup": _gm_matchup_ko(r["matchup"], r["sport"], r["league"])'), 2)
+
+    def test_names_in_tables(self):
+        for key in ('"fulham"', '"man city"', '"patriots"', '"ipswich"'):
+            self.assertIn(key, self.src)
+
+
 if __name__ == "__main__":
     unittest.main()
