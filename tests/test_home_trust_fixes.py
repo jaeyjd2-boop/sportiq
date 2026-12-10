@@ -706,5 +706,16 @@ class ScoreTableNoFakeOddsTests(unittest.TestCase):
         self.assertIn("(ai.is_sample !== false ? \"\" : \"  <div style='margin-top:2px;'>💎 <strong>AI·시장 격차:</strong>", src)
 
 
+class HomeShortsCarouselTests(unittest.TestCase):
+    def test_shorts_rotate_and_refresh(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("x.source_type === 'youtube_rss' && x.video_id; }).slice(0, 12);", src)
+        self.assertIn("scroll-snap-type:x mandatory", src)
+        self.assertIn('aria-label="다음 영상"', src)
+        self.assertIn("setInterval(loadShorts, 30 * 60 * 1000)", src)
+        self.assertIn("prefers-reduced-motion: reduce", src)
+        self.assertIn("if (!shortsHold && !document.hidden) shortsStep(1)", src)
+
+
 if __name__ == "__main__":
     unittest.main()
