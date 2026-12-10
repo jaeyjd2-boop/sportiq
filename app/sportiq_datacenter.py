@@ -2383,24 +2383,11 @@ def get_my_alerts(
 
 # v127: 예전 _WEEKLY_FIXTURE_SEED(지어낸 주간 경기·전술 팁)는 지웠다.
 
-_NORM_OPP_FALLBACK = {
-    "EPL": "입스위치 타운",
-    "LALIGA": "아틀레틱 빌바오",
-    "BUNDESLIGA": "아우크스부르크",
-    "SERIEA": "볼로냐",
-    "LIGUE1": "렌",
-    "KBO": "SSG 랜더스",
-    "MLB": "애리조나 다이아몬드백스",
-    "NBA": "피닉스 선즈",
-    "KOVO_M": "KB손해보험",
-    "KOVO_W": "GS칼텍스",
-    "LOL": "디플러스 기아",
-    "UFC": "스티페 미오치치",
-}
 def _norm_weekly_opp(opp: str, league: str) -> str:
     val = str(opp or "").strip()
     if val.lower() in ("", "home", "away", "tbd", "홈", "원정", "vs"):
-        return _NORM_OPP_FALLBACK.get(str(league or "EPL").upper(), "지역 라이벌")
+        # v127: 상대 이름이 비어 있으면 지어내지 않고 "상대 미정"으로 둔다.
+        return "상대 미정"
     return val
 
 
