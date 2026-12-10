@@ -2604,8 +2604,8 @@
       e.currentTarget.textContent = state.paused ? "▶ 재생" : "⏸ 일시정지";
     });
 
-    document.getElementById("openCreateTopBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
-    document.getElementById("fabCreateBtn").addEventListener("click", function () { openCreateModalWithMatch(state.matches[0]); });
+    document.getElementById("openCreateTopBtn").addEventListener("click", function () { openCreateModalWithMatch(state.deeplinkMatch || state.matches[0]); });
+    document.getElementById("fabCreateBtn").addEventListener("click", function () { openCreateModalWithMatch(state.deeplinkMatch || state.matches[0]); });
 
     document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
       btn.addEventListener("click", function () { closeModal(btn.getAttribute("data-close-modal")); });
@@ -2787,14 +2787,15 @@
         applyFilter("ALL", found.id);
         showToast("⚡ 해당 경기의 3D 전술 숏츠로 바로 이동했습니다!");
       } else {
-        openCreateModalWithMatch({
+        // Visitors from 경기판 "공식 숏츠" links come here to watch: keep the official shorts in view
+        // and only remember the match, so the create form is pre-filled if they open it themselves.
+        state.deeplinkMatch = {
           match_id: mid,
           league: lg || "EPL",
           home_team: home,
           away_team: away,
           kickoff_at: ""
-        });
-        showToast("⚡ 10초 한 줄 전술 숏츠 생성 창이 자동 준비되었습니다!");
+        };
       }
     }
 
