@@ -40,6 +40,16 @@ class TacticalShorts3DTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         sr._INITIALIZED_DBS.clear()
         sr.init_shorts_tables()
+        # Bot shorts are no longer created or shown. Reuse the old curated set as
+        # member-made fixtures so page/sitemap/embed tests have real rows to render.
+        with sr._db_conn(write=False) as conn:
+            max_before = int(conn.execute("SELECT COALESCE(MAX(id), 0) FROM tactical_shorts").fetchone()[0])
+        sr.seed_daily_ai_shorts()
+        with sr._db_conn(write=True) as conn:
+            conn.execute(
+                "UPDATE tactical_shorts SET is_ai_seed = 0, author = '테스트회원' || id WHERE id > ?",
+                (max_before,),
+            )
 
     def test_01_sqlite_wal_mode_and_fallback_seed_minimum(self) -> None:
         conn = sr._connect_sqlite()
@@ -441,12 +451,14 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertTrue(res1["ok"])
         self.assertEqual(res1["inserted_count"], 5)  # capped at 5
         self.assertEqual(res2["inserted_count"], 0)  # deduplicated for same match_id + today_kst
-        self.assertIn("https://billnojay.com/sitemap-shorts.xml", pinged)
+        # Bot shorts are hidden, so nothing about them is pinged to search engines.
+        self.assertEqual([u for u in pinged if "/shorts" in u], [])
         for sid in res1["inserted_ids"]:
-            self.assertIn(f"https://billnojay.com/shorts/{sid}", pinged)
+            self.assertIsNone(sr.get_tactical_short(sid))
+            self.assertEqual(CLIENT.get(f"/shorts/{sid}").status_code, 404)
 
         # Verify multi-sport skins were assigned automatically
-        skins = {sr.get_tactical_short(sid)["sport_skin"] for sid in res1["inserted_ids"]}
+        skins = {sr.get_tactical_short(sid, include_ai=True)["sport_skin"] for sid in res1["inserted_ids"]}
         self.assertEqual(skins, {"soccer", "basketball", "baseball"})
 
     def test_10_multisport_3d_tactic_vectors_soccer_basketball_baseball(self) -> None:
@@ -822,7 +834,7 @@ class TacticalShorts3DTests(unittest.TestCase):
             self.assertIsNotNone(m, "JSON-LD script tag missing")
             return json.loads(m.group(1))
 
-        # 1. Brand-new short with 0 counters & 0 danmaku still emits valid author.url + fallback Comment
+        # 1. Brand-new short with 0 counters & 0 danmaku emits valid author.url and no invented comment
         r_fresh = CLIENT.post(
             "/api/shorts",
             json={
@@ -846,17 +858,8 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(ld_fresh["author"]["@type"], "Person")
         self.assertEqual(ld_fresh["author"]["name"], "스키마장인")
         self.assertTrue(ld_fresh["author"]["url"].startswith("https://billnojay.com/shorts?author="))
-        self.assertIsInstance(ld_fresh.get("comment"), list)
-        self.assertGreaterEqual(len(ld_fresh["comment"]), 1)
-        c0 = ld_fresh["comment"][0]
-        self.assertEqual(c0["@type"], "Comment")
-        self.assertTrue(c0["url"].startswith(f"https://billnojay.com/shorts/{fresh_id}#comment-"))
-        self.assertTrue(bool(c0["text"]))
-        self.assertTrue(bool(c0["datePublished"]))
-        self.assertTrue(bool(c0["dateCreated"]))
-        self.assertEqual(c0["author"]["@type"], "Person")
-        self.assertEqual(c0["author"]["name"], "SportIQ AI")
-        self.assertTrue(c0["author"]["url"].startswith("https://billnojay.com/shorts?author="))
+        self.assertEqual(ld_fresh.get("comment"), [])
+        self.assertNotIn("SportIQ AI", r_fresh_page.text)
 
         # 2. After adding VS COUNTER + danmaku, both appear in JSON-LD comment[] with author.url
         r_cnt = CLIENT.post(
@@ -1018,7 +1021,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         ]
         res_seed = sr.seed_auto_analyst_ai_shorts(mixed_seed, today_kst=today_s, limit=5)
         self.assertEqual(res_seed["inserted_count"], 1)
-        seeded_item = sr.get_tactical_short(res_seed["inserted_ids"][0])
+        seeded_item = sr.get_tactical_short(res_seed["inserted_ids"][0], include_ai=True)
         self.assertEqual(seeded_item["league"], "NBA")
         self.assertEqual(seeded_item["home_team"], "보스턴 셀틱스")
 
@@ -1137,7 +1140,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(int(rem_dm), 0)
         self.assertEqual(int(rem_human), 1)
 
-        # 3. ensure_today_major_pro_ai_seed immediately populates >=1 today Korean major pro card at top of feed & sitemap
+        # 3. Bot shorts never reach the public feed or sitemap, even on a day with major matches
         sr._TODAY_MAJOR_SEED_OK.clear()
         live_today_matches = [
             {
@@ -1166,13 +1169,9 @@ class TacticalShorts3DTests(unittest.TestCase):
 
         self.assertEqual(r_api.status_code, 200)
         api_items = r_api.json()["items"]
-        self.assertGreaterEqual(len(api_items), 1)
-        top_card = api_items[0]
-        self.assertEqual(top_card["status"], "LIVE")
-        self.assertIn(top_card["league"], ("EPL", "NBA"))
-        self.assertTrue(sr._has_hangul(top_card["home_team"]))
-        self.assertTrue(sr._has_hangul(top_card["away_team"]))
-        self.assertEqual(str(top_card["created_at"])[:10], now_k.strftime("%Y-%m-%d"))
+        for it in api_items:
+            self.assertEqual(int(it.get("is_ai_seed") or 0), 0)
+            self.assertFalse(str(it.get("author") or "").startswith("SportIQ AI"))
 
         all_feed_blob = " ".join(f"{it['league']} {it['home_team']} {it['away_team']} {it['headline']}" for it in api_items)
         for bad in ("Michigan", "Kansas", "North Carolina", "Stanford", "Buccaneers", "해외축구", "NCAA"):
@@ -1182,7 +1181,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertNotIn(f"/shorts/{ncaa_live_id}</loc>", r_xml.text)
         self.assertNotIn(f"/shorts/{ncaa_holy_id}</loc>", r_xml.text)
         self.assertNotIn(f"/shorts/{nfl_id}</loc>", r_xml.text)
-        self.assertIn(f"/shorts/{top_card['id']}</loc>", r_xml.text)
+        self.assertNotIn("SportIQ AI", r_xml.text)
 
     def test_20_reconcile_mismatched_sport_skins_idempotent(self) -> None:
         now_iso = datetime.now(KST).isoformat(timespec="seconds")
@@ -1260,7 +1259,7 @@ class TacticalShorts3DTests(unittest.TestCase):
             user_wkbl_id = int(cur_user.lastrowid)
 
         # 1. Read-side self-healing guarantees correct sport_skin even before DB reconciliation runs
-        pre_nba = sr.get_tactical_short(nba_id)
+        pre_nba = sr.get_tactical_short(nba_id, include_ai=True)
         self.assertEqual(pre_nba["sport_skin"], "basketball")
         self.assertEqual(pre_nba["keyframes"]["sport_skin"], "basketball")
         self.assertIn(pre_nba["tactic_pattern"], sr.SPORT_PATTERNS["basketball"])
@@ -1271,7 +1270,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertGreaterEqual(repaired_1, 3)
         self.assertEqual(repaired_2, 0)
 
-        post_nba = sr.get_tactical_short(nba_id)
+        post_nba = sr.get_tactical_short(nba_id, include_ai=True)
         self.assertEqual(post_nba["sport_skin"], "basketball")
         self.assertEqual(post_nba["keyframes"]["sport_skin"], "basketball")
         self.assertIn(post_nba["tactic_pattern"], sr.SPORT_PATTERNS["basketball"])
@@ -1279,7 +1278,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertNotIn("컷백", post_nba["headline"])
         self.assertTrue(any("3D 코트 전개" in dm["message"] for dm in post_nba["danmaku"]))
 
-        post_kbo = sr.get_tactical_short(kbo_id)
+        post_kbo = sr.get_tactical_short(kbo_id, include_ai=True)
         self.assertEqual(post_kbo["sport_skin"], "baseball")
         self.assertEqual(post_kbo["keyframes"]["sport_skin"], "baseball")
         self.assertIn(post_kbo["tactic_pattern"], sr.SPORT_PATTERNS["baseball"])
@@ -1294,6 +1293,54 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(post_user["tactic_pattern"], "corner_three")
         self.assertEqual(post_user["one_liner"], "우리은행 코너 3점슛 폭발로 4쿼터 역전승 예상")
         self.assertEqual(post_user["headline"], "[WKBL] 우리은행 외곽 승부수")
+
+    # Bot-made shorts (invented author, pick, votes, comments) stay in the DB but are never public.
+
+    def _insert_bot_short(self, author: str = "SportIQ AI 샌드백봇") -> int:
+        kf = sr.generate_tactical_keyframes("아스널", "첼시", "HOME", "high_press", counter_enabled=False, league="EPL")
+        now_iso = datetime.now(KST).isoformat(timespec="seconds")
+        with sr._db_conn(write=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO tactical_shorts (
+                    match_id, league, home_team, away_team, kickoff_at,
+                    author, pick_direction, one_liner, headline, tactic_pattern,
+                    keyframes_json, counter_author, counter_liner, counter_keyframes_json,
+                    agree_votes, disagree_votes, fire_count, clown_count,
+                    status, final_score, points_awarded, is_ai_seed, created_at
+                ) VALUES ('bot:hidden:1', 'EPL', '아스널', '첼시', ?, ?, 'HOME', '도발 픽', '[EPL AI 샌드백] 아스널 vs 첼시',
+                          'high_press', ?, '', '', '', 9, 7, 12, 3, 'LIVE', '', 0, 1, ?)
+                """,
+                (now_iso, author, json.dumps(kf, ensure_ascii=False), now_iso),
+            )
+            return int(cur.lastrowid)
+
+    def test_21_init_does_not_seed_bots(self) -> None:
+        with sr._db_conn(write=False) as conn:
+            before = int(conn.execute("SELECT COUNT(*) FROM tactical_shorts WHERE is_ai_seed = 1").fetchone()[0])
+        sr._INITIALIZED_DBS.clear()
+        sr.init_shorts_tables()
+        with sr._db_conn(write=False) as conn:
+            after = int(conn.execute("SELECT COUNT(*) FROM tactical_shorts WHERE is_ai_seed = 1").fetchone()[0])
+        self.assertEqual(before, after)
+
+    def test_22_bot_short_hidden_everywhere(self) -> None:
+        sid = self._insert_bot_short()
+        self.assertIsNone(sr.get_tactical_short(sid))
+        self.assertIsNotNone(sr.get_tactical_short(sid, include_ai=True))
+        self.assertEqual(CLIENT.get(f"/shorts/{sid}").status_code, 404)
+        ids = {int(it["id"]) for it in CLIENT.get("/api/shorts", params={"limit": 60}).json()["items"]}
+        self.assertNotIn(sid, ids)
+        self.assertNotIn(f"/shorts/{sid}</loc>", CLIENT.get("/sitemap-shorts.xml").text)
+        snip = CLIENT.get("/api/shorts/embed-snippet", params={"match_id": "bot:hidden:1"}).json()
+        self.assertFalse(snip["matched"])
+        ranking_authors = {r["author"] for r in CLIENT.get("/api/shorts").json()["ranking"]}
+        self.assertNotIn("SportIQ AI 샌드백봇", ranking_authors)
+
+    def test_23_empty_state_text_in_template(self) -> None:
+        tpl_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "shorts.html")
+        with open(tpl_path, encoding="utf-8") as fh:
+            self.assertIn("아직 올라온 숏츠가 없어요", fh.read())
 
 
 if __name__ == "__main__":

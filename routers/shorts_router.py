@@ -737,7 +737,6 @@ def init_shorts_tables() -> None:
     _INITIALIZED_DBS.add(path)
     purge_legacy_non_major_ai_seeds()
     reconcile_mismatched_sport_skins()
-    seed_daily_ai_shorts()
 
 
 def _ensure_ready() -> None:
@@ -1122,6 +1121,13 @@ def _is_legacy_non_major_ai_seed(row: Any) -> bool:
         match_id=mid,
     )
     return meta is None
+
+
+def _is_ai_seed_row(row: Any) -> bool:
+    """True for any bot-made short (invented author, pick, votes and comments).
+    These stay in the DB but are never listed, linked, ranked or put in the sitemap."""
+    author = str(_row_field(row, "author", "") or "").strip()
+    return int(_row_field(row, "is_ai_seed", 0) or 0) == 1 or author in _AI_SEED_AUTHORS or author.startswith("SportIQ AI")
 
 
 def purge_legacy_non_major_ai_seeds() -> int:
@@ -1787,12 +1793,7 @@ def seed_auto_analyst_ai_shorts(
                 (sid, "AI샌드백봇", f"🤖 00:00 빅매치 도발 픽! {h_team} vs {a_team} 반박 대환영 ⚡", "#ffd166", now_iso),
             )
             inserted_ids.append(sid)
-
-    if inserted_ids:
-        _notify_indexnow_async(
-            [f"{SITE}/shorts/{sid}" for sid in inserted_ids]
-            + [f"{SITE}/shorts", f"{SITE}/sitemap-shorts.xml"]
-        )
+    # Bot shorts are hidden from every public page, so search engines are not pinged for them.
 
     return {
         "ok": True,
@@ -1904,7 +1905,7 @@ def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str,
                 "SELECT * FROM tactical_shorts ORDER BY CASE status WHEN 'LIVE' THEN 0 WHEN 'HOLY_LAND' THEN 1 ELSE 2 END, id DESC LIMIT ?",
                 (fetch_lim,),
             ).fetchall()
-        rows = [r for r in raw_rows if not _is_legacy_non_major_ai_seed(r)]
+        rows = [r for r in raw_rows if not _is_ai_seed_row(r)]
         if st != "BATTLE":
             rows = rows[:lim]
         sids = [int(r["id"]) for r in rows]
@@ -1935,11 +1936,12 @@ def list_tactical_shorts(status: str = "ALL", limit: int = 30) -> List[Dict[str,
     return items
 
 
-def get_tactical_short(short_id: int) -> Optional[Dict[str, Any]]:
+def get_tactical_short(short_id: int, include_ai: bool = False) -> Optional[Dict[str, Any]]:
+    """Public lookup hides bot shorts; include_ai=True is for internal maintenance only."""
     _ensure_ready()
     with _db_conn(write=False) as conn:
         row = conn.execute("SELECT * FROM tactical_shorts WHERE id = ? LIMIT 1", (int(short_id),)).fetchone()
-        if not row or _is_legacy_non_major_ai_seed(row):
+        if not row or (_is_ai_seed_row(row) and not include_ai):
             return None
         drows = conn.execute(
             "SELECT id, author, message, color, created_at FROM tactical_short_danmaku WHERE short_id = ? ORDER BY id DESC LIMIT 20",
@@ -1960,7 +1962,7 @@ def _holy_land_ranking(limit: int = 8) -> List[Dict[str, Any]]:
         ).fetchall()
     agg: Dict[str, Dict[str, int]] = {}
     for r in rows:
-        if _is_legacy_non_major_ai_seed(r):
+        if _is_ai_seed_row(r):
             continue
         au = str(r["author"] or "").strip()
         if not au:
@@ -2353,7 +2355,6 @@ class TacticalDanmakuIn(BaseModel):
 # ---------------------------------------------------------------------------
 @router.get("/api/shorts")
 def api_list_tactical_shorts(status: str = "ALL", limit: int = 30) -> Dict[str, Any]:
-    ensure_today_major_pro_ai_seed()
     items = list_tactical_shorts(status=status, limit=limit)
     matches, ticker = _sidebar_matches_and_ticker()
     return {
@@ -2554,12 +2555,12 @@ def append_wp_shorts_cta_to_body(
                 found = None
                 if mid:
                     found = conn.execute(
-                        "SELECT id, headline FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                        "SELECT id, headline FROM tactical_shorts WHERE match_id = ? AND is_ai_seed = 0 ORDER BY id DESC LIMIT 1",
                         (mid,),
                     ).fetchone()
                 if not found and h_in and a_in:
                     found = conn.execute(
-                        "SELECT id, headline FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) ORDER BY id DESC LIMIT 1",
+                        "SELECT id, headline FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) AND is_ai_seed = 0 ORDER BY id DESC LIMIT 1",
                         (h_in, a_in),
                     ).fetchone()
                 if found:
@@ -2626,12 +2627,12 @@ def api_wp_embed_snippet(
     with _db_conn(write=False) as conn:
         if mid:
             found_row = conn.execute(
-                "SELECT * FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                "SELECT * FROM tactical_shorts WHERE match_id = ? AND is_ai_seed = 0 ORDER BY id DESC LIMIT 1",
                 (mid,),
             ).fetchone()
         if not found_row and h_in and a_in:
             found_row = conn.execute(
-                "SELECT * FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) ORDER BY id DESC LIMIT 1",
+                "SELECT * FROM tactical_shorts WHERE lower(home_team) = lower(?) AND lower(away_team) = lower(?) AND is_ai_seed = 0 ORDER BY id DESC LIMIT 1",
                 (h_in, a_in),
             ).fetchone()
 
@@ -2885,7 +2886,6 @@ def api_danmaku_tactical_short(short_id: int, payload: TacticalDanmakuIn) -> JSO
 # ---------------------------------------------------------------------------
 def sitemap_shorts_entries() -> List[Tuple[str, str, str, str]]:
     _ensure_ready()
-    ensure_today_major_pro_ai_seed()
     now_iso = _now_kst().strftime("%Y-%m-%dT%H:00:00+09:00")
     entries: List[Tuple[str, str, str, str]] = [("/shorts", now_iso, "hourly", "0.85")]
     for item in list_tactical_shorts(status="ALL", limit=50):
@@ -2965,23 +2965,7 @@ def _build_short_jsonld(active: Optional[Dict[str, Any]], all_items: List[Dict[s
                 }
             )
 
-        if not comments:
-            pattern_label = str(active.get("pattern_label") or "3D 전술")
-            pick_label = str(active.get("pick_label") or active.get("pick_direction") or "HOME")
-            comments.append(
-                {
-                    "@type": "Comment",
-                    "url": f"{canonical_url}#comment-1",
-                    "text": (
-                        f"[{active['league']}] {active['home_team']} vs {active['away_team']} "
-                        f"{pattern_label}({pick_label}) 관전 포인트가 등록되었습니다. "
-                        "실시간 찬반 투표와 맞불 반박에 참여해 보세요."
-                    ),
-                    "datePublished": fallback_date,
-                    "dateCreated": fallback_date,
-                    "author": _author_person_schema("SportIQ AI"),
-                }
-            )
+        # No invented placeholder comment: an empty thread is emitted as an empty thread.
 
         ld: Dict[str, Any] = {
             "@context": "https://schema.org",
@@ -3033,7 +3017,6 @@ def _render_shorts_page(
     deeplink: Optional[Dict[str, str]] = None,
 ) -> HTMLResponse:
     _ensure_ready()
-    ensure_today_major_pro_ai_seed()
     items = list_tactical_shorts(status="ALL", limit=30)
     active: Optional[Dict[str, Any]] = None
     dl = {k: str(v or "").strip() for k, v in (deeplink or {}).items() if str(v or "").strip()}
@@ -3189,7 +3172,7 @@ def page_embed_tactical_short_card(
         mid = match_id.strip()
         with _db_conn(write=False) as conn:
             row = conn.execute(
-                "SELECT * FROM tactical_shorts WHERE match_id = ? ORDER BY id DESC LIMIT 1",
+                "SELECT * FROM tactical_shorts WHERE match_id = ? AND is_ai_seed = 0 ORDER BY id DESC LIMIT 1",
                 (mid,),
             ).fetchone()
         if row:

@@ -1486,7 +1486,15 @@
 
     function renderCardHUD() {
       var item = currentShort();
-      if (!item) return;
+      if (!item) {
+        // Empty state: no member shorts yet (bot shorts are not shown).
+        document.getElementById("hudBadges").innerHTML = "";
+        document.getElementById("metaAuthor").textContent = "";
+        document.getElementById("metaMatch").textContent = "";
+        document.getElementById("shortHeadline").textContent = "아직 올라온 숏츠가 없어요";
+        document.getElementById("shortOneLiner").textContent = "경기 목록에서 '이 경기 숏츠 만들기'를 눌러 첫 숏츠를 올려 보세요.";
+        return;
+      }
 
       var st = String(item.status || "LIVE").toUpperCase();
       var skin = String((item.keyframes && item.keyframes.sport_skin) || item.sport_skin || "soccer");
