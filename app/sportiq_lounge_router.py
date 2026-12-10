@@ -18442,22 +18442,7 @@ CREATE TABLE IF NOT EXISTS global_match_rankings (
 -- no invented starter matches or vote counts here.
 """
             )
-            row = conn.execute("SELECT COUNT(*) AS cnt FROM daily_hashtags").fetchone()
-            if row["cnt"] == 0:
-                now = time.time()
-                seeds = [
-                    ("#UCL결승", 142),
-                    ("#손흥민", 128),
-                    ("#EPL전술", 96),
-                    ("#KBO리그", 84),
-                    ("#NBA플레이오프", 79),
-                    ("#xG데이터", 63),
-                    ("#T1월즈", 58),
-                ]
-                conn.executemany(
-                    "INSERT OR IGNORE INTO daily_hashtags(tag, count, updated_at) VALUES (?, ?, ?)",
-                    [(t, c, now) for t, c in seeds],
-                )
+            # No starter hashtags with invented counts: the list is built from real posts and matches.
             # Demo cheers are no longer planted (rows planted earlier have session_id seed-*).
 
     run_with_db_retry(_op)
@@ -21217,6 +21202,12 @@ _OFFSEASON_STATIC_SEEDS_V25: Set[str] = {
 }
 
 
+_OLD_HASHTAG_SEED_COUNTS_V125 = {
+    "#UCL결승": 142, "#손흥민": 128, "#EPL전술": 96, "#KBO리그": 84,
+    "#NBA플레이오프": 79, "#xG데이터": 63, "#T1월즈": 58,
+}
+
+
 def compute_live_season_hashtags_v25() -> List[Dict[str, Any]]:
     now = time.time()
     scores: Dict[str, int] = {}
@@ -21299,33 +21290,15 @@ def compute_live_season_hashtags_v25() -> List[Dict[str, Any]]:
                 low = tg.lower()
                 if low in _OFFSEASON_STATIC_SEEDS_V25:
                     continue
-                # Normalize legacy static seed counts so live post/match buzz leads
-                eff_cnt = cnt if cnt not in (128, 96, 84, 63) else max(24, cnt // 2)
-                _bump(tg, eff_cnt)
+                # Rows planted by old versions started at these made-up counts; keep only real additions.
+                cnt -= _OLD_HASHTAG_SEED_COUNTS_V125.get(tg, 0)
+                if cnt > 0:
+                    _bump(tg, cnt)
 
     try:
         run_with_db_retry(_read_lounge_hashtags)
     except Exception:
         pass
-
-    # Ensure core searchable tags matching seeded & live posts are always present
-    baseline_in_season = [
-        ("리버풀", 64),
-        ("맨유", 61),
-        ("EPL", 58),
-        ("NBA", 52),
-        ("보스턴셀틱스", 46),
-        ("아스널", 44),
-        ("손흥민", 42),
-        ("xG전술분석", 39),
-        ("챔피언스리그", 37),
-        ("KIA타이거즈", 34),
-    ]
-    for b_tag, b_w in baseline_in_season:
-        low = f"#{b_tag}".lower()
-        if scores.get(low, 0) < b_w:
-            display_map.setdefault(low, f"#{b_tag}")
-            scores[low] = max(scores.get(low, 0), b_w)
 
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:16]
     return [
