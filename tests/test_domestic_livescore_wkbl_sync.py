@@ -222,8 +222,25 @@ class DomesticLivescoreSyncTests(unittest.TestCase):
         self.assertEqual(len(kovo_rows), 1)
         self.assertEqual(kovo_rows[0]["league_code"], "VLEAGUE_W")
         self.assertEqual(kovo_rows[0]["state"], "in")
-        self.assertEqual(kovo_rows[0]["status_badge"], "LIVE 3세트")
+        # Three sets done at 2:1, so the 4th set is being played.
+        self.assertEqual(kovo_rows[0]["status_badge"], "LIVE 4세트")
         self.assertIn("1세트 25-21", kovo_rows[0]["period_scores"])
+
+    def test_03b_kovo_leader_result_flag_is_not_full_time(self) -> None:
+        # Real KOVO row on 2026-12-10 after the 1st set: "result" is already "W" but no end time.
+        live = {
+            "gdate": "2026-12-10", "gstime": "19:00", "getime": "", "leagueCode": "201", "gender": "1",
+            "hsname": "대한항공", "asname": "우리카드", "hspoint": 1, "aspoint": 0,
+            "hs1point": 25, "as1point": 23, "hs2point": 0, "as2point": 0, "result": "W", "place": "인천계양체육관",
+        }
+        done = dict(live, gdate="2026-12-10", hsname="OK저축은행", asname="삼성화재", getime="21:53",
+                    hspoint=3, aspoint=2, result="W")
+        rows = dls.parse_kovo_schedule_live({"content": [live, done]}, "2026-12-10")
+        self.assertEqual(rows[0]["state"], "in")
+        self.assertEqual(rows[0]["status_badge"], "LIVE 2세트")
+        self.assertEqual(rows[0]["period_scores"], "1세트 25-23")
+        self.assertEqual(rows[1]["state"], "post")
+        self.assertEqual(rows[1]["status_badge"], "종료")
 
     def test_04_timeout_safe_fallback_and_last_known_score_guard(self) -> None:
         target_k = datetime(2026, 11, 30, 20, 15, tzinfo=dls.KST)
