@@ -7077,6 +7077,9 @@ _FRONTEND_V22_JS = r'''
       away_score: as,
       period_scores: (Array.isArray(raw.period_scores) ? raw.period_scores.filter(Boolean).join(" · ") : String(raw.period_scores || raw.period_text || raw.sub_score || "")).trim(),
       venue: String(raw.venue || "").trim(),
+      home_logo: String(raw.home_logo || "").trim(),
+      away_logo: String(raw.away_logo || "").trim(),
+      is_sample: Boolean(raw.is_sample),
       ai: {
         home_pct: Math.round(hp),
         draw_pct: Math.round(dp),
@@ -13520,6 +13523,19 @@ _FRONTEND_V22_JS = r'''
     if (v30ScoreState.viewMode === "cards") {
       renderCustomDateCardsIntoStripV31();
     }
+    // 홈 전광판식 카드(sportiq_home_v2)에 지금 필터가 적용된 경기 목록을 넘긴다.
+    try {
+      var _favMapSb = v30ScoreState.favMap || {};
+      window.__sqScoreCardsV2 = {
+        mode: v30ScoreState.viewMode,
+        items: filterScoreItemsV30(items || []).map(function (it) {
+          var fk = matchFavKeyV30(it);
+          return { it: it, fk: fk, fav: Boolean(_favMapSb[fk]) };
+        })
+      };
+      window.__sqOpenMatchV2 = function (it) { openMatchInsightModalByItemV30(it); };
+      if (typeof window.__sqRenderScoreCardsV2 === "function") window.__sqRenderScoreCardsV2();
+    } catch (_eSbV2) {}
     syncSportPillLiveDotsV30();
     mountOrUpdateV30ScoreToolbar();
     renderScoreboardTableV30(items);

@@ -620,5 +620,25 @@ class HomeTabsTidyTests(unittest.TestCase):
         self.assertIn('if (ch.getAttribute("data-sq-home-hidden") === "1") return;', router)
 
 
+class PcScoreboardCardsTests(unittest.TestCase):
+    def test_live_score_code_hands_filtered_items_to_home(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("window.__sqScoreCardsV2 = {", src)
+        self.assertIn("filterScoreItemsV30(items || [])", src)
+        self.assertIn("window.__sqOpenMatchV2 = function (it) { openMatchInsightModalByItemV30(it); };", src)
+        self.assertIn("home_logo: String(raw.home_logo || \"\").trim(),", src)
+
+    def test_home_draws_scoreboard_cards_without_removing_old_track(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("window.__sqRenderScoreCardsV2 = renderScoreCards;", src)
+        self.assertIn('#dcLiveTickerTrack[data-sq-sb="1"]{display:none!important}', src)
+        self.assertIn("track.insertAdjacentElement('afterend', box)", src)
+        self.assertIn("!e.it.is_sample", src)
+        self.assertNotIn(".remove()", src)
+        # 승률·배당은 카드에 넣지 않는다.
+        self.assertNotIn("home_pct", src)
+        self.assertNotIn(".odds", src)
+
+
 if __name__ == "__main__":
     unittest.main()

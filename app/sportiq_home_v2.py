@@ -50,6 +50,32 @@ _CSS = """
   #sqHomeV2 .h2duo{grid-template-columns:1fr}
 }
 /* 홈에서는 긴 글 본문을 몇 줄만 보여 준다(제목을 누르면 전체 글). */
+/* PC 경기 카드 줄: 휴대폰 전광판처럼 가운데 큰 점수, 양쪽 팀 로고와 이름. */
+#sqSb{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 12px;width:100%;scrollbar-width:thin}
+#sqSb .sb{flex:0 0 238px;background:#0a1422;border:1px solid #233854;border-radius:8px;padding:10px 12px;color:#f2f5f9;cursor:pointer;box-sizing:border-box}
+#sqSb .sb:hover{border-color:#4c8dff}
+#sqSb .sb.live{border:2px solid #ff5a5f;padding:9px 11px;box-shadow:0 0 16px rgba(255,90,95,.18)}
+#sqSb .sb-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#8fa3bf;font-weight:600}
+#sqSb .sb-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sqSb .lv{color:#ff5a5f;font-weight:800}
+#sqSb .sb-fav{background:none;border:0;color:#5b6f8c;font-size:15px;line-height:1;cursor:pointer;padding:0 0 0 4px}
+#sqSb .sb-fav.on{color:#fbbf24}
+#sqSb .sb-face{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:10px 0 4px}
+#sqSb .sb-side{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;font-weight:800;text-align:center;line-height:1.2;word-break:keep-all;letter-spacing:-.02em;min-width:0}
+#sqSb .sb-side .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#sqSb .cr{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f4f6fa;color:#0f1b2d;font:800 14px/1 sans-serif;overflow:hidden;flex:0 0 auto}
+#sqSb .cr img{width:27px;height:27px;object-fit:contain}
+#sqSb .sb-clock{font-family:"Barlow Condensed","Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-stretch:condensed;font-size:36px;line-height:1;font-weight:700;color:#f2f5f9;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
+#sqSb .sb-clock.live{color:#ffc53d;text-shadow:0 0 12px rgba(255,197,61,.3)}
+#sqSb .sb-clock.pre{font-size:24px;color:#c3cfdf;font-weight:600}
+#sqSb .sb-clock.done{color:#8fa3bf}
+#sqSb .sb-clock small{display:block;margin-top:5px;font:700 11.5px/1 sans-serif;color:#8fa3bf}
+#sqSb .sb-clock.live small{color:#ff5a5f}
+#sqSb .sb.done .sb-side{opacity:.75}
+#sqSb .sb-side.lost{color:#8fa3bf;font-weight:700}
+#sqSb .sb-foot{font-size:11.5px;color:#7dd3fc;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#sqSb .sb-empty{font-size:13px;color:#8fa3bf;padding:14px 4px}
+#dcLiveTickerTrack[data-sq-sb="1"]{display:none!important}
 /* 홈에서는 배틀·성지 칸을 숨긴다(기록은 /shorts에 그대로 있다). */
 #shortsHighlightsWidget{display:none!important}
 #feedList>article p.text-xs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -178,11 +204,77 @@ _JS = r"""
     }).catch(function(){ empty('sqHomeV2Sim', '시즌 시뮬레이션을 지금 불러오지 못했어요.'); });
   }
 
+  // PC 경기 카드 줄을 휴대폰 전광판처럼 그린다.
+  // 어떤 경기를 보여 줄지(종목·날짜·상태·관심 필터, 20초 갱신)는 기존 라이브스코어 코드가 정하고,
+  // window.__sqScoreCardsV2 로 넘겨준 목록을 그리기만 한다. 기존 카드 줄은 지우지 않고 숨긴다.
+  function sbCrest(u, n){
+    var i = esc(String(n || '?').trim().charAt(0));
+    if (!u) return '<span class="cr">' + i + '</span>';
+    return '<span class="cr"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=\'' + i + '\'"></span>';
+  }
+  function sbHhmm(m){ var r = String(m.match_dt_kst || '').match(/(\d{1,2}:\d{2})\s*$/); return r ? r[1] : ''; }
+  function sbCard(e, i){
+    var m = e.it, st = m.state, hs = Number(m.home_score) || 0, as = Number(m.away_score) || 0;
+    var lg = (m.league_full && m.league_full !== '글로벌 축구') ? m.league_full : m.league;
+    var clock;
+    if (st === 'in') clock = '<div class="sb-clock live">' + hs + ':' + as + '<small>● ' + esc(String(m.status_badge || '진행 중').replace(/^LIVE\s*/, '')) + '</small></div>';
+    else if (st === 'post') clock = '<div class="sb-clock done">' + hs + ':' + as + '<small>종료</small></div>';
+    else clock = '<div class="sb-clock pre">' + esc(sbHhmm(m) || '예정') + '<small>경기 전</small></div>';
+    var ps = String(m.period_scores || '').trim();
+    return '<div class="sb' + (st === 'in' ? ' live' : (st === 'post' ? ' done' : '')) + '" data-sb-idx="' + i + '">'
+      + '<div class="sb-top"><span>' + (st === 'in' ? '<b class="lv">● LIVE</b> · ' : '') + esc(lg) + '</span>'
+      + '<button type="button" class="sb-fav' + (e.fav ? ' on' : '') + '" data-sb-fav="' + i + '" aria-label="관심 경기">' + (e.fav ? '★' : '☆') + '</button></div>'
+      + '<div class="sb-face"><div class="sb-side' + (st === 'post' && hs < as ? ' lost' : '') + '">' + sbCrest(m.home_logo, m.home) + '<span class="nm">' + esc(m.home) + '</span></div>'
+      + clock
+      + '<div class="sb-side' + (st === 'post' && as < hs ? ' lost' : '') + '">' + sbCrest(m.away_logo, m.away) + '<span class="nm">' + esc(m.away) + '</span></div></div>'
+      + (ps ? '<div class="sb-foot">' + esc(ps) + '</div>' : '')
+      + '</div>';
+  }
+  var sbList = [], sbSig = '';
+  function sbClick(ev){
+    var f = ev.target.closest && ev.target.closest('[data-sb-fav]');
+    if (f) {
+      var fe = sbList[Number(f.getAttribute('data-sb-fav'))];
+      ev.preventDefault(); ev.stopPropagation();
+      if (fe && typeof window.toggleMatchFavV30 === 'function') window.toggleMatchFavV30(ev, fe.fk);
+      return;
+    }
+    var c = ev.target.closest && ev.target.closest('[data-sb-idx]');
+    var ce = c && sbList[Number(c.getAttribute('data-sb-idx'))];
+    if (ce && typeof window.__sqOpenMatchV2 === 'function') { ev.preventDefault(); ev.stopPropagation(); window.__sqOpenMatchV2(ce.it); }
+  }
+  function renderScoreCards(){
+    var st = window.__sqScoreCardsV2, track = document.getElementById('dcLiveTickerTrack');
+    if (!st || !track || !track.parentNode) return;
+    var box = document.getElementById('sqSb');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'sqSb';
+      box.addEventListener('click', sbClick, true);
+    }
+    // 종목·날짜·필터 줄은 기존 카드 줄 바로 앞에 붙으므로, 새 카드는 기존 카드 줄 바로 뒤에 둔다.
+    if (track.nextElementSibling !== box) track.insertAdjacentElement('afterend', box);
+    box.style.order = getComputedStyle(track).order;
+    if (st.mode !== 'cards') { box.style.display = 'none'; track.removeAttribute('data-sq-sb'); return; }
+    track.setAttribute('data-sq-sb', '1');
+    box.style.display = '';
+    var rank = {in: 0, pre: 1, post: 2};
+    var list = (st.items || []).filter(function(e){ return e && e.it && !e.it.is_sample; })
+      .map(function(e, i){ return {e: e, i: i}; })
+      .sort(function(a, b){ var ra = rank.hasOwnProperty(a.e.it.state) ? rank[a.e.it.state] : 1, rb = rank.hasOwnProperty(b.e.it.state) ? rank[b.e.it.state] : 1; return ra - rb || a.i - b.i; })
+      .map(function(x){ return x.e; });
+    var sig = list.map(function(e){ var m = e.it; return e.fk + m.state + m.home_score + '-' + m.away_score + m.status_badge + (e.fav ? 1 : 0); }).join('|');
+    if (sig === sbSig && box.childElementCount) return;
+    sbSig = sig; sbList = list;
+    box.innerHTML = list.length ? list.map(sbCard).join('') : '<div class="sb-empty">선택한 조건에 맞는 경기가 없어요. 날짜나 종목을 바꿔 보세요.</div>';
+  }
+  window.__sqRenderScoreCardsV2 = renderScoreCards;
+
   var tries = 0;
   (function wait(){
     if (place() || ++tries > 60) {
       // 다른 스크립트가 칸을 다시 옮겨도 처음 몇 초 동안 순서를 맞춘다.
       [800, 2000, 4000, 8000].forEach(function(ms){ setTimeout(place, ms); });
+      renderScoreCards();
       setTimeout(function(){ loadResults(); loadNews(); loadShorts(); loadSim(); }, 300);
       return;
     }
