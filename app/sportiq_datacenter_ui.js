@@ -628,7 +628,7 @@
         h+='<div style="padding:9px 0;border-bottom:1px solid #1e293b">'
           +'<div style="font-size:11px;color:#38bdf8;margin-bottom:3px">['+dcEsc(it.cat)+'] '+dcEsc(it.league)+' · '+dcEsc(it.source)+' · '+dcEsc(it.updated_kst)+'</div>'
           +'<div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:4px">'+dcEsc(it.title)+'</div>'
-          +'<div style="font-size:12px;color:#cbd5e1;background:rgba(15,23,42,.7);padding:6px 8px;border-radius:8px;margin-bottom:4px">🤖 AI 이적 브리핑: '+dcEsc(it.ai_brief)+'</div>'
+          +(it.ai_brief?'<div style="font-size:12px;color:#cbd5e1;background:rgba(15,23,42,.7);padding:6px 8px;border-radius:8px;margin-bottom:4px">'+dcEsc(it.ai_brief)+'</div>':'')
           +(it.url?'<a href="'+dcEsc(it.url)+'" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#38bdf8">원문 보기 ↗</a>':'')
           +'</div>';
       }
