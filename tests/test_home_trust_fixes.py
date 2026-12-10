@@ -967,5 +967,12 @@ class DockAboveBottomNavTests(unittest.TestCase):
         self.assertNotIn('dockWrapper.style.setProperty("bottom", "14px", "important");', src)
 
 
+class AnalysisShortsLabelTests(unittest.TestCase):
+    def test_top_button_reads_analysis_shorts_live(self):
+        html = _read("sportiq_community.html")
+        self.assertIn('⚡ 분석숏츠 <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-black text-white">LIVE</span>', html)
+        self.assertNotIn("9:16 3D 전술숏츠", html)
+
+
 if __name__ == "__main__":
     unittest.main()
