@@ -2931,7 +2931,7 @@ _ENHANCER_JS = r"""
         top = document.createElement('div');
         top.className = 'sq-modal-hub-bridge';
         top.style.cssText = 'padding:9px 14px;background:#121a2b;border-bottom:1px solid #263552;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;';
-        top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 매치 허브</span><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><a class="sq-modal-shorts-link" href="/shorts" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.55);color:#bae6fd;font-weight:800;text-decoration:none;box-sizing:border-box;">⚡ 3D 전술 반박</a><a class="sq-modal-exact-link" href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">이 경기 정규 페이지 열기 →</a></div>';
+        top.innerHTML = '<span style="color:#aeb8c7;">공유·검색용 고유 매치 허브</span><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><a class="sq-modal-exact-link" href="/matches" style="color:#6cb2ff;font-weight:700;text-decoration:none;">이 경기 정규 페이지 열기 →</a></div>';
         md.insertBefore(top, md.firstChild);
       }
       var mTxt = (md.textContent || '').slice(0, 260);

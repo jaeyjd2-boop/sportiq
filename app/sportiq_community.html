@@ -1803,19 +1803,19 @@ setRole(state.role); lockQuickChallengeUI();
       return;
     }
     grid.innerHTML = list.map((m) => {
-      const topHighlight = m.rank === 1
+      // 관심이 0인 경기에는 순위 메달·NEW 표시를 달지 않는다(0끼리 줄 세운 순위라서).
+      const hasVotes = Number(m.votes || 0) > 0;
+      const topHighlight = hasVotes && m.rank === 1
         ? 'border-amber-400/50 bg-amber-500/5'
-        : (m.rank <= 3 ? 'border-slate-600/80 bg-slate-800/60' : 'border-slate-800 bg-slate-900/70');
-      const shortsHref = buildShortsDeepLink(m.match_key || ('top20-' + m.id), m.league || 'EPL', m.matchup || '');
+        : (hasVotes && m.rank <= 3 ? 'border-slate-600/80 bg-slate-800/60' : 'border-slate-800 bg-slate-900/70');
       return '<div class="rounded-2xl border p-3.5 transition hover:border-amber-400/50 ' + topHighlight + '">'
         + '<div class="flex items-start justify-between gap-2">'
         +   '<div class="flex flex-wrap items-center gap-1.5">'
-        +     formatRankBadge(m.rank)
+        +     (hasVotes ? formatRankBadge(m.rank) : '')
         +     '<span class="rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white" style="background-color:' + m.league_color + '">' + m.league + '</span>'
-        +     formatRankChange(m.rank_change)
+        +     (hasVotes ? formatRankChange(m.rank_change) : '')
         +   '</div>'
         +   '<div class="flex items-center gap-1.5 shrink-0">'
-        +     '<a href="' + shortsHref + '" class="sq-card-shorts-btn inline-flex items-center justify-center rounded-xl border border-sky-400/50 bg-sky-500/15 px-2.5 py-1 text-xs font-extrabold text-sky-200 hover:bg-sky-400 hover:text-slate-950 transition" style="min-height:32px;">⚡ 3D 전술 반박</a>'
         +     '<button type="button" onclick="voteGlobalMatch(' + m.id + ')" class="shrink-0 rounded-xl border border-orange-500/40 bg-orange-500/15 px-2.5 py-1 text-xs font-extrabold text-orange-300 hover:bg-orange-500/30 active:scale-95 transition" style="min-height:32px;">🔥 관심 +1</button>'
         +   '</div>'
         + '</div>'
@@ -1838,12 +1838,13 @@ setRole(state.role); lockQuickChallengeUI();
     if (!box) return;
     const top5 = globalMatchesData.slice(0, 5);
     box.innerHTML = top5.map((m) => {
+      const hasVotes = Number(m.votes || 0) > 0;
       return '<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-2">'
         + '<div class="min-w-0 flex-1">'
         +   '<div class="flex items-center gap-1.5">'
-        +     formatRankBadge(m.rank)
+        +     (hasVotes ? formatRankBadge(m.rank) : '')
         +     '<span class="rounded px-1.5 py-0.5 text-[10px] font-bold text-white" style="background-color:' + m.league_color + '">' + m.league + '</span>'
-        +     formatRankChange(m.rank_change)
+        +     (hasVotes ? formatRankChange(m.rank_change) : '')
         +   '</div>'
         +   '<div class="mt-1 truncate text-xs font-bold text-white">' + m.matchup + '</div>'
         +   '<div class="text-[10px] text-slate-400">' + '관심 ' + Number(m.votes || 0).toLocaleString() + '</div>'
