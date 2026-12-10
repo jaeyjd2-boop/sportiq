@@ -771,5 +771,24 @@ class NoFakeShortsQuizTests(unittest.TestCase):
         self.assertNotIn("VAR 밸런스 투표</button>", self.src)
 
 
+class ShortsBadgeAndBoardTests(unittest.TestCase):
+    """Unknown-sport videos must not be labelled soccer; the board draws no invented plays."""
+
+    def setUp(self):
+        self.src = _read("sportiq_lounge_router.py")
+
+    def test_unknown_sport_not_soccer(self):
+        self.assertIn('return ("other", "📺 스포츠")', self.src)
+        self.assertNotIn('"⚽ 축구 TACTICAL"', self.src)
+        self.assertNotIn('"🏀 농구 NBA"', self.src)
+
+    def test_board_has_no_invented_play_labels(self):
+        start = self.src.index("function buildTacticalSvgBoardV4655")
+        board = self.src[start:self.src.index("function awardShortsPointsUiV4655", start)]
+        for label in ("하프스페이스", "컷백 슈팅", "코너 3점", "원타이머", "스플리터", "PG 볼핸들러"):
+            self.assertNotIn(label, board)
+        self.assertNotIn("sq-v55-tac-line' d=", board)
+
+
 if __name__ == "__main__":
     unittest.main()
