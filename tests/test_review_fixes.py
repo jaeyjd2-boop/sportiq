@@ -193,10 +193,24 @@ class StandingsFallbackTests(unittest.TestCase):
         # Retried after ~5 minutes instead of being cached for 30.
         self.assertIsNone(dc._cache_get("standings_NFL", 240))
 
-    def test_leagues_with_own_sample_still_use_it(self):
-        res = self.get("NBA", None)
-        self.assertTrue(res["is_sample"])
-        self.assertTrue(res["standings"])
+    def test_failure_never_serves_invented_table(self):
+        # The hand-written fallback tables are no longer served, for any league.
+        for lg in ("NBA", "KBO", "LCK"):
+            res = self.get(lg, None)
+            self.assertTrue(res["unavailable"], lg)
+            self.assertEqual(res["standings"], [], lg)
+            self.assertEqual(res["leaders"], {"scorers": [], "assists": []}, lg)
+
+    def test_unnamed_espn_rows_are_skipped(self):
+        data = {"standings": {"entries": [
+            {"team": {}, "stats": [{"name": "wins", "value": 0}]},
+            {"athlete": {"displayName": "Max Verstappen"}, "stats": [{"name": "wins", "value": 9}]},
+        ]}}
+        dc._CACHE.pop("standings_F1", None)
+        with patch.object(dc, "_fetch_json", return_value=data):
+            rows = dc._fetch_espn_standings("F1")
+        self.assertEqual([r["team"] for r in rows], ["Max Verstappen"])
+        self.assertEqual(rows[0]["rank"], 1)
 
     def test_wnba_top8_overall(self):
         data = json.loads((FIX / "basketball_nba.json").read_text(encoding="utf-8"))  # same shape as WNBA

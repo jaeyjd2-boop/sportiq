@@ -1285,8 +1285,12 @@ def _fetch_espn_standings(league_code):
     rows = []
     for idx, ent in enumerate(entries[:20], start=1):
         try:
-            tname = ((ent.get("team") or {}).get("shortDisplayName")) or ((ent.get("team") or {}).get("displayName")) or f"Team {idx}"
-            tfull = ((ent.get("team") or {}).get("displayName")) or tname
+            who = ent.get("team") or ent.get("athlete") or {}
+            tname = (who.get("shortDisplayName") or who.get("displayName") or "").strip()
+            if not tname:
+                # F1 entries came back without a team name and showed as "Team 1, Team 2".
+                continue
+            tfull = who.get("displayName") or tname
             stats_map = {}
             for st in (ent.get("stats") or []):
                 stats_map[st.get("name")] = st.get("value", 0)
@@ -1302,8 +1306,8 @@ def _fetch_espn_standings(league_code):
             # 최근 5경기 폼은 ESPN 순위 응답에 없으므로 지어내지 않는다(예전: 팀명 시드 난수).
             form = []
             rows.append({
-                "rank": idx,
-                "zone": _zone_label(sport, idx, len(entries)),
+                "rank": len(rows) + 1,
+                "zone": _zone_label(sport, len(rows) + 1, len(entries)),
                 "team": tname,
                 "team_full": tfull,
                 "gp": gp,
@@ -1454,7 +1458,9 @@ def get_standings(league: str = Query("EPL")):
             }
             for idx, (team, gp, w, d, l, gf, ga, form) in enumerate(fb_m, start=1)
         ]
-        res_m = {"ok": True, "league": raw_lg, "league_full": lf_m, "sport": sp_m, "source": "SportiQ 예시 데이터", "is_sample": True, "leaders_is_sample": True, "standings": rows_m, "leaders": _FALLBACK_LEADERS.get(raw_lg, {"scorers": [], "assists": []})}
+        # The site shows V-리그 from KOVO (VLEAGUE_M/W) and tennis from ESPN ATP/WTA; these two codes
+        # only had invented tables, so they answer with an empty one.
+        res_m = {"ok": True, "league": raw_lg, "league_full": lf_m, "sport": sp_m, "source": "실시간 연동 없음", "is_sample": False, "unavailable": True, "leaders_is_sample": False, "standings": [], "leaders": {"scorers": [], "assists": []}}
         _cache_set(f"standings_{raw_lg}", res_m)
         return res_m
     if lg not in LEAGUE_CONFIG:
@@ -1484,13 +1490,13 @@ def get_standings(league: str = Query("EPL")):
             source = "K리그1 공식 순위 연동"
     is_sample = False
     unavailable = False
-    if not rows and lg not in _FALLBACK_STANDINGS:
-        # No sample table for this league (NFL, WNBA, MLS, ...): show nothing rather
-        # than the EPL table under this league's title (old behaviour).
+    if not rows:
+        # No live table: show nothing. The hand-written _FALLBACK_STANDINGS tables (KBO, LCK, UFC,
+        # and every league when ESPN failed) were invented numbers, so they are no longer served.
         source = "실시간 연동 실패"
         unavailable = True
         rows = []
-    elif not rows:
+    elif False:
         # 실시간 연동 실패 시 하드코딩 예시 표. 검증된 데이터처럼 표시하지 않는다.
         source = "SportiQ 예시 데이터 (실시간 연동 실패)"
         is_sample = True
@@ -1519,7 +1525,10 @@ def get_standings(league: str = Query("EPL")):
                 "pts_label": pts_label,
                 "_pts": pts,
             })
-    leaders = _FALLBACK_LEADERS.get(lg) or {
+    # Scorer/assist leaders were always hand-written or "<team> 에이스" placeholders; nothing shows
+    # them, so the API returns none rather than invented players and numbers.
+    leaders = {"scorers": [], "assists": []}
+    _unused_leaders = _FALLBACK_LEADERS.get(lg) or {
         "scorers": [
             {"rank": i + 1, "player": f"{rows[i]['team']} 에이스", "team": rows[i]["team"], "gp": rows[i]["gp"], "stat": f"{max(10, 26 - i * 3)}", "sub": "리그 상위권"}
             for i in range(min(3, len(rows)))
@@ -1536,8 +1545,7 @@ def get_standings(league: str = Query("EPL")):
         "sport": sport,
         "source": source,
         "is_sample": is_sample,
-        # 득점·도움 리더는 하드코딩 또는 '팀명 에이스' 형태의 예시값이다.
-        "leaders_is_sample": True,
+        "leaders_is_sample": False,
         "updated_at_kst": _fmt_kst(_now_kst()),
         "standings": rows,
         "leaders": leaders,

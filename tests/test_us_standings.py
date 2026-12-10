@@ -77,9 +77,11 @@ class UsStandingsTests(unittest.TestCase):
         self.assertEqual(sum(1 for r in nba if r["zone"] == "PO"), 12)
         self.assertEqual(sum(1 for r in nba if r["zone"] == "PI"), 8)
 
-    def test_unexpected_shape_falls_back_to_labelled_sample(self):
+    def test_unexpected_shape_shows_no_table(self):
+        # No invented fallback table any more: an unreadable ESPN answer gives an empty, unavailable table.
         res = standings("NBA", data={"children": [{"name": "x", "standings": {"entries": [{"bad": 1}]}}]})
-        self.assertTrue(res["is_sample"])
+        self.assertTrue(res["unavailable"])
+        self.assertEqual(res["standings"], [])
         self.assertNotIn("grouped", res)
 
     def test_soccer_contract_unchanged(self):
