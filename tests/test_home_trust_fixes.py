@@ -337,5 +337,18 @@ class HonestAutoBriefingTests(unittest.TestCase):
         self.assertNotIn("item.confidence_score || 85", html)
 
 
+class RealHashtagTests(unittest.TestCase):
+    def test_no_starter_tags_or_fixed_minimum_scores(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertNotIn('("#UCL결승", 142)', src)
+        self.assertNotIn("baseline_in_season", src)
+        self.assertNotIn("cnt not in (128, 96, 84, 63)", src)
+        self.assertIn("cnt -= _OLD_HASHTAG_SEED_COUNTS_V125.get(tg, 0)", src)
+
+    def test_hashtag_chips_do_not_show_a_score(self):
+        html = _read("sportiq_community.html")
+        self.assertNotIn('${h.tag} <span class="text-slate-500 ml-1">${h.count}</span>', html)
+
+
 if __name__ == "__main__":
     unittest.main()
