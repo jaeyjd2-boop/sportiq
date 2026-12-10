@@ -972,6 +972,8 @@ class AnalysisShortsLabelTests(unittest.TestCase):
         html = _read("sportiq_community.html")
         self.assertIn('⚡ 분석숏츠 <span class="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-black text-white">LIVE</span>', html)
         self.assertNotIn("9:16 3D 전술숏츠", html)
+        # The button opens the home shorts tab (real clips) instead of the near-empty /shorts page.
+        self.assertIn("switchTab('shorts');document.getElementById('tab-shorts').scrollIntoView", html)
 
 
 if __name__ == "__main__":
