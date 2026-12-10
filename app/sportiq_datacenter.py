@@ -2381,25 +2381,7 @@ def get_my_alerts(
     }
 
 
-_WEEKLY_FIXTURE_SEED = {
-    "토트넘": {"league": "EPL", "offset_days": 5, "time": "21:30", "opponent": "맨시티", "home_away": "원정", "venue": "에티하드 스타디움", "tip": "손흥민·쿨루셉스키 역습 전환 속도가 승부처"},
-    "리버풀": {"league": "EPL", "offset_days": 6, "time": "23:00", "opponent": "사우샘프턴", "home_away": "원정", "venue": "세인트 메리스 스타디움", "tip": "살라 측면 침투와 전방 압박으로 초반 선제골 기대"},
-    "맨시티": {"league": "EPL", "offset_days": 5, "time": "21:30", "opponent": "토트넘", "home_away": "홈", "venue": "에티하드 스타디움", "tip": "중원 점유율 우위 속 홀란드 박스 내 결정력 집중"},
-    "아스널": {"league": "EPL", "offset_days": 5, "time": "00:00", "opponent": "노팅엄 포레스트", "home_away": "홈", "venue": "에미레이츠 스타디움", "tip": "사카·외데고르 우측 하프스페이스 공략 및 세트피스 강점"},
-    "바이에른 뮌헨": {"league": "BUNDESLIGA", "offset_days": 4, "time": "04:30", "opponent": "아우크스부르크", "home_away": "홈", "venue": "알리안츠 아레나", "tip": "케인·무시알라 연계로 다득점 압도 흐름 예상"},
-    "파리 생제르맹": {"league": "LIGUE1", "offset_days": 4, "time": "05:00", "opponent": "툴루즈", "home_away": "홈", "venue": "파르크 데 프랭스", "tip": "바르콜라·뎀벨레 측면 돌파로 하프타임 전 승기 확보"},
-    "레알 마드리드": {"league": "LALIGA", "offset_days": 6, "time": "02:30", "opponent": "레가네스", "home_away": "원정", "venue": "에스타디오 부타르케", "tip": "비니시우스·음바페 뒷공간 침투와 중원 템포 조절"},
-    "바르셀로나": {"league": "LALIGA", "offset_days": 5, "time": "05:00", "opponent": "셀타 비고", "home_away": "원정", "venue": "발라이도스", "tip": "라민 야말·하피냐 측면 전개 및 높은 라인 압박"},
-    "LG 트윈스": {"league": "KBO", "offset_days": 2, "time": "18:30", "opponent": "KT 위즈", "home_away": "홈", "venue": "잠실 야구장", "tip": "선발 이닝 소화력과 상위 타선 출루율이 핵심 변수"},
-    "KIA 타이거즈": {"league": "KBO", "offset_days": 2, "time": "18:30", "opponent": "삼성 라이온즈", "home_away": "홈", "venue": "광주-기아 챔피언스 필드", "tip": "김도영 중심 장타력과 불펜 필승조 가동 타이밍 주목"},
-    "LA 다저스": {"league": "MLB", "offset_days": 3, "time": "11:10", "opponent": "샌디에이고 파드리스", "home_away": "홈", "venue": "다저 스타디움", "tip": "오타니·베츠 상위 타선 OPS 우위 및 선발 매치업 우세"},
-    "LA 레이커스": {"league": "NBA", "offset_days": 1, "time": "12:30", "opponent": "올랜도 매직", "home_away": "홈", "venue": "크립토닷컴 아레나", "tip": "앤서니 데이비스 페인트존 장악력과 자유투 마진 주목"},
-    "현대캐피탈": {"league": "KOVO_M", "offset_days": 2, "time": "19:00", "opponent": "대한항공", "home_away": "홈", "venue": "천안 유관순체육관", "tip": "허수봉·레오 쌍포 화력과 서브 리시브 안정감이 우세 요인"},
-    "흥국생명": {"league": "KOVO_W", "offset_days": 3, "time": "19:00", "opponent": "현대건설", "home_away": "홈", "venue": "인천 삼산월드체육관", "tip": "김연경 클러치 득점력과 블로킹 높이 싸움이 승부처"},
-    "T1": {"league": "LOL", "offset_days": 3, "time": "17:00", "opponent": "한화생명e스포츠", "home_away": "홈", "venue": "롤파크", "tip": "페이커·구마유시 한타 집중력과 초반 오브젝트 주도권"},
-    "Gen.G": {"league": "LOL", "offset_days": 4, "time": "19:30", "opponent": "KT 롤스터", "home_away": "홈", "venue": "롤파크", "tip": "쵸비 라인전 주도권과 캐니언 정글 동선 설계 우위"},
-    "존 존스": {"league": "UFC", "offset_days": 5, "time": "12:00", "opponent": "스티페 미오치치", "home_away": "홈", "venue": "매디슨 스퀘어 가든", "tip": "리치 우위 활용한 거리 조절과 그라운드 테이크다운 압박"},
-}
+# v127: 예전 _WEEKLY_FIXTURE_SEED(지어낸 주간 경기·전술 팁)는 지웠다.
 
 _NORM_OPP_FALLBACK = {
     "EPL": "입스위치 타운",
@@ -2432,19 +2414,21 @@ def _extract_rank_info(rows: list, target_team: str, league: str, default_summar
             pts = r.get("points") or r.get("pts")
             w = r.get("wins") or r.get("w")
             l = r.get("losses") or r.get("l")
-            form = str(r.get("form") or r.get("recent_form") or "WWDWL")
+            form = str(r.get("form") or r.get("recent_form") or "")
             if pts is not None:
                 stat_str = f"{pts}점"
             elif w is not None and l is not None:
                 stat_str = f"{w}승 {l}패"
             else:
-                stat_str = "안정권"
+                stat_str = ""
             try:
                 rank_num = int(rank)
             except Exception:
                 rank_num = idx + 1
-            return rank_num, f"{league} {rank_num}위 ({stat_str} · 최근 {form})"
-    return 8, f"{league} {default_summary}"
+            detail = " · ".join(x for x in (stat_str, f"최근 {form}" if form else "") if x)
+            return rank_num, f"{league} {rank_num}위" + (f" ({detail})" if detail else "")
+    # v127: 순위표에서 못 찾으면 "상위권 전력" 같은 문구를 지어내지 않는다.
+    return 0, "순위 정보 없음"
 
 @router.get("/my-weekly-briefing")
 def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest")):
@@ -2464,11 +2448,11 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
         )
 
         matches_pool = []
-        for day_offset in (0, 1):
+        for day_offset in range(0, 7):
             try:
                 live_res = get_live_scores("all", "all", day_offset) or {}
                 for m in (live_res.get("matches") or []):
-                    if isinstance(m, dict) and m.get("state") in ("pre", "in"):
+                    if isinstance(m, dict) and m.get("state") in ("pre", "in") and not m.get("is_sample"):
                         matches_pool.append(m)
             except Exception:
                 pass
@@ -2477,6 +2461,7 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
         injuries_cache = {}
         odds_cache = {}
         cards = []
+        teams_without_fixture = []
 
         for team_name in active_teams:
             matched = None
@@ -2487,39 +2472,23 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
                     matched = m
                     break
 
-            seed = _WEEKLY_FIXTURE_SEED.get(team_name) or {}
-            if matched:
-                league = str(matched.get("league") or seed.get("league") or "EPL")
-                ht = str(matched.get("home_team") or "")
-                at = str(matched.get("away_team") or "")
-                is_home = _team_matches([team_name], ht)
-                home_away = "홈" if is_home else "원정"
-                opponent = _norm_weekly_opp(at if is_home else ht, league)
-                match_dt_kst = str(
-                    matched.get("start_time_kst")
-                    or matched.get("match_dt_kst")
-                    or matched.get("time_kst")
-                    or _fmt_kst(now_kst)
-                )
-                venue = str(matched.get("venue") or ("홈 구장" if is_home else "원정 구장"))
-            else:
-                if not seed:
-                    seed = {
-                        "league": "EPL",
-                        "offset_days": 3,
-                        "time": "20:00",
-                        "opponent": "입스위치 타운",
-                        "home_away": "홈",
-                        "venue": "홈 스타디움",
-                        "tip": "주력 라인업 컨디션과 세트피스 집중력이 승부처",
-                    }
-                league = str(seed.get("league") or "EPL")
-                target_dt = now_kst + timedelta(days=int(seed.get("offset_days", 3)))
-                wd = WEEKDAYS_KO[target_dt.weekday()]
-                match_dt_kst = f"{target_dt.month:02d}.{target_dt.day:02d} ({wd}) {seed.get('time', '20:00')} KST"
-                home_away = str(seed.get("home_away") or "홈")
-                opponent = _norm_weekly_opp(str(seed.get("opponent") or ""), league)
-                venue = str(seed.get("venue") or "홈 스타디움")
+            # v127: 실제 일정에 없는 경기(예전 _WEEKLY_FIXTURE_SEED)를 지어내지 않는다.
+            if not matched:
+                teams_without_fixture.append(team_name)
+                continue
+            league = str(matched.get("league") or "")
+            ht = str(matched.get("home_team") or "")
+            at = str(matched.get("away_team") or "")
+            is_home = _team_matches([team_name], ht)
+            home_away = "홈" if is_home else "원정"
+            opponent = _norm_weekly_opp(at if is_home else ht, league)
+            match_dt_kst = str(
+                matched.get("start_time_kst")
+                or matched.get("match_dt_kst")
+                or matched.get("time_kst")
+                or ""
+            )
+            venue = str(matched.get("venue") or "")
 
             if league not in standings_cache:
                 try:
@@ -2528,8 +2497,8 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
                     standings_cache[league] = {}
             st_res = standings_cache[league]
             st_rows = st_res.get("standings") or st_res.get("rows") or st_res.get("table") or []
-            my_rank, my_rank_summary = _extract_rank_info(st_rows, team_name, league, "상위권 전력 · 최근 호조")
-            opp_rank, opp_rank_summary = _extract_rank_info(st_rows, opponent, league, "중하위권 전력 · 기복 흐름")
+            my_rank, my_rank_summary = _extract_rank_info(st_rows, team_name, league, "")
+            opp_rank, opp_rank_summary = _extract_rank_info(st_rows, opponent, league, "")
 
             if league not in injuries_cache:
                 try:
@@ -2537,7 +2506,7 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
                 except Exception:
                     injuries_cache[league] = {}
             inj_res = injuries_cache[league]
-            inj_rows = inj_res.get("injuries") or inj_res.get("items") or []
+            inj_rows = [] if inj_res.get("is_sample") else (inj_res.get("injuries") or inj_res.get("items") or [])
             my_inj = []
             opp_inj = []
             for ir in inj_rows:
@@ -2561,52 +2530,21 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
             else:
                 injury_level = "양호"
 
-            my_inj_txt = "·".join(my_inj) if my_inj else "신규 중대 결장 없음"
-            opp_inj_txt = "·".join(opp_inj) if opp_inj else "신규 중대 결장 없음"
+            my_inj_txt = "·".join(my_inj) if my_inj else "확인된 결장 없음"
+            opp_inj_txt = "·".join(opp_inj) if opp_inj else "확인된 결장 없음"
             if not my_inj and opp_inj:
-                injury_summary = f"상대 핵심 결장: {opp_inj_txt} — 전력 우위 변수"
+                injury_summary = f"상대 결장: {opp_inj_txt}"
             else:
                 injury_summary = f"마이팀: {my_inj_txt} / 상대: {opp_inj_txt}"
 
-            rank_edge = max(-10, min(14, (opp_rank - my_rank) * 2))
-            home_edge = 4 if home_away == "홈" else -2
-            inj_edge = (-4 * len(my_inj)) + (4 * len(opp_inj))
-            no_draw = league in ("KBO", "MLB", "NBA", "KOVO_M", "KOVO_W", "LOL", "UFC")
-            draw_pct = 0 if no_draw else 22
-            base_win = 58 if no_draw else 48
-            my_win_pct = max(42 if not no_draw else 50, min(78 if no_draw else 68, base_win + rank_edge + home_edge + inj_edge))
-            opp_win_pct = max(5, 100 - my_win_pct - draw_pct)
-            confidence = max(62, min(88, int(round(my_win_pct + (16 if no_draw else 20)))))
-
-            if league not in odds_cache:
-                try:
-                    odds_cache[league] = (get_dropping_odds("all", 5.0) or {}).get("items") or []
-                except Exception:
-                    odds_cache[league] = []
+            # v127: 승률·신뢰도·배당·승리 추천 문구는 근거 없는 계산이라 만들지 않는다.
+            my_win_pct = 0
+            draw_pct = 0
+            opp_win_pct = 0
+            confidence = 0
             odds_note = ""
-            for od in odds_cache[league]:
-                if not isinstance(od, dict):
-                    continue
-                od_text = f"{od.get('home_team', '')} {od.get('away_team', '')} {od.get('match_name', '')}"
-                if _team_matches([team_name, opponent], od_text):
-                    drop_val = od.get("drop_pct", -14.5)
-                    side_val = od.get("side") or ("홈승" if home_away == "홈" else "원정승")
-                    odds_note = f"📉 {side_val} 배당 {drop_val}% 급락 스팀 포착"
-                    break
-            if not odds_note:
-                implied_odds = round(max(1.22, 100.0 / max(40, my_win_pct)), 2)
-                odds_note = f"기준 정배당 {implied_odds:.2f} 안정 흐름"
-
-            if league in ("KOVO_M", "KOVO_W"):
-                ai_pick = f"{team_name} 세트 우세 추천"
-            elif league == "LOL":
-                ai_pick = f"{team_name} 2:0/2:1 승리 추천"
-            elif confidence >= 78:
-                ai_pick = f"{team_name} 핸디캡 승 추천"
-            else:
-                ai_pick = f"{team_name} 승리 추천"
-
-            tactical_tip = str(seed.get("tip") or f"{home_away} 경기 주도권 확보 및 주력 자원 컨디션 우위 활용")
+            ai_pick = ""
+            tactical_tip = ""
 
             cards.append({
                 "team": team_name,
@@ -2628,8 +2566,7 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
                 "tactical_tip": tactical_tip,
             })
 
-        top_card = max(cards, key=lambda c: c["confidence"]) if cards else None
-        top_pick = f"{top_card['ai_pick']} ({top_card['confidence']}%)" if top_card else ""
+        top_pick = ""
         injury_watch_count = sum(1 for c in cards if c["injury_level"] == "주의")
 
         return {
@@ -2638,6 +2575,8 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
             "week_range_kst": week_range_kst,
             "summary": {
                 "team_count": len(cards),
+                "fixture_count": len(cards),
+                "teams_without_fixture": teams_without_fixture,
                 "top_pick": top_pick,
                 "injury_watch_count": injury_watch_count,
             },
