@@ -493,5 +493,30 @@ class WeeklyBriefingLeagueCodeTests(unittest.TestCase):
         self.assertEqual(res["cards"][0]["home_away"], "원정")
 
 
+class HonestScorecardTests(unittest.TestCase):
+    def test_scorecard_has_no_invented_models_or_members(self):
+        src = _read("sportiq_datacenter.py")
+        for fake in ("SportiQ Ensemble v4", "Form-Momentum NN", "데이터장인", "K리그분석가", "\"high_conf_acc\": 76.8"):
+            self.assertNotIn(fake, src)
+        self.assertIn("\"has_records\": False", src)
+
+    def test_daily_datacenter_post_has_no_fake_confidence(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("데이터 정배 우세", src)
+        self.assertNotIn("실시간 브리핑\", 89, 64, 36", src)
+
+    def test_scorecard_endpoint_returns_honest_empty_result(self):
+        import importlib
+        try:
+            dc = importlib.import_module("app.sportiq_datacenter")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+        res = dc.get_scorecard()
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["has_records"])
+        self.assertEqual(res["models"], [])
+        self.assertEqual(res["member_leaderboard"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

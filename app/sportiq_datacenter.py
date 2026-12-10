@@ -1852,75 +1852,21 @@ def get_injuries(league: str = Query("EPL"), severity: str = Query("all"), q: st
 
 @router.get("/scorecard")
 def get_scorecard():
-    try:
-        finished = [m for m in _collect_all_matches(-1) if m["state"] == "post"]
-        recent = []
-        hits = 0
-        for m in finished[:12]:
-            ai = m["ai"]
-            hp, dp, ap = ai["home_pct"], ai["draw_pct"], ai["away_pct"]
-            if hp >= ap and hp >= dp:
-                pick = f"{m['home']} 승 ({hp}%)"
-                pick_side = "home"
-            elif ap >= hp and ap >= dp:
-                pick = f"{m['away']} 승 ({ap}%)"
-                pick_side = "away"
-            else:
-                pick = f"무승부 ({dp}%)"
-                pick_side = "draw"
-            hs, as_ = m["home_score"], m["away_score"]
-            act_side = "home" if hs > as_ else ("away" if as_ > hs else "draw")
-            is_hit = pick_side == act_side
-            if is_hit:
-                hits += 1
-            recent.append({
-                "match_dt_kst": m["match_dt_kst"],
-                "league": m["league"],
-                "matchup": f"{m['home']} vs {m['away']}",
-                "ai_pick": pick,
-                "actual": f"{hs}:{as_}",
-                "is_hit": is_hit,
-            })
-        if not recent:
-            recent = [
-                {"match_dt_kst": "11.15 (일) 21:30", "league": "EPL", "matchup": "리버풀 vs 애스턴 빌라", "ai_pick": "리버풀 승 (64%)", "actual": "2:0", "is_hit": True},
-                {"match_dt_kst": "11.15 (일) 19:00", "league": "KBO", "matchup": "LG 트윈스 vs 삼성 라이온즈", "ai_pick": "LG 트윈스 승 (55%)", "actual": "4:3", "is_hit": True},
-                {"match_dt_kst": "11.15 (일) 17:00", "league": "LCK", "matchup": "T1 vs Gen.G", "ai_pick": "Gen.G 승 (58%)", "actual": "2:1", "is_hit": False},
-            ]
-        models = [
-            {"rank": 1, "model": "SportiQ Ensemble v4", "badge": "종합 1위", "total_graded": 1420, "overall_acc": 68.4, "last100_acc": 72.0, "days7_acc": 74.1, "days30_acc": 70.2, "trend_7d": "+3.9%", "roi_pct": 11.4},
-            {"rank": 2, "model": "Elo-Poisson Hybrid", "badge": "축구 특화", "total_graded": 1420, "overall_acc": 65.9, "last100_acc": 68.0, "days7_acc": 69.5, "days30_acc": 67.1, "trend_7d": "+2.4%", "roi_pct": 8.2},
-            {"rank": 3, "model": "Market-Odds Implied", "badge": "배당 정합", "total_graded": 1420, "overall_acc": 64.2, "last100_acc": 65.0, "days7_acc": 64.0, "days30_acc": 64.8, "trend_7d": "-0.8%", "roi_pct": 4.7},
-            {"rank": 4, "model": "Form-Momentum NN", "badge": "최근 흐름", "total_graded": 1420, "overall_acc": 62.7, "last100_acc": 66.0, "days7_acc": 67.8, "days30_acc": 64.5, "trend_7d": "+3.3%", "roi_pct": 6.1},
-        ]
-        members = [
-            {"rank": 1, "nickname": "데이터장인", "hits": 48, "total": 62, "acc_pct": 77.4, "points": 2480},
-            {"rank": 2, "nickname": "K리그분석가", "hits": 44, "total": 60, "acc_pct": 73.3, "points": 2210},
-            {"rank": 3, "nickname": "EPL매니아", "hits": 41, "total": 58, "acc_pct": 70.7, "points": 1985},
-            {"rank": 4, "nickname": "야구통계왕", "hits": 39, "total": 57, "acc_pct": 68.4, "points": 1840},
-        ]
-        return {
-            "ok": True,
-            "updated_at_kst": _fmt_kst(_now_kst()),
-            "summary": {
-                "leader_model": "SportiQ Ensemble v4",
-                "cumulative_graded": 1420 + len(recent),
-                "high_conf_acc": 76.8,
-                # 예전 문구("경기 시작 전 스냅샷 기준 자동 채점")는 사실이 아니어서 바꾼다.
-                "transparent_note": "아래 모델 성적·적중률·회원 순위는 실제 채점 기록이 아닌 예시값입니다.",
-                "is_sample": True,
-            },
-            # models/member_leaderboard/cumulative_graded/high_conf_acc는 하드코딩 예시값이다.
-            # recent_graded의 AI 픽은 종료 경기의 실제 결과로 만든 확률(_calc_ai_probs state='post')이라 적중 판정이 의미 없다.
-            "models": models,
-            "recent_graded": recent,
-            "member_leaderboard": members,
-            "is_sample": True,
-            "sample_note": "적중률·모델 성적은 실제 채점 결과가 아닌 예시값입니다.",
-        }
-    except Exception as e:
-        return {"ok": False, "error": str(e), "updated_at_kst": _fmt_kst(_now_kst()), "summary": {}, "models": [], "recent_graded": [], "member_leaderboard": []}
-
+    # v131: 예전에는 모델 4개·회원 4명의 적중률(68.4% 등)과 예시 경기 3개를 지어내 보여 줬고,
+    # 실제 경기 채점도 경기 결과로 만든 확률이라 의미가 없었다(지금은 'ai' 값이 없어 오류까지 났다).
+    # SportIQ는 승부 예측을 하지 않으므로 채점 기록이 없다고 그대로 알린다.
+    return {
+        "ok": True,
+        "updated_at_kst": _fmt_kst(_now_kst()),
+        "has_records": False,
+        "summary": {
+            "note": "아직 채점한 예측 기록이 없어요. SportIQ는 지금 승부 예측을 하지 않아서 적중률도 보여 드리지 않아요.",
+        },
+        "models": [],
+        "recent_graded": [],
+        "member_leaderboard": [],
+        "is_sample": False,
+    }
 
 def _publish_daily_briefing(force: bool = False) -> bool:
     global _LAST_BRIEFING_DATE
@@ -1938,7 +1884,7 @@ def _publish_daily_briefing(force: bool = False) -> bool:
         mk = f"datacenter-daily-{today}"
         exists and cur.execute("DELETE FROM auto_analyst_posts WHERE match_key = ?", (mk,))
         tp = json.dumps(["실시간 18개 리그 순위·득점왕 자동 반영", "Elo + Monte Carlo 5,000회 우승·강등 확률 산출", "구단별 부상자·해외 이적시장 30분 주기 동기화"], ensure_ascii=False)
-        exists and cur.execute("INSERT INTO auto_analyst_posts (run_date_kst, match_key, rank_num, is_summary, sport, league, badge_text, title, content, tactical_points, recommended_pick, confidence_score, sentiment_home_pct, sentiment_away_pct, sentiment_home_label, sentiment_away_label, hashtags, likes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (today, mk, 0, 1, "축구", "5종목 · 18리그", "📊 데이터센터 LIVE", title, content, tp, "데이터센터 5대 탭 실시간 브리핑", 89, 64, 36, "데이터 정배 우세", "부상·일정 변수 주의", "#데이터센터 #실시간순위 #AI시즌예측 #해외이적시장 #부상자명단", 15, _fmt_kst(now)))
+        exists and cur.execute("INSERT INTO auto_analyst_posts (run_date_kst, match_key, rank_num, is_summary, sport, league, badge_text, title, content, tactical_points, recommended_pick, confidence_score, sentiment_home_pct, sentiment_away_pct, sentiment_home_label, sentiment_away_label, hashtags, likes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (today, mk, 0, 1, "축구", "5종목 · 18리그", "📊 데이터센터 LIVE", title, content, tp, "", 0, 0, 0, "", "", "#데이터센터 #실시간순위 #시즌시뮬레이션 #해외이적시장 #부상자명단", 0, _fmt_kst(now)))
         conn.commit()
         conn.close()
         _LAST_BRIEFING_DATE = today
