@@ -713,17 +713,19 @@ def parse_kovo_schedule_live(payload: Any, target_ymd: str) -> List[Dict[str, An
         set_parts: List[str] = []
         active_set = 0
         for s_idx in range(1, 6):
-            sv_h = int(it.get(f"hscore{s_idx}") or it.get(f"hset{s_idx}") or 0)
-            sv_a = int(it.get(f"ascore{s_idx}") or it.get(f"aset{s_idx}") or 0)
+            sv_h = int(it.get(f"hscore{s_idx}") or it.get(f"hset{s_idx}") or it.get(f"hs{s_idx}point") or 0)
+            sv_a = int(it.get(f"ascore{s_idx}") or it.get(f"aset{s_idx}") or it.get(f"as{s_idx}point") or 0)
             if sv_h > 0 or sv_a > 0:
                 set_parts.append(f"{s_idx}세트 {sv_h}-{sv_a}")
                 active_set = s_idx
-        res_flag = str(it.get("result") or "").upper()
-        if res_flag in ("W", "L"):
+        # KOVO fills "result" (W/L) for whoever leads as soon as the first set ends, so it is
+        # not an end signal. A game is over when the end time is recorded or a side has 3 sets.
+        ended = bool(str(it.get("getime") or "").strip()) or max(hs, as_) >= 3
+        if ended:
             state, badge = "post", "종료"
         elif hs > 0 or as_ > 0 or active_set > 0:
             state = "in"
-            badge = f"LIVE {active_set or max(1, hs + as_)}세트"
+            badge = f"LIVE {max(active_set, min(5, hs + as_ + 1))}세트"
         else:
             state, badge = "pre", "예정"
         out.append(
