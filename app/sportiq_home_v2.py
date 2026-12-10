@@ -111,12 +111,15 @@ _JS = r"""
     var nav = first && first.closest('nav');
     if (!nav) return;
     var row = first.parentElement;
-    // 사이트의 다른 스타일이 !important를 쓰므로 여기서도 important로 덮는다.
-    if (row && row !== nav) [['max-width','80rem'],['margin-left','auto'],['margin-right','auto'],['padding-left','12px'],['padding-right','12px']].forEach(function(p){ row.style.setProperty(p[0], p[1], 'important'); });
+    // 탭 줄 자체는 다른 스크립트가 폭 100%로 고정하므로, 바깥 nav에 여백을 줘서 위 칸들(80rem)과 맞춘다.
+    var pad = 'max(0px, calc((100% - 80rem) / 2))';
+    nav.style.setProperty('padding-left', pad, 'important');
+    nav.style.setProperty('padding-right', pad, 'important');
+    if (row && row !== nav) { row.style.setProperty('padding-left', '12px', 'important'); row.style.setProperty('padding-right', '12px', 'important'); }
     var sb = nav.querySelector('button[data-tab="shorts"]');
     if (sb && sb.textContent !== '숏폼') sb.textContent = '숏폼';
     Array.prototype.forEach.call(nav.querySelectorAll('a,button'), function(b){
-      if (b.id === 'sqTopTacticalShortsBtn' || /데이터센터/.test(b.textContent || '')) b.style.setProperty('display', 'none', 'important');
+      if (b.id === 'sqTopTacticalShortsBtn' || /데이터센터/.test(b.textContent || '')) { b.setAttribute('data-sq-home-hidden', '1'); b.style.setProperty('display', 'none', 'important'); }
     });
   }
 

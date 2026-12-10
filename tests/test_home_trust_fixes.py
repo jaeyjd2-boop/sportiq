@@ -614,7 +614,10 @@ class HomeTabsTidyTests(unittest.TestCase):
         self.assertIn("tidyTabs();", src)
         self.assertIn("sqTopTacticalShortsBtn", src)
         self.assertIn("/데이터센터/.test", src)
-        self.assertIn("'max-width','80rem'", src)
+        self.assertIn("calc((100% - 80rem) / 2)", src)
+        self.assertIn("data-sq-home-hidden", src)
+        router = _read("sportiq_lounge_router.py")
+        self.assertIn('if (ch.getAttribute("data-sq-home-hidden") === "1") return;', router)
 
 
 if __name__ == "__main__":
