@@ -1092,5 +1092,24 @@ class ShortsDeepLinkNoAutoOpenTests(unittest.TestCase):
         self.assertEqual(html.count("openCreateModalWithMatch(state.deeplinkMatch || state.matches[0]); });"), 2)
 
 
+class EspnBadgeKoreanTests(unittest.TestCase):
+    """ESPN English status text ('Final', '12/10 - 8:00 AM EST') is shown in Korean."""
+
+    def badge(self, state, detail):
+        from app import sportiq_datacenter as dc
+        return dc._espn_state({"type": {"state": state, "shortDetail": detail}})[1]
+
+    def test_final_and_scheduled(self):
+        self.assertEqual(self.badge("post", "Final"), "종료")
+        self.assertEqual(self.badge("post", "Final/OT"), "종료")
+        self.assertEqual(self.badge("pre", "12/10 - 8:00 AM EST"), "예정")
+        self.assertEqual(self.badge("pre", "Thu, December 11th at 7:00 PM EST"), "예정")
+
+    def test_other_text_kept(self):
+        self.assertEqual(self.badge("post", "Postponed"), "Postponed")
+        self.assertEqual(self.badge("in", "3rd 05:12"), "3rd 05:12")
+        self.assertEqual(self.badge("pre", "TBD"), "TBD")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -246,6 +246,13 @@ def _espn_state(status_obj):
         state = "pre"
     badge = st_type.get("shortDetail") or st_type.get("description") or (
         "진행중" if state == "in" else ("종료" if state == "post" else "예정"))
+    badge_l = str(badge).strip().lower()
+    if state == "post" and (badge_l in ("final", "ft", "full time", "ended") or badge_l.startswith("final")):
+        # ESPN English "Final", "Final/OT", "FT" -> Korean. Postponed/Canceled stay as they are.
+        badge = "종료"
+    elif state == "pre" and (re.search(r"\b(AM|PM)\b", str(badge)) or re.match(r"^\d{1,2}/\d{1,2}", str(badge).strip())):
+        # "12/10 - 8:00 AM EST" is US Eastern time; the card already shows the KST kick-off.
+        badge = "예정"
     return state, badge
 
 
