@@ -967,5 +967,22 @@ class DockAboveBottomNavTests(unittest.TestCase):
         self.assertNotIn('dockWrapper.style.setProperty("bottom", "14px", "important");', src)
 
 
+class KoreanLeagueYoutubeChannelsTests(unittest.TestCase):
+    """Home shorts pull the K League, KBL and WKBL official channels; the FC Seoul channel is labelled as a club."""
+
+    def test_channels_listed(self):
+        chans = {c[4]: c for c in lr._OFFICIAL_YT_CHANNELS_V4655}
+        self.assertEqual(chans["UCak5ZEX4BjijJcf7fdppuIQ"][3], "K리그 공식")
+        self.assertEqual(chans["UCoki0B1g_yItdxRWRxe_syg"][3], "KBL 공식")
+        self.assertEqual(chans["UCLyyt15iUOMUQovmJVde1Zg"][3], "WKBL 공식")
+        self.assertEqual(chans["UCXtWUl6qmPtibHVKIXbZlcA"][3], "FC서울 공식")
+        self.assertEqual(len(chans), len(lr._OFFICIAL_YT_CHANNELS_V4655))
+        for c in lr._OFFICIAL_YT_CHANNELS_V4655:
+            self.assertRegex(c[4], r"^UC[A-Za-z0-9_-]{22}$")
+
+    def test_pool_fits_all_channels(self):
+        self.assertGreaterEqual(lr._YT_RSS_POOL_V4655._max_workers, len(lr._OFFICIAL_YT_CHANNELS_V4655))
+
+
 if __name__ == "__main__":
     unittest.main()
