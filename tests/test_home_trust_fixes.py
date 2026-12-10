@@ -717,5 +717,23 @@ class HomeShortsCarouselTests(unittest.TestCase):
         self.assertIn("if (!shortsHold && !document.hidden) shortsStep(1)", src)
 
 
+class NoFakeShortsCountsTests(unittest.TestCase):
+    def test_shorts_counts_are_real_only(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('"likes": max(0, lk_delta),', src)
+        self.assertIn('"votes_a": max(0, va_delta),', src)
+        self.assertIn('"comments": user_cmts[:12],', src)
+        self.assertIn("tot_lk = max(0, lk_d)", src)
+        self.assertNotIn('int(it.get("base_likes") or 50)', src)
+        self.assertNotIn("fire: 38, bolt: 29", src)
+        self.assertNotIn("Number(clip.votes_a || 58)", src)
+
+    def test_top3_box_has_no_3d_shorts_links(self):
+        hub = _read("sportiq_pro_hub.py")
+        self.assertNotIn("sq-card-shorts-btn", hub)
+        self.assertNotIn("실측 매치 투표", hub)
+        self.assertIn("승부 투표하러 가기 →", hub)
+
+
 if __name__ == "__main__":
     unittest.main()
