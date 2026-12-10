@@ -44,7 +44,9 @@ class TacticalShorts3DTests(unittest.TestCase):
         # member-made fixtures so page/sitemap/embed tests have real rows to render.
         with sr._db_conn(write=False) as conn:
             max_before = int(conn.execute("SELECT COALESCE(MAX(id), 0) FROM tactical_shorts").fetchone()[0])
-        sr.seed_daily_ai_shorts()
+        from unittest.mock import patch as _patch
+        with _patch.object(sr, "_load_real_soccer_matches", return_value=[]):
+            sr.seed_daily_ai_shorts()  # curated fallback set only, deterministic
         with sr._db_conn(write=True) as conn:
             conn.execute(
                 "UPDATE tactical_shorts SET is_ai_seed = 0, author = '테스트회원' || id WHERE id > ?",
