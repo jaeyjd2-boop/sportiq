@@ -11294,8 +11294,8 @@ _FRONTEND_V22_JS = r'''
         }
         tabBar.style.display = "flex";
         var tabs = [
-          { k: "quiz", lbl: "🎯 +15P 예측 퀴즈" },
-          { k: "var", lbl: "⚖️ VAR 밸런스 투표" },
+          { k: "quiz", lbl: "🎯 퀴즈" },
+          { k: "var", lbl: "⚖️ 팬 투표" },
           { k: "comment", lbl: "⏱️ 타임스탬프 한줄평" }
         ];
         if (tabBar.getAttribute("data-sq-sig") !== _v43ShortsActiveWidget) {
@@ -15982,7 +15982,7 @@ _FRONTEND_V22_JS = r'''
     speed: 1.0,
     secElapsed: 0.0,
     durationSec: 20,
-    subTab: "quiz",
+    subTab: "var",
     updatedAtKst: "",
     cycleMinutes: 30,
     ytCount: 0,
@@ -16337,9 +16337,9 @@ _FRONTEND_V22_JS = r'''
     }
     var cmts = (clip && Array.isArray(clip.comments)) ? clip.comments : [];
     var fallbackSteps = [
-      { stage: "① 매치 하이라이트", headline: (clip && clip.title) || "실시간 전술 브리핑", detail: (clip && clip.kicker) || "" },
-      { stage: "② 핵심 전술 포인트", headline: (clip && clip.subtitle) || "공간 점유 및 전환 타이밍 분석", detail: cmts[0] ? cmts[0].text : "전광판 · 공식 채널 데이터 연동" },
-      { stage: "③ 승부처 팬 투표", headline: (clip && clip.var_q) || "승부를 가른 결정적 변수", detail: ((clip && clip.var_a) || "전술 우세") + " vs " + ((clip && clip.var_b) || "개인 기량") }
+      { stage: "① 영상", headline: (clip && clip.title) || "공식 하이라이트", detail: (clip && clip.kicker) || "" },
+      { stage: "② 정보", headline: (clip && clip.subtitle) || ((clip && clip.channel_name) || "공식 채널"), detail: cmts[0] ? cmts[0].text : ((clip && clip.channel_name) || "") },
+      { stage: "③ 팬 투표", headline: (clip && clip.var_q) || "이 영상, 어떠셨나요?", detail: ((clip && clip.var_a) || "볼 만해요") + " vs " + ((clip && clip.var_b) || "그저 그래요") }
     ];
     return { idx: cutIdx, stage: fallbackSteps[cutIdx].stage, headline: fallbackSteps[cutIdx].headline, detail: fallbackSteps[cutIdx].detail };
   }
@@ -16510,7 +16510,7 @@ _FRONTEND_V22_JS = r'''
           "<span style='font-size:10px;font-weight:800;color:#fde68a;flex-shrink:0;'>" + escHtmlShortsV55(clip.time_badge || "NEW") + "</span>" +
           "</div>";
       }
-      var statChipsArrV60 = Array.isArray(clip.key_stats) && clip.key_stats.length ? clip.key_stats : [clip.league || "실시간", clip.time_badge || "최신", clip.source_type === "youtube_rss" ? "공식 영상" : "전술 보드"];
+      var statChipsArrV60 = Array.isArray(clip.key_stats) && clip.key_stats.length ? clip.key_stats : [clip.league || "실시간", clip.time_badge || "최신", clip.source_type === "youtube_rss" ? "공식 영상" : "경기 기록"];
       var statChipsHtmlV60 = "<div style='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px;'>" +
         statChipsArrV60.slice(0, 3).map(function (stTxt) {
           return "<span style='font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(14,165,233,0.16);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;'>" + escHtmlShortsV55(stTxt) + "</span>";
@@ -16521,7 +16521,7 @@ _FRONTEND_V22_JS = r'''
           var w = secNowV60 <= b[0] ? 0 : (secNowV60 >= b[1] ? 100 : ((secNowV60 - b[0]) / (b[1] - b[0])) * 100);
           return "<div style='height:3.5px;border-radius:999px;background:rgba(255,255,255,0.2);overflow:hidden;'><div id='sqV60Seg" + bi + "' style='height:100%;width:" + w.toFixed(1) + "%;background:linear-gradient(90deg,#34d399,#38bdf8);transition:width .35s linear;'></div></div>";
         }).join("") + "</div>";
-      var cutLabelsV60 = ["① 상황", "② 전술", "③ 결론"];
+      var cutLabelsV60 = ["① 경기", "② 기록", "③ 투표"];
       var cutPillsHtmlV60 = "<div style='display:flex;gap:4px;margin-top:5px;'>" +
         cutLabelsV60.map(function (cl, ci) {
           var actC = ci === cutInitV60.idx;
@@ -16651,24 +16651,16 @@ _FRONTEND_V22_JS = r'''
       "    <div class='sq-v43-shorts-playlist' style='margin-bottom:12px;'>" + playlistCardsHtml + "</div>",
 
       "    <div id='sqShortsInteractiveTabsV43'>",
-      "      <button type='button' class='sq-v42-subpill" + (_sqShortsStateV4655.subTab === "quiz" ? " active" : "") + "' data-sq-v55-subtab='quiz'>🎯 +15P 예측 퀴즈</button>",
-      "      <button type='button' class='sq-v42-subpill" + (_sqShortsStateV4655.subTab === "var" ? " active" : "") + "' data-sq-v55-subtab='var'>⚖️ VAR 밸런스 투표</button>",
+      "      <button type='button' class='sq-v42-subpill" + (_sqShortsStateV4655.subTab === "var" ? " active" : "") + "' data-sq-v55-subtab='var'>⚖️ 팬 투표</button>",
       "      <button type='button' class='sq-v42-subpill" + (_sqShortsStateV4655.subTab === "comment" ? " active" : "") + "' data-sq-v55-subtab='comment'>⏱️ 타임스탬프 한줄평</button>",
       "    </div>",
 
-      "    <div data-sq-v43-shorts-panel='quiz' style='display:" + (_sqShortsStateV4655.subTab === "quiz" ? "block" : "none") + ";background:#0f172a;border:1px solid #1e293b;border-radius:13px;padding:12px;margin-top:8px;'>",
-      "      <div style='font-size:13px;font-weight:800;color:#6ee7b7;margin-bottom:6px;'>🎯 다음 장면 맞히기 미니 예측 퀴즈 (+15P 포인트 보상)</div>",
-      "      <div style='font-size:12px;color:#cbd5e1;margin-bottom:9px;'>" + escHtmlShortsV55(clip.quiz_q || "이 경기 핵심 전술 승부처 결과는?") + "</div>",
-      "      <div style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;'>" + quizChoicesHtml + "</div>",
-      (quizAnsDone != null ? "<div style='margin-top:8px;font-size:11.5px;color:#a7f3d0;'>✅ 참여 완료! 정답 포인트 검증 및 해설이 반영되었습니다.</div>" : ""),
-      "    </div>",
-
       "    <div data-sq-v43-shorts-panel='var' style='display:" + (_sqShortsStateV4655.subTab === "var" ? "block" : "none") + ";background:#0f172a;border:1px solid #1e293b;border-radius:13px;padding:12px;margin-top:8px;'>",
-      "      <div style='font-size:13px;font-weight:800;color:#93c5fd;margin-bottom:6px;'>⚖️ 실시간 명장면 / 승부처 팬 밸런스 투표 (" + vTot + "표 참여)</div>",
-      "      <div style='font-size:12px;color:#cbd5e1;margin-bottom:9px;'>" + escHtmlShortsV55(clip.var_q || "이 장면의 결정적 승부 요인은?") + "</div>",
+      "      <div style='font-size:13px;font-weight:800;color:#93c5fd;margin-bottom:6px;'>⚖️ 팬 투표 (" + vTot + "표)</div>",
+      "      <div style='font-size:12px;color:#cbd5e1;margin-bottom:9px;'>" + escHtmlShortsV55(clip.var_q || "이 영상, 어떠셨나요?") + "</div>",
       "      <div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px;'>",
-      "        <button type='button' class='sq-v55-pill" + (_sqShortsStateV4655.varPicked[clip.id] === "A" ? " active" : "") + "' data-sq-v55-var='A' style='justify-content:center;padding:8px;'>A. " + escHtmlShortsV55(clip.var_a || "전술 완성도 우위") + " (" + pctA + "%)</button>",
-      "        <button type='button' class='sq-v55-pill" + (_sqShortsStateV4655.varPicked[clip.id] === "B" ? " active-sky" : "") + "' data-sq-v55-var='B' style='justify-content:center;padding:8px;'>B. " + escHtmlShortsV55(clip.var_b || "상대 수비 전환 변수") + " (" + pctB + "%)</button>",
+      "        <button type='button' class='sq-v55-pill" + (_sqShortsStateV4655.varPicked[clip.id] === "A" ? " active" : "") + "' data-sq-v55-var='A' style='justify-content:center;padding:8px;'>A. " + escHtmlShortsV55(clip.var_a || "볼 만해요") + " (" + pctA + "%)</button>",
+      "        <button type='button' class='sq-v55-pill" + (_sqShortsStateV4655.varPicked[clip.id] === "B" ? " active-sky" : "") + "' data-sq-v55-var='B' style='justify-content:center;padding:8px;'>B. " + escHtmlShortsV55(clip.var_b || "그저 그래요") + " (" + pctB + "%)</button>",
       "      </div>",
       "      <div style='height:7px;border-radius:999px;background:#020617;overflow:hidden;display:flex;'>",
       "        <div style='width:" + pctA + "%;background:#10b981;'></div><div style='width:" + pctB + "%;background:#38bdf8;'></div>",
@@ -16810,7 +16802,7 @@ _FRONTEND_V22_JS = r'''
     });
     host.querySelectorAll("[data-sq-v55-subtab]").forEach(function (tb) {
       tb.onclick = function () {
-        _sqShortsStateV4655.subTab = tb.getAttribute("data-sq-v55-subtab") || "quiz";
+        _sqShortsStateV4655.subTab = tb.getAttribute("data-sq-v55-subtab") || "var";
         renderAutoShortsStudioV4655();
       };
     });
@@ -35075,8 +35067,8 @@ _OFFICIAL_YT_CHANNELS_V4655: Tuple[Tuple[str, str, str, str, str], ...] = (
     ("KLEAGUE", "soccer", "⚽ 축구 TACTICAL", "FC 서울 · K리그 공식", "UCXtWUl6qmPtibHVKIXbZlcA"),
     ("NBA", "basketball", "🏀 농구 NBA", "NBA 공식", "UCWJ2lWNubArHWmf3FIHbfcQ"),
     ("NHL", "hockey", "🏒 하키 NHL", "NHL 공식", "UCqFMzb-4AUf6WAIbl132QKA"),
-    ("MLB", "baseball", "⚾ 야구 PITCH TUNNEL", "MLB 공식", "UCoLrcjPV5PbUrUyXq5mjc_A"),
-    ("KBO", "baseball", "⚾ 야구 PITCH TUNNEL", "KBO 공식", "UCoVz66yWHzVsXAFG8WhJK9g"),
+    ("MLB", "baseball", "⚾ 야구", "MLB 공식", "UCoLrcjPV5PbUrUyXq5mjc_A"),
+    ("KBO", "baseball", "⚾ 야구", "KBO 공식", "UCoVz66yWHzVsXAFG8WhJK9g"),
     ("ESPN", "auto", "🔥 글로벌 스포츠", "ESPN 공식", "UCiWLfSweyRNmLpgEHekhoAg"),
 )
 
@@ -35189,7 +35181,7 @@ def _classify_yt_sport_v4655(default_sport: str, title: str, desc: str = "") -> 
             "soccer": "⚽ 축구 TACTICAL",
             "basketball": "🏀 농구 NBA",
             "hockey": "🏒 하키 NHL",
-            "baseball": "⚾ 야구 PITCH TUNNEL",
+            "baseball": "⚾ 야구",
         }
         return (default_sport, badge_map[default_sport])
     blob = f"{title} {desc}"
@@ -35198,7 +35190,7 @@ def _classify_yt_sport_v4655(default_sport: str, title: str, desc: str = "") -> 
     if _RE_NHL_V4627.search(blob):
         return ("hockey", "🏒 하키 NHL")
     if _RE_MLB_V4627.search(blob):
-        return ("baseball", "⚾ 야구 PITCH TUNNEL")
+        return ("baseball", "⚾ 야구")
     return ("soccer", "⚽ 축구 TACTICAL")
 
 
@@ -35234,42 +35226,23 @@ def _localize_yt_title_ko_v4655(raw_title: str, sport: str, ch_label: str) -> st
 
 
 def _default_quiz_and_var_for_sport_v4655(sport: str, title_ko: str, home_ko: str = "", away_ko: str = "") -> Dict[str, Any]:
-    h_lbl = home_ko or "홈 주전 라인"
-    a_lbl = away_ko or "원정 카운터 라인"
-    if sport == "basketball":
+    # No invented "00:14 scene" quizzes: clips carry no quiz, only an honest fan vote.
+    if home_ko and away_ko:
         return {
-            "quiz_q": f"00:14 클러치 스페이싱 전개 직후 결정적 득점 패턴은?",
-            "quiz_opts": ["1. 코너 3점 킥아웃 적중", "2. 림어택 앤드원 돌파", "3. 하이포스트 플로터"],
-            "quiz_ans": 0,
-            "var_q": f"이 장면에서 승부를 가른 핵심 전술 요인은?",
-            "var_a": f"{h_lbl} 외곽 스페이싱·볼 무브먼트",
-            "var_b": f"{a_lbl} 스위치 디펜스 미스매치",
-        }
-    if sport == "hockey":
-        return {
-            "quiz_q": f"00:14 블루라인 진입 직후 파워플레이 마무리 방식은?",
-            "quiz_opts": ["1. 원타이머 슬랩샷 득점", "2. 골문 앞 디플렉션", "3. 백핸드 랩어라운드"],
-            "quiz_ans": 0,
-            "var_q": f"이 득점 찬스의 결정적 원동력은?",
-            "var_a": f"{h_lbl} 패스 속도·원타이머 각도",
-            "var_b": f"{a_lbl} 페널티킬 박스 간격 균열",
-        }
-    if sport == "baseball":
-        return {
-            "quiz_q": f"00:14 볼카운트 승부처에서 타자 타이밍을 뺏은 결정구는?",
-            "quiz_opts": ["1. 하이패스트볼 삼진", "2. 떨어지는 스플리터", "3. 몸쪽 보더라인 슬라이더"],
-            "quiz_ans": 1,
-            "var_q": f"이 승부처 결과를 만든 핵심 요인은?",
-            "var_a": f"{h_lbl} 피치터널 볼배합 완성도",
-            "var_b": f"{a_lbl} 노림수 수싸움 타이밍",
+            "quiz_q": "",
+            "quiz_opts": [],
+            "quiz_ans": -1,
+            "var_q": "이 경기, 어느 팀을 응원하나요?",
+            "var_a": home_ko,
+            "var_b": away_ko,
         }
     return {
-        "quiz_q": f"00:14 하프스페이스 전진 패스 직후 이어진 결정적 장면은?",
-        "quiz_opts": ["1. 파포스트 감아차기 슈팅", "2. 컷백 원터치 마무리", "3. 박스 침투 반칙 유도"],
-        "quiz_ans": 0,
-        "var_q": f"이 장면의 승부처를 지배한 결정적 요인은?",
-        "var_a": f"{h_lbl} 전방 압박·하프스페이스 침투",
-        "var_b": f"{a_lbl} 수비 라인 배후 공간 전환",
+        "quiz_q": "",
+        "quiz_opts": [],
+        "quiz_ans": -1,
+        "var_q": "이 영상, 어떠셨나요?",
+        "var_a": "볼 만해요",
+        "var_b": "그저 그래요",
     }
 
 
@@ -35335,7 +35308,7 @@ def _fetch_single_yt_channel_rss_v4655(ch_tuple: Tuple[str, str, str, str, str])
             is_short_url = ("/shorts/" in link_href) or ("#shorts" in raw_tit.lower())
             yt_url = f"https://www.youtube.com/shorts/{vid}" if is_short_url else f"https://www.youtube.com/watch?v={vid}"
             view_str = f" · 조회수 {views_cnt:,}회" if views_cnt > 0 else ""
-            sub_ko = f"📺 {ch_label} 공식 업로드 ({pub_badge} KST){view_str} · 9:16 전술보드 & 실영상 연동"
+            sub_ko = f"📺 {ch_label} 공식 업로드 ({pub_badge} KST){view_str}"
             base_likes = min(420, max(78, int(stars_cnt // 12) if stars_cnt > 0 else int(92 + (views_cnt // 1800))))
             qv = _default_quiz_and_var_for_sport_v4655(sp_key, tit_ko)
             cid = f"yt55_{vid}"
@@ -35372,10 +35345,6 @@ def _fetch_single_yt_channel_rss_v4655(ch_tuple: Tuple[str, str, str, str, str])
                 "var_q": qv["var_q"],
                 "var_a": qv["var_a"],
                 "var_b": qv["var_b"],
-                "seed_comments": [
-                    {"ts": "00:04", "author": "하이라이트봇", "text": f"{ch_label} 최신 업로드 명장면 자동 연동 완료!"},
-                    {"ts": "00:12", "author": "전술스카우터", "text": "전환 속도와 공간 창출 움직임이 돋보이는 장면입니다."},
-                ],
             })
     except Exception:
         return []
@@ -35440,10 +35409,10 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
     clips: List[Dict[str, Any]] = []
 
     badge_by_sport = {
-        "soccer": "⚽ 축구 TACTICAL",
-        "basketball": "🏀 농구 NBA",
-        "hockey": "🏒 하키 NHL",
-        "baseball": "⚾ 야구 PITCH TUNNEL",
+        "soccer": "⚽ 축구",
+        "basketball": "🏀 농구",
+        "hockey": "🏒 하키",
+        "baseball": "⚾ 야구",
     }
 
     for idx_s, (_, off_i, m) in enumerate(scored):
@@ -35470,20 +35439,20 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
         venue_ko = str(m.get("venue") or "").strip()
 
         if st == "in":
-            title_ko = f"[🔴 실시간 {stat_txt or 'LIVE'}] {h_ko} {hs}:{as_} {a_ko} — 라이브 승부처 전술 보드"
-            sub_ko = f"{lg_disp} 실시간 진행 중" + (f" ({per_det})" if per_det else "") + " · 공수 전환 간격 및 핵심 매치업 실시간 브리핑"
+            title_ko = f"[🔴 진행 중 {stat_txt}] {h_ko} {hs}:{as_} {a_ko}" if stat_txt else f"[🔴 진행 중] {h_ko} {hs}:{as_} {a_ko}"
+            sub_ko = f"{lg_disp} 진행 중" + (f" ({per_det})" if per_det else "") + (f" · {venue_ko}" if venue_ko else "")
             time_badge = f"🔴 {stat_txt or 'LIVE'}"
             sort_ts = now_ep + 300 - idx_s * 10
         elif st == "post":
             day_tag = "오늘 종료" if off_i == 0 else "어제 종료"
-            title_ko = f"[{day_tag} 전술복기] {h_ko} {hs}:{as_} {a_ko} — 승부 가른 결정적 장면"
-            sub_ko = f"{lg_disp} 공식 스코어 반영" + (f" · {per_det}" if per_det else "") + " · 득점 구간 포메이션 움직임 집중 분석"
+            title_ko = f"[{day_tag}] {h_ko} {hs}:{as_} {a_ko} 경기 결과"
+            sub_ko = f"{lg_disp} 공식 스코어" + (f" · {per_det}" if per_det else "") + (f" · {venue_ko}" if venue_ko else "")
             time_badge = f"종료 {hs}:{as_}"
             sort_ts = now_ep - (120 if off_i == 0 else 7200) - idx_s * 45
         else:
             kick_t = str(m.get("time_kst") or m.get("kickoff_time") or dt_lbl).strip()
-            title_ko = f"[오늘 {kick_t} 빅매치] {h_ko} vs {a_ko} — 9:16 AI 전술 시뮬레이션"
-            sub_ko = f"{lg_disp}" + (f" · {venue_ko}" if venue_ko else "") + " · 초반 압박 라인 및 승부처 공간 공략 프리뷰"
+            title_ko = f"[오늘 {kick_t}] {h_ko} vs {a_ko} 경기 예정"
+            sub_ko = f"{lg_disp}" + (f" · {venue_ko}" if venue_ko else "") + " · 하이라이트는 경기 후 공식 채널에서"
             time_badge = f"예정 {kick_t}"
             sort_ts = now_ep - 1800 - idx_s * 45
 
@@ -35491,7 +35460,7 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
         matched_vid = ""
         matched_yt_url = f"https://www.youtube.com/results?search_query={urllib.parse.quote(f'{h_ko} {a_ko} 하이라이트 {lg_disp}')}"
         matched_thumb = ""
-        matched_ch = f"{lg_disp} 공식 하이라이트 검색"
+        matched_ch = f"{lg_disp} 하이라이트 검색"
         for yc in yt_clips:
             if yc.get("sport") == sp_raw and (h_ko in yc.get("title", "") or a_ko in yc.get("title", "")):
                 matched_vid = str(yc.get("video_id") or "")
@@ -35517,29 +35486,22 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
             _stat_chips_v60 = [
                 f"일정 {time_badge}",
                 venue_ko if venue_ko else lg_disp,
-                "AI 전술 시뮬레이션",
             ]
-        _tac_focus_v60 = {
-            "basketball": "볼핸들러 픽앤롤 후 코너 3점·림 어택 이지선다",
-            "soccer": "측면 하프스페이스 침투 및 페널티박스 컷백 패턴",
-            "hockey": "블루라인 크로스 패스 후 슬롯 원타이머 마무리",
-            "baseball": "하이패스트볼·스플리터 동일 릴리스 피치터널 공략",
-        }.get(sp_raw, "중원 압박 전환과 결정적 공간 침투 패턴")
         _storyboard_v60 = [
             {
-                "stage": "① 상황 브리핑",
+                "stage": "① 경기",
                 "headline": f"{h_ko} {hs}:{as_} {a_ko} ({time_badge})" if st in ("in", "post") else f"{h_ko} vs {a_ko} ({time_badge})",
-                "detail": f"{lg_disp}" + (f" · {venue_ko}" if venue_ko else "") + " 실경기 전광판 데이터 자동 연동",
+                "detail": f"{lg_disp}" + (f" · {venue_ko}" if venue_ko else ""),
             },
             {
-                "stage": "② 핵심 전술",
-                "headline": _tac_focus_v60,
-                "detail": " · ".join([x for x in _stat_chips_v60 if x][:3]),
+                "stage": "② 기록",
+                "headline": " · ".join([x for x in _stat_chips_v60 if x][:3]),
+                "detail": "공식 스코어보드 기준",
             },
             {
-                "stage": "③ 승부처 결론",
+                "stage": "③ 팬 투표",
                 "headline": qv["var_q"],
-                "detail": f"팬 투표 참여: {qv['var_a']} vs {qv['var_b']} (하단 바로 투표 가능)",
+                "detail": f"{qv['var_a']} vs {qv['var_b']} (아래에서 투표)",
             },
         ]
         clips.append({
@@ -35548,7 +35510,7 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
             "sport": sp_raw,
             "league": lg_disp,
             "badge": badge_by_sport.get(sp_raw, "⚽ 축구 TACTICAL"),
-            "kicker": f"당일 실경기 전술 연동 · {lg_disp}",
+            "kicker": f"오늘 경기 · {lg_disp}",
             "channel_name": matched_ch,
             "title": title_ko,
             "subtitle": sub_ko,
@@ -35585,45 +35547,6 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
             "var_q": qv["var_q"],
             "var_a": qv["var_a"],
             "var_b": qv["var_b"],
-            "seed_comments": [
-                {"ts": "00:05", "author": "AI전술보드", "text": f"{h_ko} vs {a_ko} 실경기 전광판 데이터 자동 연동 브리핑입니다."},
-                {"ts": "00:13", "author": "데이터분석러", "text": f"{lg_disp} 핵심 공간 점유와 전환 타이밍이 승부처네요!"},
-            ],
-        })
-
-    # Ensure baseball tab is never empty during winter offseason even if RSS hasn't returned yet
-    if per_sport_cnt.get("baseball", 0) == 0 and not any(c.get("sport") == "baseball" for c in yt_clips):
-        today_tag = now_k.strftime("%m.%d")
-        cid_bb = "mt55_bb_" + now_k.strftime("%Y%m%d")
-        qv_bb = _default_quiz_and_var_for_sport_v4655("baseball", "스토브리그 피치터널 분석", "KBO·MLB 선발진", "중심타선")
-        clips.append({
-            "id": cid_bb,
-            "source_type": "match_tactical",
-            "sport": "baseball",
-            "league": "KBO · MLB",
-            "badge": "⚾ 야구 PITCH TUNNEL",
-            "kicker": f"{today_tag} 세이버메트릭스 브리핑 · KBO/MLB",
-            "channel_name": "KBO · MLB 공식 하이라이트",
-            "title": f"[{today_tag} 투타 브리핑] 하이패스트볼-스플리터 피치터널 회전수 & 헛스윙률 분석",
-            "subtitle": "초구 스트라이크 선점 이후 결정구 터널링 궤적 및 좌우 타자 상대 승부처 시뮬레이션",
-            "video_id": "",
-            "youtube_url": "https://www.youtube.com/results?search_query=KBO+MLB+%ED%95%98%EC%9D%B4%EB%9D%BC%EC%9D%B4%ED%8A%B8",
-            "thumb_url": "",
-            "time_badge": today_tag,
-            "sort_ts": float(now_ep - 3600),
-            "base_likes": 112,
-            "base_votes_a": 64,
-            "base_votes_b": 41,
-            "base_emojis": {"fire": 31, "bolt": 24, "brain": 29, "wow": 17, "clap": 22},
-            "quiz_q": qv_bb["quiz_q"],
-            "quiz_opts": qv_bb["quiz_opts"],
-            "quiz_ans": qv_bb["quiz_ans"],
-            "var_q": qv_bb["var_q"],
-            "var_a": qv_bb["var_a"],
-            "var_b": qv_bb["var_b"],
-            "seed_comments": [
-                {"ts": "00:05", "author": "세이버랩", "text": "릴리스 포인트 일정할 때 하이패스트볼-스플리터 조합은 공략이 정말 어렵죠."},
-            ],
         })
 
     return clips
@@ -36015,6 +35938,8 @@ def _handle_auto_shorts_action_sync_v4655(payload: _AutoShortsActionPayloadV4655
                 return ({"ok": True, "side": side, "votes_a": tot_a, "votes_b": tot_b, "message": f"⚖️ 밸런스 투표({side}안)가 실시간 반영되었습니다!"}, touched)
 
             if act == "quiz":
+                # Quizzes were invented scenes with a fixed answer; no points for them anymore.
+                return ({"ok": False, "message": "이 영상에는 퀴즈가 없어요."}, touched)
                 c_idx = max(0, min(2, int(payload.choice_idx or 0)))
                 act_k = f"quiz:{cid}:{ak}"
                 prev = conn.execute("SELECT rewarded FROM auto_shorts_user_acts_v4655 WHERE act_key = ?", (act_k,)).fetchone()
