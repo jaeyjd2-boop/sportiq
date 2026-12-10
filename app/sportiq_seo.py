@@ -1215,7 +1215,12 @@ def _rss_pick_items(pub_rfc_xml: str, limit: int = 15) -> List[str]:
             if not qp.is_indexable_pick(p):
                 continue
             st = str(p.get("settlement_status") or "pending").strip().lower()
-            prefix = "[실측 적중] " if st == "hit" else ""
+            try:
+                from app import sportiq_pick_ledger as _pl
+                _verified = _pl.is_verifiable_pick(p.get("created_at"), p.get("kickoff_at"))
+            except Exception:
+                _verified = False
+            prefix = "[실측 적중] " if (st == "hit" and _verified) else ""
             raw_title = re.sub(r"분석", "정리", str(p.get("headline") or p.get("match_label") or "").strip())
             lg_name = qp.ALLOWED_LEAGUES.get(str(p.get("league") or ""), str(p.get("league") or ""))
             raw_desc = re.sub(

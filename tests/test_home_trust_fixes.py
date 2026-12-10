@@ -1039,5 +1039,28 @@ class HomeOfficialShortsRowTests(unittest.TestCase):
         self.assertIn("escHtmlShortsV55(it.title)", body)
 
 
+class VerifiedPicksNeedKickoffTests(unittest.TestCase):
+    """'실측 적중' is only claimed for picks posted before a recorded kick-off."""
+
+    def test_rules(self):
+        from app import sportiq_pick_ledger as pl
+        self.assertTrue(pl.is_verifiable_pick("2026-11-29T15:05:40+09:00", "2026-11-29T16:30:00+09:00"))
+        self.assertFalse(pl.is_verifiable_pick("2026-11-30T12:39:00+09:00", ""))
+        self.assertFalse(pl.is_verifiable_pick("2026-11-30T12:39:00+09:00", None))
+        self.assertFalse(pl.is_verifiable_pick("2026-11-29T17:00:00+09:00", "2026-11-29T16:30:00+09:00"))
+        self.assertTrue(pl.has_recorded_kickoff("2026-11-29T16:30:00+09:00"))
+        self.assertFalse(pl.has_recorded_kickoff(""))
+
+    def test_home_chip_and_feed_use_rule(self):
+        hub = _read("sportiq_pro_hub.py")
+        self.assertIn('if not pl.is_verifiable_pick(p.get("created_at"), p.get("kickoff_at")):', hub)
+        seo = _read("sportiq_seo.py")
+        self.assertIn('prefix = "[실측 적중] " if (st == "hit" and _verified) else ""', seo)
+
+    def test_stats_skip_picks_without_kickoff(self):
+        src = _read("sportiq_pick_ledger.py")
+        self.assertEqual(src.count('if st in ("hit", "miss") and not has_recorded_kickoff(r.get("kickoff_at")):'), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
