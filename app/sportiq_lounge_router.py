@@ -18438,12 +18438,9 @@ CREATE TABLE IF NOT EXISTS global_match_rankings (
     buzz_score INTEGER NOT NULL DEFAULT 80,
     rank_change TEXT NOT NULL DEFAULT '-'
 );
-INSERT OR IGNORE INTO global_match_rankings(match_key, sport, league, league_color, matchup, schedule_venue, votes, buzz_score, rank_change) VALUES
-('epl-liv-mun', 'football', 'EPL', '#38003c', '리버풀 vs 맨체스터 유나이티드', '11.22 · 안필드 노스웨스트 더비', 2840, 99, '-'), ('unl-esp-eng', 'football', '네이션스리그 A', '#003399', '스페인 vs 잉글랜드', '11.16 · 매치데이 6 빅매치', 2610, 97, '▲1'),
-('ucl-ars-bvb', 'football', '챔피언스리그', '#0e1e5b', '아스널 vs 보루시아 도르트문트', '11.25 · 매치데이 5', 2390, 95, '▲2'), ('nba-bos-dal', 'basketball', 'NBA', '#c9082a', '보스턴 셀틱스 vs 댈러스 매버릭스', '11.16 · TD 가든', 2150, 93, '▼1'), ('epl-new-ars', 'football', 'EPL', '#38003c', '뉴캐슬 유나이티드 vs 아스널', '11.21 · 세인트 제임스 파크', 1980, 91, '▲1'),
-('nba-phx-lal', 'basketball', 'NBA', '#c9082a', '피닉스 선즈 vs LA 레이커스', '11.16 · 서부 라이벌전', 1840, 89, '-'), ('laliga-bar-vil', 'football', '라리가', '#ee8707', 'FC 바르셀로나 vs 비야레알', '11.22 · 스포티파이 캄 노우', 1690, 87, 'NEW'), ('nfl-det-ne', 'nfl', 'NFL', '#013369', '디트로이트 라이온스 vs 뉴잉글랜드 패트리어츠', '11.15 · 뮌헨 인터내셔널 게임', 1540, 85, '▲2'),
-('laliga-rma-cel', 'football', '라리가', '#ee8707', '레알 마드리드 vs 셀타 비고', '11.22 · 산티아고 베르나베우', 1420, 83, '▼1'), ('nba-den-phx', 'basketball', 'NBA', '#c9082a', '덴버 너기츠 vs 피닉스 선즈', '11.17 · 볼 아레나', 1290, 81, 'NEW');
-UPDATE global_match_rankings SET votes = 2980 WHERE match_key = 'epl-liv-mun' AND votes < 2980; INSERT OR IGNORE INTO global_match_rankings(match_key, sport, league, league_color, matchup, schedule_venue, votes, buzz_score, rank_change) VALUES ('apbc-kor-jpn', 'baseball', 'APBC 야구 결승', '#0047a0', '대한민국 vs 일본', '11.15 · 도쿄돔 결승 한일전', 2890, 98, 'HOT'), ('nhl-fla-edm', 'hockey', 'NHL 하키', '#0284c7', '플로리다 팬서스 vs 에드먼턴 오일러스', '11.17 · 스탠리컵 리매치', 2040, 92, 'NEW'), ('nhl-chi-tor', 'hockey', 'NHL 하키', '#0284c7', '시카고 블랙호크스 vs 토론토 메이플리프스', '11.17 · 오리지널 6 매치', 1760, 88, 'NEW'), ('apbc-tpe-aus', 'baseball', 'APBC 야구', '#0047a0', '대만 vs 호주', '11.15 · 도쿄돔 3·4위 결정전', 1610, 86, 'NEW'), ('seriea-ata-int', 'football', '세리에A', '#008fd7', '아탈란타 vs 인터 밀란', '11.22 · 베르가모 상위권 격돌', 1480, 84, 'NEW'), ('nhl-nyr-mtl', 'hockey', 'NHL 하키', '#0284c7', '뉴욕 레인저스 vs 몬트리올 캐나디언스', '11.16 · 매디슨 스퀘어 가든', 1360, 82, 'NEW'), ('lidom-lic-esc', 'baseball', 'LIDOM 야구', '#0047a0', '티그레스 델 리세이 vs 에스코히도', '11.15 · 도미니카 윈터리그 더비', 1210, 79, 'NEW'), ('ucl-lil-bay', 'football', '챔피언스리그', '#0e1e5b', '릴 OSC vs 바이에른 뮌헨', '11.25 · 매치데이 5', 1150, 78, '▲1'), ('nhl-tbl-edm', 'hockey', 'NHL 하키', '#0284c7', '탬파베이 라이트닝 vs 에드먼턴 오일러스', '11.19 · 아말리 아레나', 1090, 77, 'NEW'), ('abl-ade-bri', 'baseball', 'ABL 프로야구', '#0047a0', '애들레이드 자이언츠 vs 브리즈번 밴디츠', '11.20 · 호주리그 개막전', 1020, 76, 'NEW');            """
+-- Rankings are filled by the autonomous scheduler with real upcoming games at 0 votes;
+-- no invented starter matches or vote counts here.
+"""
             )
             row = conn.execute("SELECT COUNT(*) AS cnt FROM daily_hashtags").fetchone()
             if row["cnt"] == 0:
@@ -23549,20 +23546,21 @@ class MatchFanVoteIn(BaseModel):
     client_points: Optional[int] = 120
 
 
-def _seed_fan_vote_baseline_v32(match_key: str, has_draw: bool, hp: int, dp: int, ap: int) -> Tuple[int, int, int]:
-    h_val = 2166136261
-    for ch in match_key.encode("utf-8", errors="ignore"):
-        h_val ^= ch
-        h_val = (h_val * 16777619) & 0xFFFFFFFF
-    total_base = 24 + (h_val % 33)  # 24 ~ 56 initial fan votes
-    hp_c = max(8, min(88, int(hp or 45)))
-    dp_c = max(8, min(45, int(dp or 24))) if has_draw else 0
-    ap_c = max(8, 100 - hp_c - dp_c)
-    s = max(1, hp_c + dp_c + ap_c)
-    hv = max(2, int(round(total_base * (hp_c / s))))
-    dv = max(1, int(round(total_base * (dp_c / s)))) if has_draw else 0
-    av = max(2, total_base - hv - dv)
-    return hv, dv, av
+def _real_fan_vote_counts_v122(conn: Any, match_key: str) -> Tuple[int, int, int]:
+    """Count the ballots actually stored for this match (one row per voter).
+
+    The totals table can still hold invented starter votes written by old
+    versions, so the shown numbers are always rebuilt from real ballots.
+    """
+    counts = {"H": 0, "D": 0, "A": 0}
+    for row in conn.execute(
+        "SELECT pick, COUNT(*) AS n FROM match_fan_votes_v32 WHERE match_key = ? GROUP BY pick",
+        (match_key,),
+    ).fetchall():
+        pick = str(row["pick"] or "").upper()
+        if pick in counts:
+            counts[pick] = int(row["n"] or 0)
+    return counts["H"], counts["D"], counts["A"]
 
 
 def _format_fan_vote_payload_v32(
@@ -23601,8 +23599,8 @@ def _format_fan_vote_payload_v32(
         "draw_pct": d_pct,
         "away_pct": a_pct,
         "message": message,
-        # 예전 버전이 만든 집계 행에는 기본 시드 투표(24~56표)가 섞여 있을 수 있다.
-        "votes_include_seed_baseline": True,
+        # 표 수는 실제로 저장된 투표만 센다(_real_fan_vote_counts_v122).
+        "votes_include_seed_baseline": False,
     }
     if points is not None:
         out["points"] = int(points)
@@ -23630,16 +23628,9 @@ def get_match_fan_vote_v32(
     def _op() -> Dict[str, Any]:
         # 조회 전용: 집계가 없으면 0표로 응답하고 DB에 아무것도 쓰지 않는다(가짜 기본 투표 생성 제거).
         with _smu_db_session(write=False) as conn:
-            t_row = conn.execute(
-                "SELECT home_votes, draw_votes, away_votes FROM match_fan_vote_totals_v32 WHERE match_key = ?",
-                (mk,),
-            ).fetchone()
-            if not t_row:
-                hv, dv, av = 0, 0, 0
-            else:
-                hv = int(t_row["home_votes"] or 0)
-                dv = int(t_row["draw_votes"] or 0) if hd else 0
-                av = int(t_row["away_votes"] or 0)
+            hv, dv, av = _real_fan_vote_counts_v122(conn, mk)
+            if not hd:
+                dv = 0
 
             placeholders = ",".join("?" for _ in actor_candidates)
             v_row = conn.execute(
@@ -23780,6 +23771,9 @@ def submit_match_fan_vote_v32(payload: MatchFanVoteIn):
                 """,
                 (mk, row_actor, pick, now),
             )
+            hv, dv, av = _real_fan_vote_counts_v122(conn, mk)
+            if not hd:
+                dv = 0
             conn.execute(
                 "UPDATE match_fan_vote_totals_v32 SET home_votes = ?, draw_votes = ?, away_votes = ?, updated_at = ? WHERE match_key = ?",
                 (hv, dv, av, now, mk),
@@ -27522,8 +27516,8 @@ def get_global_matches():
                 for i, r in enumerate(rows)
             ]
 
-    # votes/buzz_score는 초기 시드 기준값에 실제 투표가 더해진 값이다(실측 팬 수가 아님).
-    return {"matches": run_with_db_retry(_op), "votes_include_seed_baseline": True}
+    # votes는 실제 "관심 +1" 클릭 수다(시작값 0, 지어낸 시작 경기 없음).
+    return {"matches": run_with_db_retry(_op), "votes_include_seed_baseline": False}
 
 
 _GM_VOTE_DEDUPE_TTL_SEC = 12 * 3600.0
@@ -27625,7 +27619,7 @@ def vote_global_match(match_id: int, request: Request):
     return {
         "ok": True,
         "already_voted": already_voted,
-        "votes_include_seed_baseline": True,
+        "votes_include_seed_baseline": False,
         "match": voted,
         "matches": items,
     }
