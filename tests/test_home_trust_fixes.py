@@ -409,5 +409,29 @@ class HonestWeeklyBriefingTests(unittest.TestCase):
         self.assertNotIn("주간 최고 신뢰도 추천 픽", ui)
 
 
+class WeeklyBriefingFindsRealFixturesTests(unittest.TestCase):
+    def test_live_score_home_away_fields_are_matched(self):
+        import importlib
+        from unittest import mock
+        try:
+            dc = importlib.import_module("app.sportiq_datacenter")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+        fake_day = {"matches": [{
+            "state": "pre", "league": "EPL", "home": "토트넘 홋스퍼", "away": "리버풀",
+            "match_dt_kst": "12.13 (일) 00:00", "venue": "토트넘 홋스퍼 스타디움", "is_sample": False,
+        }]}
+        with mock.patch.object(dc, "get_live_scores", return_value=fake_day),              mock.patch.object(dc, "get_standings", return_value={}),              mock.patch.object(dc, "get_injuries", return_value={}):
+            res = dc.get_my_weekly_briefing(teams="토트넘", user_key="guest")
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["cards"]), 1)
+        card = res["cards"][0]
+        self.assertEqual(card["opponent"], "리버풀")
+        self.assertEqual(card["home_away"], "홈")
+        self.assertEqual(card["match_dt_kst"], "12.13 (일) 00:00")
+        self.assertEqual(card["confidence"], 0)
+        self.assertEqual(res["summary"]["teams_without_fixture"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

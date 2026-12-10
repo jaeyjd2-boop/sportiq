@@ -2453,8 +2453,9 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
         for team_name in active_teams:
             matched = None
             for m in matches_pool:
-                ht = str(m.get("home_team") or "")
-                at = str(m.get("away_team") or "")
+                # 라이브 스코어 경기는 팀 이름을 home/away에 담는다(home_team/away_team이 아님).
+                ht = str(m.get("home_team") or m.get("home") or "")
+                at = str(m.get("away_team") or m.get("away") or "")
                 if _team_matches([team_name], f"{ht} {at}"):
                     matched = m
                     break
@@ -2464,8 +2465,8 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
                 teams_without_fixture.append(team_name)
                 continue
             league = str(matched.get("league") or "")
-            ht = str(matched.get("home_team") or "")
-            at = str(matched.get("away_team") or "")
+            ht = str(matched.get("home_team") or matched.get("home") or "")
+            at = str(matched.get("away_team") or matched.get("away") or "")
             is_home = _team_matches([team_name], ht)
             home_away = "홈" if is_home else "원정"
             opponent = _norm_weekly_opp(at if is_home else ht, league)
