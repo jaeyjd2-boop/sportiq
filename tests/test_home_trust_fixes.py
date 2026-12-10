@@ -790,5 +790,25 @@ class ShortsBadgeAndBoardTests(unittest.TestCase):
         self.assertNotIn("sq-v55-tac-line' d=", board)
 
 
+class DemoPostsHiddenTests(unittest.TestCase):
+    """Old demo posts (mp_seed_*) stay in the DB but are never planted or served."""
+
+    def setUp(self):
+        self.src = _read("sportiq_lounge_router.py")
+
+    def test_no_seed_bodies_left(self):
+        for phrase in ("mp_seed_epl_nwd", "mp_seed_nba_bos_dal", "mp_seed_kbo_kia", "def _seed_op"):
+            self.assertNotIn(phrase, self.src)
+
+    def test_detail_and_og_block_demo_ids(self):
+        d = self.src.index("def get_single_post_detail_v4637")
+        self.assertIn('pid.startswith("mp_seed_")', self.src[d:d + 600])
+        o = self.src.index("def resolve_post_og_meta_v29")
+        self.assertIn('pid.startswith("mp_seed_")', self.src[o:o + 300])
+
+    def test_hashtags_skip_demo_posts(self):
+        self.assertIn("FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' LIMIT 60", self.src)
+
+
 if __name__ == "__main__":
     unittest.main()

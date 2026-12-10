@@ -19951,100 +19951,6 @@ def serve_patched_upgrade_js_v22():
 def _ensure_tactical_posts_seeded_v22() -> bool:
     """Demo posts are no longer planted; kept as a no-op for old callers."""
     return False
-    seeded_now = False
-
-    def _seed_op() -> bool:
-        now = time.time()
-        with _smu_db_session(write=True) as conn:
-            has_cmp = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='community_member_posts'"
-            ).fetchone()
-            if not has_cmp:
-                return False
-            cnt = int(conn.execute("SELECT COUNT(*) AS c FROM community_member_posts").fetchone()["c"] or 0)
-            if cnt > 0:
-                return False
-            seeds = [
-                (
-                    "mp_seed_epl_nwd",
-                    "EPL",
-                    "안필드전술가",
-                    "🎯 데이터 저격수",
-                    1,
-                    94,
-                    "[전술 프리뷰] 리버풀 vs 맨체스터 유나이티드 — 우측 하프스페이스 압박과 전환 속도 승부처",
-                    "안필드 노스웨스트 더비 핵심은 리버풀 우측 공격 전개(살라-트렌트 연계)와 맨유 아모림 체제 스리백 스토퍼의 전진 수비 간격입니다. 최근 5경기 기대득점(xG) 흐름상 전반 25분 이내 첫 슈팅 볼륨 우위 팀의 승률이 72%에 달해 초반 중원 압박 강도가 승부를 가를 전망입니다.",
-                    json.dumps(["#EPL", "#리버풀", "#맨유", "#xG전술분석"], ensure_ascii=False),
-                    14,
-                    "",
-                    now - 1800,
-                    now - 1800,
-                ),
-                (
-                    "mp_seed_nba_bos_dal",
-                    "NBA",
-                    "코트비전PRO",
-                    "🔥 연승 전술가",
-                    1,
-                    92,
-                    "[데이터 리포트] 보스턴 셀틱스 vs 댈러스 매버릭스 — 코너 3점 억제율과 클러치 오펜시브 레이팅 비교",
-                    "보스턴의 파이브아웃 스페이싱은 경기당 3점 시도 1위를 유지 중이며, 댈러스는 돈치치 픽앤롤 이후 약측 코너 킥아웃 효율이 핵심입니다. 4쿼터 클러치 구간 수비 리바운드 확보율에서 앞서는 팀이 핸디캡 우위를 점할 가능성이 높습니다.",
-                    json.dumps(["#NBA", "#보스턴셀틱스", "#댈러스", "#클러치분석"], ensure_ascii=False),
-                    11,
-                    "",
-                    now - 3900,
-                    now - 3900,
-                ),
-                (
-                    "mp_seed_kbo_kia",
-                    "KBO",
-                    "세이버마스터",
-                    "⚡ 데이터 헌터",
-                    0,
-                    91,
-                    "[스토브리그 분석] KIA 타이거즈 투타 WAR 보존율과 차기 시즌 상위 타선 출루 시너지 점검",
-                    "통합 우승 전력의 핵심이던 내야 공수 밸런스와 좌우 불펜 필승조 이닝 분담률을 세이버메트릭스 지표로 재점검했습니다. 주축 타선의 컨택률과 장타율 편차가 적어 장기 레이스 연패 억제력이 여전히 리그 최상위권으로 평가됩니다.",
-                    json.dumps(["#KBO", "#KIA타이거즈", "#김도영", "#세이버메트릭스"], ensure_ascii=False),
-                    9,
-                    "",
-                    now - 6400,
-                    now - 6400,
-                ),
-            ]
-            tombstoned_seed_ids = set()
-            has_tomb = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='admin_deleted_tombstones'"
-            ).fetchone()
-            if has_tomb:
-                tomb_rows = conn.execute(
-                    "SELECT target_id FROM admin_deleted_tombstones WHERE target_type = 'post'"
-                ).fetchall()
-                tombstoned_seed_ids = {str(tr['target_id']) for tr in tomb_rows}
-            seeds = [s for s in seeds if s[0] not in tombstoned_seed_ids]
-            if not seeds:
-                return False
-            conn.executemany(
-                """
-                INSERT OR IGNORE INTO community_member_posts(
-                    id, league, author, author_badge, is_pro, trust, title, body, tags_json, likes, pin_hash, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                seeds,
-            )
-            for sid, _lg, _au, _bg, _pr, _tr, _ti, _bo, _tg, lk, _ph, _ca, _ua in seeds:
-                conn.execute(
-                    "INSERT OR IGNORE INTO community_post_like_totals(post_id, like_count, updated_at) VALUES (?, ?, ?)",
-                    (sid, lk, now),
-                )
-            return True
-
-    try:
-        seeded_now = run_with_db_retry(_seed_op)
-        if seeded_now:
-            _trigger_smu_pg_backup("community_member_posts", "community_post_like_totals")
-    except Exception:
-        pass
-    return seeded_now
 
 
 def _build_comment_sig_v4612(post_id: str, user_label: str, comment_text: str) -> str:
@@ -21184,7 +21090,7 @@ def compute_live_season_hashtags_v25() -> List[Dict[str, Any]]:
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
 
             if "community_member_posts" in tables:
-                for r in conn.execute("SELECT league, title, tags_json, likes FROM community_member_posts LIMIT 60").fetchall():
+                for r in conn.execute("SELECT league, title, tags_json, likes FROM community_member_posts WHERE id NOT LIKE 'mp_seed_%' LIMIT 60").fetchall():
                     lk_w = 18 + min(30, int(r["likes"] or 1) * 2)
                     if r["league"]:
                         _bump(r["league"], 14)
@@ -21358,7 +21264,7 @@ def _extract_auto_analyst_full_body_v4636(ar: Any, fallback_title: str = "") -> 
 
 def resolve_post_og_meta_v29(post_id: str) -> Optional[Dict[str, str]]:
     pid = (post_id or "").strip()[:64]
-    if not pid:
+    if not pid or pid.startswith("mp_seed_"):
         return None
 
     def _scan_conn(conn: Any) -> Optional[Dict[str, str]]:
@@ -33038,6 +32944,9 @@ def get_single_post_detail_v4637(post_id: str):
     pid = (post_id or "").strip()[:80]
     if not pid:
         raise HTTPException(status_code=400, detail="유효하지 않은 게시글 ID입니다.")
+    if pid.startswith("mp_seed_"):
+        # Old demo posts (invented authors) stay in the DB but are never served.
+        raise HTTPException(status_code=404, detail="요청하신 분석글을 찾을 수 없습니다.")
 
     def _scan_one(conn: Any) -> Optional[Dict[str, Any]]:
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
