@@ -1970,7 +1970,7 @@ function renderMatches() {
     const hp = Math.round((hv / total) * 100);
     const dp = Math.round((dv / total) * 100);
     const ap = (hv + dv + av) ? Math.max(0, 100 - hp - dp) : 0;
-    const rawMk = String(m.match_key || ('match_' + rank)); const isFav = Array.isArray(window.proFavMatches) && window.proFavMatches.includes(rawMk); const insList = Array.isArray(window.proMatchInsightsList) ? window.proMatchInsightsList : []; const ins = insList.find(it => (it.match_key && it.match_key === rawMk) || (it.home && it.away && (matchup.includes(it.home) || homeTeam.includes(it.home) || it.home.includes(homeTeam)) && (matchup.includes(it.away) || awayTeam.includes(it.away) || it.away.includes(awayTeam)))); const aiHp = ins ? Number(ins.ai_home_pct || 0) : null; const mktHp = ins ? Number(ins.mkt_home_pct || 0) : null; const mktDiff = (aiHp !== null && mktHp !== null) ? Number((aiHp - mktHp).toFixed(1)) : 0; const fanDiff = (aiHp !== null) ? Number((aiHp - hp).toFixed(1)) : 0; const hasVal = ins && (ins.is_value || Math.abs(mktDiff) >= 4 || Math.abs(fanDiff) >= 6); const mk = rawMk.replace(/'/g, "\\'");
+    const rawMk = String(m.match_key || ('match_' + rank)); const isFav = Array.isArray(window.proFavMatches) && window.proFavMatches.includes(rawMk); const insList = (Array.isArray(window.proMatchInsightsList) ? window.proMatchInsightsList : []).filter(it => it && !it.is_sample); const ins = insList.find(it => (it.match_key && it.match_key === rawMk) || (it.home && it.away && (matchup.includes(it.home) || homeTeam.includes(it.home) || it.home.includes(homeTeam)) && (matchup.includes(it.away) || awayTeam.includes(it.away) || it.away.includes(awayTeam)))); const aiHp = ins ? Number(ins.ai_home_pct || 0) : null; const mktHp = ins ? Number(ins.mkt_home_pct || 0) : null; const mktDiff = (aiHp !== null && mktHp !== null) ? Number((aiHp - mktHp).toFixed(1)) : 0; const fanDiff = (aiHp !== null) ? Number((aiHp - hp).toFixed(1)) : 0; const hasVal = ins && (ins.is_value || Math.abs(mktDiff) >= 4 || Math.abs(fanDiff) >= 6); const mk = rawMk.replace(/'/g, "\\'");
     return `
       <div class="glass-card rounded-2xl border border-slate-800 p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -3424,13 +3424,13 @@ function loadProLiveTicker() {
     if (!proTickerItems.length) { box.innerHTML = '<span class="text-xs text-slate-400">진행 중인 경기가 없습니다.</span>'; return; }
     box.innerHTML = proTickerItems.map(function(it, idx) {
       var rawStatus = String(it.status_text || (it.is_live ? 'LIVE' : '예정')); var cleanStatus = rawStatus; if (it.match_dt_kst && rawStatus.indexOf(it.match_dt_kst) !== -1) { cleanStatus = rawStatus.replace(it.match_dt_kst, '').replace(/KST/g, '').trim() || '예정'; } else if (!it.is_live && rawStatus.slice(-2) === '예정') { cleanStatus = '예정'; } else if (rawStatus.indexOf('종료') !== -1) { cleanStatus = '종료'; } var liveTag = it.is_live ? '<span class="inline-flex items-center gap-1 rounded bg-rose-500/20 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-300 font-extrabold">• ' + escHtml(cleanStatus.indexOf('LIVE') === 0 ? cleanStatus : 'LIVE ' + cleanStatus) + '</span>' : '<span class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300 font-semibold">' + escHtml(cleanStatus) + '</span>'; var dtBadge = it.match_dt_kst ? '<div class="text-[10px] text-amber-300/95 font-semibold flex items-center gap-1"><span>📅 ' + escHtml(it.match_dt_kst) + '</span></div>' : '';
-      var badge = it.value_badge ? '<span class="ml-1 rounded bg-emerald-500/20 px-1 py-0.5 text-[10px] text-emerald-300 font-bold">' + escHtml(it.value_badge) + '</span>' : '';
+      var badge = (it.value_badge && !it.is_sample) ? '<span class="ml-1 rounded bg-emerald-500/20 px-1 py-0.5 text-[10px] text-emerald-300 font-bold">' + escHtml(it.value_badge) + '</span>' : '';
       var h = Math.round(it.ai_home_pct || 40), d = Math.round(it.ai_draw_pct || 20), a = Math.max(0, 100 - h - d);
       return '<div onmouseenter="showProQuickStat(' + idx + ', event)" onmouseleave="hideProQuickStat()" onclick="showProQuickStat(' + idx + ', event)" class="shrink-0 cursor-pointer rounded-xl border border-slate-800 bg-slate-900/90 hover:border-emerald-500/50 px-2.5 py-1.5 min-w-[205px] space-y-1">' +
         '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-cyan-300 font-bold">' + escHtml(it.league || '') + '</span>' + liveTag + '</div>' + dtBadge +
         '<div class="flex items-center justify-between text-xs font-bold text-white"><span>' + escHtml(it.home || '') + ' <b class="text-emerald-400">' + (it.home_score != null ? escHtml(String(it.home_score)) : '-') + '</b></span><span class="text-slate-500 mx-1">:</span><span><b class="text-rose-400">' + (it.away_score != null ? escHtml(String(it.away_score)) : '-') + '</b> ' + escHtml(it.away || '') + '</span></div>' +
-        '<div class="h-1 w-full rounded-full overflow-hidden flex bg-slate-800"><div style="width:' + h + '%" class="bg-emerald-500"></div><div style="width:' + d + '%" class="bg-slate-500"></div><div style="width:' + a + '%" class="bg-rose-500"></div></div>' +
-        '<div class="text-[10px] text-slate-400 flex justify-between"><span>AI ' + h + '/' + d + '/' + a + '%</span>' + badge + '</div></div>';
+        (it.is_sample ? '' : '<div class="h-1 w-full rounded-full overflow-hidden flex bg-slate-800"><div style="width:' + h + '%" class="bg-emerald-500"></div><div style="width:' + d + '%" class="bg-slate-500"></div><div style="width:' + a + '%" class="bg-rose-500"></div></div>') +
+        (it.is_sample ? '</div>' : '<div class="text-[10px] text-slate-400 flex justify-between"><span>AI ' + h + '/' + d + '/' + a + '%</span>' + badge + '</div></div>');
     }).join('');
   }).catch(function(){});
 }
@@ -3698,7 +3698,8 @@ function loadTacticFromGallery(idx) {
 function renderLabInjuryBoard(sport) {
   var box = document.getElementById('labInjuryBoard');
   if (!box) return;
-  var items = proMatchInsightsList.filter(function(m){ return sport === 'ALL' || (m.sport || '').indexOf(sport) >= 0; });
+  var items = proMatchInsightsList.filter(function(m){ return !m.is_sample && (sport === 'ALL' || (m.sport || '').indexOf(sport) >= 0); });
+  if (!items.length) { box.innerHTML = '<div class="rounded-xl border border-slate-800 bg-slate-900/80 p-3 text-slate-400">부상·결장 정보는 아직 공식 출처와 연결하지 않았어요. 경기 전 구단 공식 발표를 확인해 주세요.</div>'; return; }
   box.innerHTML = items.map(function(m) {
     return '<div class="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-1">' +
       '<div class="flex justify-between"><span class="font-bold text-white">' + escHtml(m.home) + ' vs ' + escHtml(m.away) + '</span><span class="text-[11px] text-cyan-300">' + (m.league || '') + '</span></div>' +
@@ -3744,7 +3745,7 @@ function renderLabInjuryBoard(sport) {
           btn.onclick = function() { toggleFavMatch(key); };
           card.prepend(btn);
         }
-        if (ins && !card.querySelector('.pro-insight-box')) {
+        if (ins && !ins.is_sample && !card.querySelector('.pro-insight-box')) {
           var box = document.createElement('div');
           box.className = 'pro-insight-box mt-2 rounded-xl border border-emerald-500/25 bg-slate-950/70 p-2.5 text-[11px] space-y-1';
           box.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-1"><span class="text-emerald-300 font-bold">🤖 AI 모델 승률 ' + ins.ai_home_pct + '/' + ins.ai_draw_pct + '/' + ins.ai_away_pct + '% vs 팬·시장 ' + ins.mkt_home_pct + '/' + ins.mkt_draw_pct + '/' + ins.mkt_away_pct + '%</span><span class="rounded bg-cyan-500/20 px-1.5 py-0.5 text-cyan-300 font-bold">💎 AI 밸류 포착 (+' + ins.edge_pct + '%p)</span></div>' +

@@ -640,5 +640,31 @@ class PcScoreboardCardsTests(unittest.TestCase):
         self.assertNotIn(".odds", src)
 
 
+class NoFakeMatchInsightsTests(unittest.TestCase):
+    def test_model_has_no_made_up_notes(self):
+        src = _read("sportiq_pro_lab.py")
+        for phrase in ("경미한 피로 누적", "출전 의심(GTD)", "후반 교체 카드 투입", "W-W-D-W-W", "AI 밸류 포착", "최근 5전"):
+            self.assertNotIn(phrase, src)
+
+    def test_model_output_is_empty_and_flagged(self):
+        import importlib
+        try:
+            lab = importlib.import_module("app.sportiq_pro_lab")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"import failed: {exc}")
+        out = lab._build_match_model("k1", "축구", "EPL", "아스널", "첼시")
+        self.assertEqual(out["injury_note"], "")
+        self.assertEqual(out["risk_note"], "")
+        self.assertEqual(out["value_badge"], "")
+        self.assertEqual(set(out["quick_stats"].values()), {""})
+        self.assertTrue(out["is_sample"])
+
+    def test_ui_skips_sample_insights(self):
+        src = _read("sportiq_community.html")
+        self.assertIn(".filter(it => it && !it.is_sample)", src)
+        self.assertIn("if (ins && !ins.is_sample && !card.querySelector(", src)
+        self.assertIn("부상·결장 정보는 아직 공식 출처와 연결하지 않았어요.", src)
+
+
 if __name__ == "__main__":
     unittest.main()
