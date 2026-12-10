@@ -43,6 +43,8 @@ _CSS = """
 #sqHomeV2 .h2cap{font-size:12px;color:#94a3b8;margin:8px 0 0}
 #sqHomeV2 .h2empty{font-size:13px;color:#94a3b8;margin:0}
 #sqHomeV2 a:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;border-radius:4px}
+/* 휴대폰(640px 이하)에서는 위의 휴대폰 전광판이 오늘 끝난 경기를 이미 보여 주므로 겹치는 결과 칸을 숨긴다. */
+@media (max-width:640px){#sqHomeV2 #sqHomeV2Results{display:none}}
 @media (max-width:820px){
   #sqHomeV2 .h2res{grid-template-columns:1fr}
   #sqHomeV2 .h2duo{grid-template-columns:1fr}
