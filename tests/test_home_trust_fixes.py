@@ -831,5 +831,38 @@ class Top20KoreanNamesTests(unittest.TestCase):
             self.assertIn(key, self.src)
 
 
+class HomeKoreanNewsTests(unittest.TestCase):
+    """Home news box prefers Korean headlines and falls back to BBC/ESPN originals."""
+
+    def test_endpoint_and_queries(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('@router.get("/api/lounge/ko-news")', src)
+        self.assertIn('("야구", "프로야구 KBO")', src)
+        self.assertIn('pool.submit(_fetch_gnews_rss, q, "ko", 8)', src)
+
+    def test_home_uses_ko_news_with_fallback(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("getJson('/api/lounge/ko-news')", src)
+        self.assertIn("if (!items.length) return loadOverseasNews();", src)
+        self.assertIn("setNewsSrc('BBC·ESPN 원문');", src)
+        self.assertIn('id="sqHomeV2NewsSrc">국내 언론<', src)
+
+    def test_fetch_ko_news_parses_and_dedupes(self):
+        try:
+            from app import sportiq_lounge_router as slr
+        except Exception as exc:  # pragma: no cover - import guard for slim envs
+            self.skipTest(f"router import failed: {exc}")
+        from unittest.mock import patch
+        rows = [
+            {"title": "LG 트윈스 FA 계약", "url": "https://example.com/a", "source": "연합뉴스", "published_kst": "12.10 10:00 KST", "published_ts": 2.0},
+            {"title": "LG 트윈스 FA 계약", "url": "https://example.com/b", "source": "스포츠조선", "published_kst": "12.10 09:00 KST", "published_ts": 1.0},
+        ]
+        with patch.object(slr, "_fetch_gnews_rss", return_value=rows):
+            items = slr.collect_korean_sports_news(force=True)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["source"], "연합뉴스")
+        self.assertIn(items[0]["sport_badge"], ("야구", "축구", "농구", "배구"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21192,6 +21192,54 @@ def get_enriched_overseas_news_api_v22(sport: str = "전체"):
         "updated_at_kst": datetime.now(KST).strftime("%Y.%m.%d %H:%M KST"),
     }
 
+# Korean-language sports headlines for the home news box (titles + links only,
+# from Google News KR search RSS). Cached 15 minutes; empty list if Google is unreachable.
+_KO_NEWS_QUERIES = (
+    ("야구", "프로야구 KBO"),
+    ("축구", "K리그 OR 손흥민 OR 이강인"),
+    ("농구", "프로농구 KBL"),
+    ("배구", "프로배구 V리그"),
+)
+_KO_NEWS_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
+_KO_NEWS_LOCK = threading.Lock()
+
+
+def collect_korean_sports_news(force: bool = False) -> List[Dict[str, Any]]:
+    now = time.time()
+    with _KO_NEWS_LOCK:
+        if not force and _KO_NEWS_CACHE["items"] and now - float(_KO_NEWS_CACHE["ts"]) < 900:
+            return list(_KO_NEWS_CACHE["items"])
+    merged: List[Dict[str, Any]] = []
+    seen: Set[str] = set()
+    try:
+        with ThreadPoolExecutor(max_workers=len(_KO_NEWS_QUERIES)) as pool:
+            futs = [(lbl, pool.submit(_fetch_gnews_rss, q, "ko", 8)) for lbl, q in _KO_NEWS_QUERIES]
+            for lbl, fut in futs:
+                try:
+                    rows = fut.result(timeout=5) or []
+                except Exception:
+                    rows = []
+                for r in rows:
+                    key = re.sub(r"\s+", "", str(r.get("title") or ""))[:40]
+                    if not key or key in seen:
+                        continue
+                    seen.add(key)
+                    merged.append(dict(r, sport_badge=lbl, sport_ko=lbl))
+    except Exception:
+        merged = []
+    merged.sort(key=lambda x: float(x.get("published_ts") or 0), reverse=True)
+    if merged:
+        with _KO_NEWS_LOCK:
+            _KO_NEWS_CACHE.update({"ts": now, "items": merged})
+    return merged
+
+
+@router.get("/api/lounge/ko-news")
+def get_korean_sports_news_api():
+    items = collect_korean_sports_news(force=False)
+    return {"ok": True, "items": items[:40], "updated_at_kst": datetime.now(KST).strftime("%Y.%m.%d %H:%M KST")}
+
+
 # ============================================================================
 # SportIQ v2.7 — Branded 1200x630 OG Thumbnail, Korean JSON-LD, Robots & Sitemap
 # ============================================================================
