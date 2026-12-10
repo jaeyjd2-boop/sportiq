@@ -1544,7 +1544,9 @@ def get_standings(league: str = Query("EPL")):
 def get_season_sim(league: str = Query("EPL")):
     lg = (league or "EPL").upper()
     st_data = get_standings(lg)
-    rows = st_data.get("standings") or []
+    # Never simulate from a hard-coded sample table: that would print made-up title odds.
+    no_live_table = bool(st_data.get("is_sample") or st_data.get("unavailable"))
+    rows = [] if no_live_table else (st_data.get("standings") or [])
     sport = st_data.get("sport", "soccer")
     season_games = {"KBO": 144, "NPB": 143, "MLB": 162, "LCK": 18, "NFL": 17, "WNBA": 44, "NBA": 82, "NHL": 82}
     total_games = 38 if sport == "soccer" else season_games.get(lg, 82)
@@ -1603,21 +1605,9 @@ def get_season_sim(league: str = Query("EPL")):
     table.sort(key=lambda x: (-x["proj_pts"], -x["elo"]))
     for i, row in enumerate(table, start=1):
         row["sim_rank"] = i
-    fifa_ranking = [
-        {"rank": 1, "country": "아르헨티나", "flag": "🇦🇷", "points": 1867.25, "change": "0", "highlight": False},
-        {"rank": 2, "country": "프랑스", "flag": "🇫🇷", "points": 1859.78, "change": "0", "highlight": False},
-        {"rank": 3, "country": "스페인", "flag": "🇪🇸", "points": 1853.27, "change": "+1", "highlight": False},
-        {"rank": 4, "country": "잉글랜드", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "points": 1813.81, "change": "-1", "highlight": False},
-        {"rank": 5, "country": "브라질", "flag": "🇧🇷", "points": 1775.85, "change": "0", "highlight": False},
-        {"rank": 23, "country": "대한민국", "flag": "🇰🇷", "points": 1585.45, "change": "+1", "highlight": True},
-    ]
-    club_ranking = [
-        {"rank": 1, "club": "리버풀", "league": "EPL", "elo": 2034, "change": "+12"},
-        {"rank": 2, "club": "레알 마드리드", "league": "LALIGA", "elo": 2018, "change": "+4"},
-        {"rank": 3, "club": "바르셀로나", "league": "LALIGA", "elo": 2009, "change": "+15"},
-        {"rank": 4, "club": "바이에른 뮌헨", "league": "BUNDESLIGA", "elo": 1995, "change": "+7"},
-        {"rank": 5, "club": "인테르", "league": "SERIEA", "elo": 1988, "change": "+5"},
-    ]
+    # FIFA / club Elo tables used to be hard-coded with invented "change" values; not shown any more.
+    fifa_ranking = []
+    club_ranking = []
     return {
         "ok": True,
         "league": lg,
@@ -1627,6 +1617,7 @@ def get_season_sim(league: str = Query("EPL")):
         "po_label": po_label,
         "updated_at_kst": _fmt_kst(_now_kst()),
         "table": table,
+        "unavailable": not table,
         "fifa_ranking": fifa_ranking,
         "club_ranking": club_ranking,
     }

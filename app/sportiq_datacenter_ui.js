@@ -460,7 +460,7 @@
     if(!grid)return;
     var items=[
       {id:'standings',t:'🔢 리그 순위 (실시간)',s:'11개 리그 순위·득점/도움왕'},
-      {id:'season',t:'📊 시즌 시뮬레이션',s:'Elo·5,000회 시뮬·FIFA/클럽'},
+      {id:'season',t:'📊 시즌 시뮬레이션',s:'실시간 순위 기반 5,000회 시뮬'},
       {id:'transfers',t:'💶 해외 이적 뉴스',s:'BBC·ESPN 기사 원문'},
       {id:'injuries',t:'🏥 부상자 명단',s:'구단별 결장자·전력 타격'}
     ];
@@ -570,7 +570,16 @@
       var fifa=d.fifa_ranking||[];
       var club=d.club_ranking||[];
       var h=leaguePillsHtml(state.seasonLeague,'data-sslg');
-      h+='<div class="dc-grid-2">';
+      // 실시간 순위가 없으면(예시 표뿐이면) 시뮬레이션을 하지 않고 안내만 보여 준다.
+      if(d.unavailable||!tbl.length){
+        h+='<div class="dc-card" style="color:#94a3b8;font-size:12px">'+dcEsc(d.league_name||d.league)+' 실시간 순위를 지금 불러오지 못해 시즌 예측을 계산하지 않았어요.</div>';
+        body.innerHTML=h;
+        var eb=body.querySelectorAll('[data-sslg]');
+        for(var e=0;e<eb.length;e++){eb[e].onclick=function(){state.seasonLeague=this.getAttribute('data-sslg');loadHubTab();};}
+        return;
+      }
+      var side=fifa.length||club.length;
+      h+=side?'<div class="dc-grid-2">':'<div>';
       h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">📊 '+dcEsc(d.league_name||d.league)+' Elo & Monte Carlo '+dcEsc(d.simulations||5000)+'회 예측</div>';
       h+='<table class="dc-tbl"><thead><tr><th>예상</th><th>구단</th><th>Elo</th><th>현재→예상</th><th>🏆 우승%</th><th>🌟 '+dcEsc(d.po_label||'UCL/PO')+'%</th><th>⚠️ 강등%</th></tr></thead><tbody>';
       for(var i=0;i<tbl.length;i++){
@@ -579,20 +588,27 @@
         h+='<tr><td>'+dcEsc(r.sim_rank)+'</td><td style="font-weight:600">'+dcEsc(r.team)+'</td><td>'+dcEsc(r.elo)+'</td><td>'+dcEsc(r.cur_pts)+'→<b>'+dcEsc(r.proj_pts)+'</b></td><td><span class="dc-bar-bg"><span class="dc-bar-fg" style="width:'+w+'%"></span></span>'+dcEsc(r.title_prob)+'%</td><td style="color:#34d399">'+dcEsc(r.po_prob)+'%</td><td style="color:#f87171">'+dcEsc(r.rel_prob)+'%</td></tr>';
       }
       h+='</tbody></table></div>';
-
-      h+='<div style="display:flex;flex-direction:column;gap:12px">';
-      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🌍 FIFA 국가대표 랭킹</div><table class="dc-tbl"><thead><tr><th>#</th><th>국가</th><th>포인트</th><th>등락</th></tr></thead><tbody>';
-      for(var f=0;f<fifa.length;f++){
-        var fr=fifa[f];
-        h+='<tr class="'+(fr.highlight?'dc-hl-row':'')+'"><td>'+dcEsc(fr.rank)+'</td><td style="font-weight:600">'+dcEsc(fr.flag||'')+' '+dcEsc(fr.country)+'</td><td>'+dcEsc(fr.points)+'</td><td>'+dcEsc(fr.change)+'</td></tr>';
+      if(side){
+        h+='<div style="display:flex;flex-direction:column;gap:12px">';
+        if(fifa.length){
+          h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🌍 FIFA 국가대표 랭킹</div><table class="dc-tbl"><thead><tr><th>#</th><th>국가</th><th>포인트</th><th>등락</th></tr></thead><tbody>';
+          for(var f=0;f<fifa.length;f++){
+            var fr=fifa[f];
+            h+='<tr class="'+(fr.highlight?'dc-hl-row':'')+'"><td>'+dcEsc(fr.rank)+'</td><td style="font-weight:600">'+dcEsc(fr.flag||'')+' '+dcEsc(fr.country)+'</td><td>'+dcEsc(fr.points)+'</td><td>'+dcEsc(fr.change)+'</td></tr>';
+          }
+          h+='</tbody></table></div>';
+        }
+        if(club.length){
+          h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🏟️ 세계 클럽 Elo 파워 랭킹</div><table class="dc-tbl"><thead><tr><th>#</th><th>클럽</th><th>리그</th><th>Elo</th><th>등락</th></tr></thead><tbody>';
+          for(var c=0;c<club.length;c++){
+            var cr=club[c];
+            h+='<tr><td>'+dcEsc(cr.rank)+'</td><td style="font-weight:600">'+dcEsc(cr.club)+'</td><td>'+dcEsc(cr.league)+'</td><td style="color:#38bdf8;font-weight:700">'+dcEsc(cr.elo)+'</td><td>'+dcEsc(cr.change)+'</td></tr>';
+          }
+          h+='</tbody></table></div>';
+        }
+        h+='</div>';
       }
-      h+='</tbody></table></div>';
-      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🏟️ 세계 클럽 Elo 파워 랭킹</div><table class="dc-tbl"><thead><tr><th>#</th><th>클럽</th><th>리그</th><th>Elo</th><th>등락</th></tr></thead><tbody>';
-      for(var c=0;c<club.length;c++){
-        var cr=club[c];
-        h+='<tr><td>'+dcEsc(cr.rank)+'</td><td style="font-weight:600">'+dcEsc(cr.club)+'</td><td>'+dcEsc(cr.league)+'</td><td style="color:#38bdf8;font-weight:700">'+dcEsc(cr.elo)+'</td><td>'+dcEsc(cr.change)+'</td></tr>';
-      }
-      h+='</tbody></table></div></div></div>';
+      h+='</div>';
       body.innerHTML=h;
       var btns=body.querySelectorAll('[data-sslg]');
       for(var b=0;b<btns.length;b++){

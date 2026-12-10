@@ -864,5 +864,37 @@ class HomeKoreanNewsTests(unittest.TestCase):
         self.assertIn(items[0]["sport_badge"], ("야구", "축구", "농구", "배구"))
 
 
+class SeasonSimNoSampleTests(unittest.TestCase):
+    """Season simulation never runs on hard-coded sample tables; no invented FIFA/club tables."""
+
+    def test_sample_standings_give_empty_sim(self):
+        try:
+            from app import sportiq_datacenter as dc
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+        from unittest.mock import patch
+        sample = {"ok": True, "league": "KBO", "league_name": "KBO 리그", "sport": "baseball", "is_sample": True,
+                  "standings": [{"rank": 1, "team": "KIA 타이거즈", "gp": 144, "w": 87, "d": 2, "l": 55, "gf": 858, "ga": 695, "gd": 163, "_pts": 87}]}
+        with patch.object(dc, "get_standings", return_value=sample):
+            sim = dc.get_season_sim("KBO")
+        self.assertEqual(sim["table"], [])
+        self.assertTrue(sim["unavailable"])
+        self.assertEqual(sim["fifa_ranking"], [])
+        self.assertEqual(sim["club_ranking"], [])
+
+    def test_no_hardcoded_rank_tables(self):
+        dc_src = _read("sportiq_datacenter.py")
+        self.assertNotIn('"country": "아르헨티나"', dc_src)
+        self.assertNotIn('"club": "리버풀", "league": "EPL", "elo": 2034', dc_src)
+        lr = _read("sportiq_lounge_router.py")
+        self.assertIn('rows = [] if st.get("is_sample") else st["standings"]', lr)
+        self.assertNotIn("fifa_rk = [dict(x) for x in _DOM_FIFA_RK_V4633]", lr)
+
+    def test_ui_shows_notice_instead_of_sim(self):
+        ui = _read("sportiq_datacenter_ui.js")
+        self.assertIn("실시간 순위를 지금 불러오지 못해 시즌 예측을 계산하지 않았어요.", ui)
+        self.assertNotIn("Elo·5,000회 시뮬·FIFA/클럽", ui)
+
+
 if __name__ == "__main__":
     unittest.main()
