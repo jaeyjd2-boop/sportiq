@@ -1798,7 +1798,11 @@ _FALLBACK_INJURIES = {
 def get_injuries(league: str = Query("EPL"), severity: str = Query("all"), q: str = Query("")):
     lg = (league or "EPL").upper()
     if lg not in LEAGUE_CONFIG:
-        lg = "EPL"
+        # Unknown code: no list, instead of the EPL list under another league.
+        lg = lg[:20]
+        return {"ok": True, "league": lg, "items": [], "total": 0, "source": "부상자 데이터 미연동",
+                "is_sample": True, "unavailable": True, "sample_note": "이 리그의 부상자 데이터는 연동되지 않았습니다.",
+                "kpis": {"total_injured": 0, "avg_per_team": 0, "top_part": "", "hardest_hit": [], "full_squad": []}}
     sport, slug, league_full = LEAGUE_CONFIG[lg]
     cache_key = f"injuries_{lg}"
     base = _cache_get(cache_key, 3600)
@@ -1821,10 +1825,10 @@ def get_injuries(league: str = Query("EPL"), severity: str = Query("all"), q: st
                         items.append({"team": tname, "player": pname, "pos": pos, "reason": kr_reason, "severity": sev, "since": since})
         is_sample = False
         if not items:
-            # ESPN 실패 시 하드코딩 예시 목록. '검증된 보고서'로 표시하지 않는다.
-            source = "SportiQ 예시 데이터 (실시간 연동 실패)"
+            # ESPN 실패: 빈 목록. 예전처럼 실존 선수 이름으로 만든 예시 부상(_FALLBACK_INJURIES)을 보이지 않는다.
+            source = "부상자 데이터 미연동 (실시간 연동 실패)"
             is_sample = True
-            items = [dict(it, is_sample=True) for it in (_FALLBACK_INJURIES.get(lg) or _FALLBACK_INJURIES["EPL"])]
+            items = []
         base = {"items": items, "source": source, "is_sample": is_sample}
         _cache_set(cache_key, base)
     all_items = base["items"]
@@ -1840,15 +1844,18 @@ def get_injuries(league: str = Query("EPL"), severity: str = Query("all"), q: st
         team_counts[it["team"]] = team_counts.get(it["team"], 0) + 1
         part_counts[it["reason"]] = part_counts.get(it["reason"], 0) + 1
     hardest = sorted([{"team": k, "count": v} for k, v in team_counts.items()], key=lambda x: -x["count"])[:3]
-    top_part = max(part_counts.items(), key=lambda x: x[1])[0] if part_counts else "햄스트링 부상"
+    no_data = bool(base.get("is_sample", False)) and not all_items
+    top_part = max(part_counts.items(), key=lambda x: x[1])[0] if part_counts else ""
     st_teams = [r["team"] for r in (get_standings(lg).get("standings") or [])]
-    full_squad = [t for t in st_teams if t not in team_counts][:5]
+    # With no injury list we can't say which teams are at full strength.
+    full_squad = [] if no_data else [t for t in st_teams if t not in team_counts][:5]
     return {
         "ok": True,
         "league": lg,
         "league_name": league_full,
         "source": base["source"],
         "is_sample": bool(base.get("is_sample", False)),
+        **({"sample_note": "부상자 데이터를 불러오지 못했습니다(실시간 연동 실패)."} if no_data else {}),
         "updated_at_kst": _fmt_kst(_now_kst()),
         "kpis": {
             "total_injured": len(all_items),

@@ -1111,5 +1111,33 @@ class EspnBadgeKoreanTests(unittest.TestCase):
         self.assertEqual(self.badge("pre", "TBD"), "TBD")
 
 
+class NoInventedInjuriesTests(unittest.TestCase):
+    """No hand-written injuries of real players: when there is no official list, say so with an empty list."""
+
+    def test_domestic_injuries_empty(self):
+        for code in ("KBL", "WKBL", "VLEAGUE_M", "VLEAGUE_W"):
+            res = lr._build_domestic_bball_injuries_v341(code)
+            self.assertEqual(res["items"], [], code)
+            self.assertTrue(res["is_sample"], code)
+            self.assertIn("연동되지 않았습니다", res["sample_note"])
+
+    def test_datacenter_injuries_failure_and_unknown_league(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        route = [r for r in dc.router.routes if getattr(r, "path", "").endswith("/injuries")][0].endpoint
+        dc._CACHE.pop("injuries_EPL", None)
+        with mock.patch.object(dc, "_fetch_json", return_value=None), \
+                mock.patch.object(dc, "get_standings", return_value={"standings": [{"team": "Arsenal"}]}):
+            res = route("EPL", "all", "")
+        dc._CACHE.pop("injuries_EPL", None)
+        self.assertEqual(res["items"], [])
+        self.assertTrue(res["is_sample"])
+        self.assertEqual(res["kpis"]["full_squad"], [])
+        self.assertEqual(res["kpis"]["top_part"], "")
+        unk = route("KBL", "all", "")
+        self.assertEqual(unk["items"], [])
+        self.assertTrue(unk["unavailable"])
+
+
 if __name__ == "__main__":
     unittest.main()
