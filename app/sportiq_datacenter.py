@@ -2391,23 +2391,74 @@ def _norm_weekly_opp(opp: str, league: str) -> str:
     return val
 
 
+_WOMEN_LEAGUE_HINTS_V129 = ("여자", "women", "wsl", "nwsl", "wkbl", "kovo_w", "여자부")
+
+
+def _is_women_fixture_v129(m: dict) -> bool:
+    text = " ".join(str(m.get(k) or "") for k in ("league", "league_code", "league_full")).lower()
+    return any(h in text for h in _WOMEN_LEAGUE_HINTS_V129)
+
+
+def _pick_weekly_fixture_v129(team_name: str, candidates: list):
+    """같은 주에 여러 경기가 잡히면, 팀 이름에 '여자'가 없을 때는 남자팀 경기를 먼저 고른다."""
+    if not candidates:
+        return None
+    wants_women = any(h in str(team_name or "").lower() for h in ("여자", "women", "위민"))
+    preferred = [m for m in candidates if _is_women_fixture_v129(m) == wants_women]
+    return (preferred or candidates)[0]
+
+
+def _ko_team_map_v129() -> dict:
+    try:
+        from app import sportiq_lounge_router as _lr
+        out = {}
+        for name in ("_KO_SOCCER_TEAMS_V37", "_KO_NBA_TEAMS_V37"):
+            mp = getattr(_lr, name, None)
+            if isinstance(mp, dict):
+                out.update({str(k).lower(): str(v) for k, v in mp.items()})
+        return out
+    except Exception:
+        return {}
+
+
+def _rank_row_matches_v129(target_team: str, r: dict, ko_map: dict) -> bool:
+    names = [str(r.get(k) or "") for k in ("team", "name", "team_name", "team_full")]
+    names = [n for n in names if n]
+    if any(_team_matches([target_team], n) for n in names):
+        return True
+    t = re.sub(r"\s+", "", str(target_team or "")).lower()
+    if not t:
+        return False
+    for n in names:
+        ko = ko_map.get(n.strip().lower())
+        if ko:
+            k = re.sub(r"\s+", "", ko).lower()
+            if t in k or k in t:
+                return True
+    return False
+
+
 def _extract_rank_info(rows: list, target_team: str, league: str, default_summary: str) -> tuple:
+    ko_map = _ko_team_map_v129()
     for idx, r in enumerate(rows or []):
         if not isinstance(r, dict):
             continue
-        r_name = str(r.get("team") or r.get("name") or r.get("team_name") or "")
-        if r_name and _team_matches([target_team], r_name):
+        if _rank_row_matches_v129(target_team, r, ko_map):
             rank = r.get("rank") or r.get("pos") or (idx + 1)
-            pts = r.get("points") or r.get("pts")
-            w = r.get("wins") or r.get("w")
-            l = r.get("losses") or r.get("l")
-            form = str(r.get("form") or r.get("recent_form") or "")
-            if pts is not None:
-                stat_str = f"{pts}점"
-            elif w is not None and l is not None:
-                stat_str = f"{w}승 {l}패"
-            else:
-                stat_str = ""
+            pts = r.get("points")
+            if pts is None:
+                pts = r.get("pts")
+            if pts is None:
+                pts = r.get("_pts")
+            w = r.get("wins") if r.get("wins") is not None else r.get("w")
+            d = r.get("draws") if r.get("draws") is not None else r.get("d")
+            l = r.get("losses") if r.get("losses") is not None else r.get("l")
+            raw_form = r.get("form") or r.get("recent_form") or ""
+            form = "".join(str(x) for x in raw_form) if isinstance(raw_form, (list, tuple)) else str(raw_form)
+            record = ""
+            if w is not None and l is not None:
+                record = f"{w}승 {d}무 {l}패" if d is not None else f"{w}승 {l}패"
+            stat_str = " · ".join(x for x in ((f"{pts}점" if pts is not None else ""), record) if x)
             try:
                 rank_num = int(rank)
             except Exception:
@@ -2451,14 +2502,14 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
         teams_without_fixture = []
 
         for team_name in active_teams:
-            matched = None
+            candidates = []
             for m in matches_pool:
                 # 라이브 스코어 경기는 팀 이름을 home/away에 담는다(home_team/away_team이 아님).
                 ht = str(m.get("home_team") or m.get("home") or "")
                 at = str(m.get("away_team") or m.get("away") or "")
                 if _team_matches([team_name], f"{ht} {at}"):
-                    matched = m
-                    break
+                    candidates.append(m)
+            matched = _pick_weekly_fixture_v129(team_name, candidates)
 
             # v127: 실제 일정에 없는 경기(예전 _WEEKLY_FIXTURE_SEED)를 지어내지 않는다.
             if not matched:

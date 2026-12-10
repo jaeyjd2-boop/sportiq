@@ -433,5 +433,36 @@ class WeeklyBriefingFindsRealFixturesTests(unittest.TestCase):
         self.assertEqual(res["summary"]["teams_without_fixture"], [])
 
 
+class WeeklyBriefingMatchQualityTests(unittest.TestCase):
+    def _dc(self):
+        import importlib
+        try:
+            return importlib.import_module("app.sportiq_datacenter")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+
+    def test_mens_fixture_is_preferred(self):
+        dc = self._dc()
+        women = {"league": "여자축구", "home": "토트넘", "away": "찰턴"}
+        men = {"league": "EPL", "home": "토트넘 홋스퍼", "away": "첼시"}
+        self.assertIs(dc._pick_weekly_fixture_v129("토트넘", [women, men]), men)
+        self.assertIs(dc._pick_weekly_fixture_v129("토트넘 여자", [women, men]), women)
+        self.assertIs(dc._pick_weekly_fixture_v129("토트넘", [women]), women)
+        self.assertIsNone(dc._pick_weekly_fixture_v129("토트넘", []))
+
+    def test_english_standings_names_match_korean_teams_and_show_draws(self):
+        from unittest import mock
+        dc = self._dc()
+        rows = [
+            {"rank": 5, "team": "Leeds", "team_full": "Leeds United", "w": 7, "d": 3, "l": 4, "_pts": 24, "form": []},
+            {"rank": 2, "team": "Bayern", "team_full": "Bayern Munich", "w": 7, "d": 5, "l": 0, "_pts": 26, "form": []},
+        ]
+        ko = {"leeds": "리즈 유나이티드", "leeds united": "리즈 유나이티드", "bayern munich": "바이에른 뮌헨", "bayern": "바이에른 뮌헨"}
+        with mock.patch.object(dc, "_ko_team_map_v129", return_value=ko):
+            self.assertEqual(dc._extract_rank_info(rows, "리즈 유나이티드", "EPL", ""), (5, "EPL 5위 (24점 · 7승 3무 4패)"))
+            self.assertEqual(dc._extract_rank_info(rows, "바이에른", "분데스리가", ""), (2, "분데스리가 2위 (26점 · 7승 5무 0패)"))
+            self.assertEqual(dc._extract_rank_info(rows, "호펜하임", "분데스리가", ""), (0, "순위 정보 없음"))
+
+
 if __name__ == "__main__":
     unittest.main()
