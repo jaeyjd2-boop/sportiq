@@ -22766,7 +22766,8 @@ def _build_domestic_bball_sim_v341(code: str, iterations: int = 5000) -> Dict[st
     is_vb = cu in ("VLEAGUE_M", "VLEAGUE_W")
     tot_g = 36 if is_vb else (30 if cu == "WKBL" else 54)
     po_cut = 3 if is_vb else (4 if cu == "WKBL" else 6)
-    rows = st["standings"]
+    # No simulation from the hard-coded sample table (it would print made-up odds).
+    rows = [] if st.get("is_sample") else st["standings"]
     meta = []
     for r in rows:
         gp = max(1, r["gp"])
@@ -22780,7 +22781,7 @@ def _build_domestic_bball_sim_v341(code: str, iterations: int = 5000) -> Dict[st
     probs = [max(0.12, min(0.85, 1.0 / (1.0 + _m.pow(10.0, (avg_elo - t["elo"]) / 380.0)))) for t in meta]
     iters = max(500, min(5000, int(iterations)))
     mult = 3.0 if is_vb else 1.0
-    for _ in range(iters):
+    for _ in range(iters if meta else 0):
         sc_list = []
         for idx, t in enumerate(meta):
             pw = probs[idx]
@@ -22807,8 +22808,9 @@ def _build_domestic_bball_sim_v341(code: str, iterations: int = 5000) -> Dict[st
         r["sim_rank"] = i + 1
         r["rank"] = i + 1
 
-    fifa_rk = [dict(x) for x in _DOM_FIFA_RK_V4633]
-    club_rk = [dict(x) for x in _DOM_CLUB_RK_V4633]
+    # Hard-coded FIFA / club tables with invented "change" values are no longer served.
+    fifa_rk: List[Dict[str, Any]] = []
+    club_rk: List[Dict[str, Any]] = []
     return {
         "ok": True,
         "league": cu,
@@ -22819,6 +22821,7 @@ def _build_domestic_bball_sim_v341(code: str, iterations: int = 5000) -> Dict[st
         "po_label": "봄배구 진출 확률" if is_vb else "플레이오프 진출 확률",
         "updated_at_kst": st["updated_at_kst"],
         "table": table,
+        "unavailable": not table,
         "fifa_ranking": fifa_rk,
         "club_ranking": club_rk,
         "fifa": fifa_rk,
