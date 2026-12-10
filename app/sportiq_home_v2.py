@@ -31,7 +31,14 @@ _CSS = """
 #sqHomeV2 .h2news a:first-of-type{border-top:0;padding-top:0}
 #sqHomeV2 .h2k{display:block;font-size:12px;color:#94a3b8}
 #sqHomeV2 .h2news b{display:block;font-size:14px;line-height:1.4;margin-top:2px;color:#f1f5f9}
-#sqHomeV2 .h2shorts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#sqHomeV2 .h2shorts{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+#sqHomeV2 .h2shorts::-webkit-scrollbar{display:none}
+#sqHomeV2 .h2short{flex:0 0 calc((100% - 20px) / 3);min-width:0;scroll-snap-align:start}
+#sqHomeV2 .h2nav{display:flex;align-items:center;gap:6px}
+#sqHomeV2 .h2nav button{width:26px;height:26px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;font-size:13px;line-height:1;cursor:pointer}
+#sqHomeV2 .h2nav button:hover{border-color:#38bdf8;color:#f8fafc}
+#sqHomeV2 .h2nav button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#sqHomeV2 .h2shorts{scroll-behavior:auto}}
 #sqHomeV2 .h2th{aspect-ratio:4/5;border-radius:10px;background:#0b1220 center/cover no-repeat;border:1px solid #1e293b}
 #sqHomeV2 .h2short b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.35;margin-top:6px;color:#f1f5f9}
 #sqHomeV2 .h2short small{color:#94a3b8;font-size:12px}
@@ -103,7 +110,7 @@ _HTML = """
       <p class="h2empty">뉴스를 불러오는 중이에요.</p>
     </div>
     <div class="h2box" id="sqHomeV2Shorts">
-      <div class="h2head"><h2>숏폼</h2><span class="h2more">리그·방송사 공식 유튜브</span></div>
+      <div class="h2head"><h2>숏폼</h2><span class="h2nav"><span class="h2more">리그·방송사 공식 유튜브</span><button type="button" data-sq-shorts="-1" aria-label="이전 영상">‹</button><button type="button" data-sq-shorts="1" aria-label="다음 영상">›</button></span></div>
       <p class="h2empty">숏폼을 불러오는 중이에요.</p>
     </div>
   </div>
@@ -193,13 +200,42 @@ _JS = r"""
   }
   function loadShorts(){
     getJson('/api/member/auto-shorts-v4655').then(function(d){
-      var items = (d.items || []).filter(function(x){ return x.source_type === 'youtube_rss' && x.video_id; }).slice(0, 3);
+      var items = (d.items || []).filter(function(x){ return x.source_type === 'youtube_rss' && x.video_id; }).slice(0, 12);
       if (!items.length) return empty('sqHomeV2Shorts', '지금 볼 수 있는 숏폼이 없어요.');
       box('sqHomeV2Shorts', '<div class="h2shorts">' + items.map(function(x){
         var t = String(x.title || '').replace(/^\[[^\]]*\]\s*/, '').split(' | ')[0];
         return '<a class="h2short" href="' + esc(x.youtube_url) + '" target="_blank" rel="noopener noreferrer"><div class="h2th" style="background-image:url(https://i.ytimg.com/vi/' + encodeURIComponent(x.video_id) + '/hqdefault.jpg)"></div><b>' + esc(t) + '</b><small>' + esc(x.channel_name) + '</small></a>';
       }).join('') + '</div>');
+      startShortsRotate();
     }).catch(function(){ empty('sqHomeV2Shorts', '숏폼을 지금 불러오지 못했어요.'); });
+  }
+  // 숏폼: 화살표로 넘기고, 가만히 두면 6초마다 한 칸씩 넘어간다(마우스를 올리면 멈춤).
+  // 목록은 30분마다 새로 받아 온다(서버도 30분마다 공식 채널을 확인한다).
+  var shortsTimer = null, shortsHold = false;
+  function shortsStep(dir){
+    var row = document.querySelector('#sqHomeV2Shorts .h2shorts');
+    if (!row || !row.firstElementChild) return;
+    var w = row.firstElementChild.getBoundingClientRect().width + 10;
+    var max = row.scrollWidth - row.clientWidth - 2;
+    if (dir > 0 && row.scrollLeft >= max) row.scrollLeft = 0;
+    else if (dir < 0 && row.scrollLeft <= 2) row.scrollLeft = row.scrollWidth;
+    else row.scrollBy({left: dir * w});
+  }
+  function startShortsRotate(){
+    var b = document.getElementById('sqHomeV2Shorts');
+    if (!b) return;
+    if (!b.__sqShortsWired) {
+      b.__sqShortsWired = true;
+      b.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-sq-shorts]'); if (t) { e.preventDefault(); shortsStep(Number(t.getAttribute('data-sq-shorts'))); } });
+      b.addEventListener('mouseenter', function(){ shortsHold = true; });
+      b.addEventListener('mouseleave', function(){ shortsHold = false; });
+      b.addEventListener('focusin', function(){ shortsHold = true; });
+      b.addEventListener('focusout', function(){ shortsHold = false; });
+      setInterval(loadShorts, 30 * 60 * 1000);
+    }
+    if (shortsTimer) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    shortsTimer = setInterval(function(){ if (!shortsHold && !document.hidden) shortsStep(1); }, 6000);
   }
   function loadSim(){
     getJson('/api/datacenter/season-sim?league=EPL').then(function(d){
