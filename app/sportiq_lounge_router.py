@@ -26418,6 +26418,11 @@ def _validate_clean_content_v4613(
     if not joined:
         return
 
+    # 0. No HTML: '<' / '>' would let a post, comment or cheer run script in other visitors' browsers.
+    if "<" in joined or ">" in joined:
+        _record_blocked_attempt_v4613(kind_label, actor or "익명", "HTML 꺾쇠(<, >)", joined)
+        raise HTTPException(status_code=400, detail="꺾쇠(<, >)는 쓸 수 없어요. 빼고 다시 등록해 주세요.")
+
     # 1. Excessive repeated-character flood (e.g., 12+ identical chars in a row)
     no_ws = re.sub(r"\s+", "", joined)
     if _REPEAT_CHAR_RE_V4613.search(no_ws):
@@ -27209,6 +27214,8 @@ def register_hashtag(payload: HashtagIn):
     tag = raw if raw.startswith("#") else f"#{raw}"
     if len(tag) < 2 or len(tag) > 32:
         raise HTTPException(status_code=400, detail="해시태그는 1~30자 이내로 입력해 주세요.")
+    if not re.fullmatch(r"#[0-9A-Za-z_가-힣]{1,31}", tag):
+        raise HTTPException(status_code=400, detail="해시태그는 한글·영문·숫자·밑줄(_)만 쓸 수 있어요.")
     _validate_clean_content_v4613([raw], kind_label="해시태그", actor="hashtag", check_flood=False)
     now = time.time()
 
