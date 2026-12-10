@@ -578,5 +578,22 @@ class HomeV2LayoutTests(unittest.TestCase):
         self.assertEqual(once.count('id="sqHomeV2"'), 1)
 
 
+class HomePredictionLeftoverTests(unittest.TestCase):
+    def test_no_certified_first_place_from_tiny_sample(self):
+        src = _read("sportiq_pro_hub.py")
+        self.assertNotIn("공인 1위", src)
+        self.assertIn("Number(bp.top_predictor.settled_total || 0) >= 10", src)
+
+    def test_datacenter_tabs_have_no_ai_prediction_names(self):
+        src = _read("sportiq_datacenter_ui.js")
+        self.assertNotIn("AI 시즌 예측", src)
+        self.assertNotIn("{id:'scorecard',t:", src)
+        self.assertNotIn("AI 브리핑·유럽/코리안 몸값", src)
+
+    def test_empty_battle_column_is_hidden(self):
+        src = _read("sportiq_community.html")
+        self.assertIn("bCard.style.display = 'none'", src)
+
+
 if __name__ == "__main__":
     unittest.main()

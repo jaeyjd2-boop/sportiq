@@ -460,10 +460,9 @@
     if(!grid)return;
     var items=[
       {id:'standings',t:'🔢 리그 순위 (실시간)',s:'11개 리그 순위·득점/도움왕'},
-      {id:'season',t:'📊 AI 시즌 예측',s:'Elo·5,000회 시뮬·FIFA/클럽'},
-      {id:'transfers',t:'💶 해외 이적시장',s:'AI 브리핑·유럽/코리안 몸값'},
-      {id:'injuries',t:'🏥 부상자 명단',s:'구단별 결장자·전력 타격'},
-      {id:'scorecard',t:'🎯 예측 채점표',s:'채점한 예측 기록 공개'}
+      {id:'season',t:'📊 시즌 시뮬레이션',s:'Elo·5,000회 시뮬·FIFA/클럽'},
+      {id:'transfers',t:'💶 해외 이적 뉴스',s:'BBC·ESPN 기사 원문'},
+      {id:'injuries',t:'🏥 부상자 명단',s:'구단별 결장자·전력 타격'}
     ];
     var html='';
     for(var i=0;i<items.length;i++){
@@ -566,7 +565,7 @@
 
   function renderSeason(body){
     dcGetJson('/api/datacenter/season-sim?league='+encodeURIComponent(state.seasonLeague),function(err,d){
-      if(err||!d||!d.ok){body.innerHTML='<div style="color:#f87171">시즌 예측 데이터를 불러오지 못했습니다.</div>';return;}
+      if(err||!d||!d.ok){body.innerHTML='<div style="color:#f87171">시즌 시뮬레이션 데이터를 불러오지 못했습니다.</div>';return;}
       var tbl=d.table||[];
       var fifa=d.fifa_ranking||[];
       var club=d.club_ranking||[];
