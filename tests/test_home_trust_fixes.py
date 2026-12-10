@@ -1192,5 +1192,19 @@ class DcNoSourcePillsTests(unittest.TestCase):
         self.assertIn("순위는 아직 연동되지 않았어요.", js)
 
 
+class RankingUsesSiteNicknameTests(unittest.TestCase):
+    """Ranking picks up a nickname set anywhere on the site (회원 가입, 글쓰기, 손님), not only its own box."""
+
+    def test_reads_all_nickname_keys(self):
+        html = _read("sportiq_community.html")
+        self.assertIn("const keys = ['sportiq_nickname', 'sportiq_member_nick', 'sportiq_sync_nick', 'sportiq_guest_nick'];", html)
+        self.assertEqual(html.count("window.__sqSafeLS.get('sportiq_nickname') || '스포츠팬'"), 0)
+        self.assertIn('onclick="focusMyNickname()"', html)
+
+    def test_server_trims_nickname(self):
+        src = _read("sportiq_issues_ranking.py")
+        self.assertIn('nickname = payload.nickname.replace("<", "").replace(">", "").strip()[:20]', src)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -481,7 +481,8 @@ def get_member_leaderboard(actor_key: str = "") -> Dict[str, Any]:
 @router.post("/api/leaderboard/sync-me")
 def sync_member_leaderboard(payload: LeaderboardSyncRequest) -> Dict[str, Any]:
     actor_key = payload.actor_key.strip()
-    nickname = payload.nickname.strip()
+    # Same rule as the ranking box: at most 20 characters, no angle brackets.
+    nickname = payload.nickname.replace("<", "").replace(">", "").strip()[:20]
     role_badge = (payload.role_badge or "MEMBER").strip() or "MEMBER"
     points = max(0, int(payload.points))
     predictions_count = max(0, int(payload.predictions_count))
