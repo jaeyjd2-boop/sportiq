@@ -603,5 +603,19 @@ class HomeV2MobileNoDuplicateTests(unittest.TestCase):
         self.assertIn("@media (max-width:640px){#sqHomeV2 #sqHomeV2Results{display:none}}", src)
 
 
+class HomeTabsTidyTests(unittest.TestCase):
+    def test_battle_widget_hidden_on_home(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("#shortsHighlightsWidget{display:none!important}", src)
+        self.assertNotIn(".remove()", src)
+
+    def test_duplicate_tabs_hidden_and_row_aligned(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("tidyTabs();", src)
+        self.assertIn("sqTopTacticalShortsBtn", src)
+        self.assertIn("/데이터센터/.test", src)
+        self.assertIn("'max-width','80rem'", src)
+
+
 if __name__ == "__main__":
     unittest.main()
