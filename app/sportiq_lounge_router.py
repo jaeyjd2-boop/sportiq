@@ -22781,7 +22781,7 @@ def _build_domestic_bball_sim_v341(code: str, iterations: int = 5000) -> Dict[st
     probs = [max(0.12, min(0.85, 1.0 / (1.0 + _m.pow(10.0, (avg_elo - t["elo"]) / 380.0)))) for t in meta]
     iters = max(500, min(5000, int(iterations)))
     mult = 3.0 if is_vb else 1.0
-    for _ in range(iters):
+    for _ in range(iters if meta else 0):
         sc_list = []
         for idx, t in enumerate(meta):
             pw = probs[idx]
