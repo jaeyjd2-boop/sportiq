@@ -387,5 +387,27 @@ class NoFakeAnalystsTests(unittest.TestCase):
         self.assertFalse(dc._is_sample_briefing_key_v126("briefing_토트넘_첼시"))
 
 
+class HonestWeeklyBriefingTests(unittest.TestCase):
+    def test_no_invented_fixtures_or_rank_labels(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("_WEEKLY_FIXTURE_SEED = {", src)
+        self.assertNotIn("입스위치 타운", src)
+        self.assertNotIn("상위권 전력 · 최근 호조", src)
+        self.assertNotIn('or "WWDWL"', src)
+        self.assertIn("teams_without_fixture.append(team_name)", src)
+
+    def test_no_invented_pick_confidence_or_odds(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("핸디캡 승 추천", src)
+        self.assertNotIn("급락 스팀 포착", src)
+        self.assertNotIn("confidence = max(62, min(88", src)
+
+    def test_ui_hides_pick_when_there_is_none(self):
+        ui = _read("sportiq_datacenter_ui.js")
+        self.assertIn("승부 예측은 하지 않아요", ui)
+        self.assertNotIn("정배 우세가 유력", ui)
+        self.assertNotIn("주간 최고 신뢰도 추천 픽", ui)
+
+
 if __name__ == "__main__":
     unittest.main()
