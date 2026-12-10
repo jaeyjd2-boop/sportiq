@@ -1080,5 +1080,17 @@ class StandingsUnknownLeagueTests(unittest.TestCase):
         self.assertIsNone(orig)
 
 
+class ShortsDeepLinkNoAutoOpenTests(unittest.TestCase):
+    """A /shorts?match_id=... link (경기판 '공식 숏츠') must not pop the create form over the official shorts."""
+
+    def test_deeplink_only_remembers_match(self):
+        html = (Path(__file__).resolve().parents[1] / "templates" / "shorts.html").read_text(encoding="utf-8")
+        start = html.index("function handleIncomingDeepLink()")
+        body = html[start:html.index("renderTicker();", start)]
+        self.assertNotIn("openCreateModalWithMatch(", body)
+        self.assertIn("state.deeplinkMatch = {", body)
+        self.assertEqual(html.count("openCreateModalWithMatch(state.deeplinkMatch || state.matches[0]); });"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
