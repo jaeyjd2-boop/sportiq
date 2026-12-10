@@ -1031,6 +1031,19 @@ class YoutubeAnalysisShortsTests(unittest.TestCase):
         self.assertIn('id="sqYtShorts" hidden', tpl)
         self.assertIn("https://www.youtube-nocookie.com/embed/", tpl)
         self.assertIn('fetch("/api/shorts/youtube")', tpl)
+class ShortsMatchCardTests(unittest.TestCase):
+    """The shorts viewer shows a match card (team badges + real score) instead of an empty court drawing."""
+
+    def test_viewer_uses_match_card(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("function buildMatchCardV4670(clip) {", src)
+        self.assertIn("        buildMatchCardV4670(clip),", src)
+        self.assertNotIn("\"<div style='margin:2px 0;'>\" + boardSpec.svg + \"</div>\",", src)
+        self.assertIn(">← 카드로 돌아가기</button>", src)
+
+    def test_card_only_shows_real_score(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('var hasScore = (st === "in" || st === "post") && String(mm.home_score) !== "" && String(mm.away_score) !== "";', src)
 
 
 if __name__ == "__main__":
