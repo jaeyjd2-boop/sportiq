@@ -27107,6 +27107,11 @@ def serve_lounge_home(request: Request):
                 rendered = _sportiq_seo_links.inject_home_links(rendered)
             except Exception:
                 pass
+            try:
+                from app import sportiq_home_v2 as _home_v2
+                rendered = _home_v2.inject_home_v2(rendered)
+            except Exception:
+                pass
             if "sqInline7TabBootV4611" not in rendered and "</body>" in rendered:
                 _inline_7tab = (
                     '<style id="sqCritical7TabCssV4611">'
