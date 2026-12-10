@@ -300,5 +300,15 @@ class NoSeededMatchVotesTests(unittest.TestCase):
         self.assertEqual(lr._real_fan_vote_counts_v122(conn, "none"), (0, 0, 0))
 
 
+class RealHotIssuesTests(unittest.TestCase):
+    def test_hot_issues_come_from_real_upcoming_games(self):
+        html = _read("sportiq_community.html")
+        self.assertIn("var ISSUE_DATA = [];", html)
+        self.assertIn("ISSUE_DATA = buildIssuesFromMatches(gmData.matches);", html)
+        for invented in ("포체티노", "한일전 도쿄돔 결승", "NBA 파이널 리매치", "스탠리컵 리턴", "뮌헨 글로벌 게임", "경기당 3점 시도 42회"):
+            self.assertNotIn(invented, html)
+        self.assertIn("${escIssue(item.title)}", html)
+
+
 if __name__ == "__main__":
     unittest.main()
