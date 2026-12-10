@@ -735,5 +735,17 @@ class NoFakeShortsCountsTests(unittest.TestCase):
         self.assertIn("승부 투표하러 가기 →", hub)
 
 
+class Top20ZeroInterestTests(unittest.TestCase):
+    def test_no_medals_for_zero_interest(self):
+        html = _read("sportiq_community.html")
+        self.assertEqual(html.count("const hasVotes = Number(m.votes || 0) > 0;"), 2)
+        self.assertEqual(html.count("(hasVotes ? formatRankBadge(m.rank) : '')"), 2)
+        self.assertNotIn("'\" class=\"sq-card-shorts-btn", html)
+
+    def test_no_3d_tactics_links_left(self):
+        for name in ("sportiq_community.html", "sportiq_pro_hub.py"):
+            self.assertNotIn("3D 전술 반박", _read(name), name)
+
+
 if __name__ == "__main__":
     unittest.main()
