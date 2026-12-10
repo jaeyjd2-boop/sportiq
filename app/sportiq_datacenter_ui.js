@@ -463,7 +463,7 @@
       {id:'season',t:'📊 AI 시즌 예측',s:'Elo·5,000회 시뮬·FIFA/클럽'},
       {id:'transfers',t:'💶 해외 이적시장',s:'AI 브리핑·유럽/코리안 몸값'},
       {id:'injuries',t:'🏥 부상자 명단',s:'구단별 결장자·전력 타격'},
-      {id:'scorecard',t:'🎯 적중률 투명 공개',s:'4대 AI·회원 승부예측 성적표'}
+      {id:'scorecard',t:'🎯 예측 채점표',s:'채점한 예측 기록 공개'}
     ];
     var html='';
     for(var i=0;i<items.length;i++){
@@ -706,6 +706,10 @@
       var rg=d.recent_graded||[];
       var ml=d.member_leaderboard||[];
       var h='';
+      if(!ms.length&&!rg.length&&!ml.length){
+        body.innerHTML='<div class="dc-card" style="padding:18px;line-height:1.6"><div style="font-size:14px;font-weight:800;margin-bottom:6px">📋 예측 채점표</div><div style="font-size:13px;color:#cbd5e1">'+dcEsc(s.note||'아직 채점한 예측 기록이 없어요.')+'</div></div>';
+        return;
+      }
       if(d.is_sample){h+='<div style="font-size:12px;color:#fbbf24;font-weight:700;margin:0 0 10px">⚠️ '+dcEsc(d.sample_note||'아래 적중률·모델 성적은 예시값입니다.')+'</div>';}
       h+='<div class="dc-kpi-grid">'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">🏆 현재 선두 모델</div><div class="dc-kpi-val">'+dcEsc(s.leader_model||'-')+'</div></div>'
