@@ -16100,20 +16100,10 @@ _FRONTEND_V22_JS = r'''
              "<path d='M 40 216 A 100 94 0 0 1 240 216' fill='none' stroke='rgba(251,191,36,0.45)' stroke-width='1.5'/>" +
              "<rect x='102' y='128' width='76' height='88' fill='rgba(249,115,22,0.13)' stroke='rgba(251,191,36,0.4)' stroke-width='1.3'/>" +
              "<circle cx='140' cy='128' r='26' fill='none' stroke='rgba(251,191,36,0.35)' stroke-width='1.2'/>" +
-             "<path class='sq-v55-tac-line' d='M 140 68 L 190 104' fill='none' stroke='#38bdf8' stroke-width='2.5' marker-end='url(#sqArrSkyV60)'/>" +
-             "<path class='sq-v55-tac-line' d='M 195 108 L 232 158' fill='none' stroke='#38bdf8' stroke-width='2.5' marker-end='url(#sqArrSkyV60)'/>" +
-             "<path class='sq-v55-tac-line' d='M 192 112 L 146 180' fill='none' stroke='#34d399' stroke-width='2.5' marker-end='url(#sqArrGrnV60)'/>" +
-             "<circle class='sq-v55-tac-node' cx='140' cy='68' r='7.5' fill='#f97316' stroke='#fff' stroke-width='1.6'/>" +
              "<text x='140' y='71' text-anchor='middle' fill='#fff' font-size='8' font-weight='900'>1</text>" +
-             "<circle class='sq-v55-tac-node' cx='195' cy='108' r='7.5' fill='#38bdf8' stroke='#fff' stroke-width='1.6'/>" +
              "<text x='195' y='111' text-anchor='middle' fill='#020617' font-size='8' font-weight='900'>2</text>" +
-             "<circle class='sq-v55-tac-node' cx='236' cy='166' r='7.5' fill='#10b981' stroke='#fff' stroke-width='1.6'/>" +
              "<text x='236' y='169' text-anchor='middle' fill='#020617' font-size='8' font-weight='900'>3</text>" +
              "<circle cx='140' cy='192' r='6.5' fill='rgba(251,113,133,0.22)' stroke='#fb7185' stroke-width='2.2'/>" +
-             svgTagPill(140, 38, "PG 볼핸들러", "rgba(249,115,22,0.86)", "#fff") +
-             svgTagPill(218, 80, "스크린·픽", "rgba(14,165,233,0.86)", "#fff") +
-             svgTagPill(222, 182, "코너 3점", "rgba(16,185,129,0.88)", "#022c22") +
-             svgTagPill(92, 184, "림 어택", "rgba(244,63,94,0.85)", "#fff") +
              "</svg>"
       };
     }
@@ -16125,14 +16115,7 @@ _FRONTEND_V22_JS = r'''
              "<line x1='12' y1='84' x2='268' y2='84' stroke='rgba(56,189,248,0.52)' stroke-width='2'/>" +
              "<circle cx='78' cy='150' r='26' fill='none' stroke='rgba(244,63,94,0.42)' stroke-width='1.4'/>" +
              "<circle cx='202' cy='150' r='26' fill='none' stroke='rgba(244,63,94,0.42)' stroke-width='1.4'/>" +
-             "<path class='sq-v55-tac-line' d='M 78 92 L 194 140' fill='none' stroke='#38bdf8' stroke-width='2.7' marker-end='url(#sqArrSkyV60)'/>" +
-             "<path class='sq-v55-tac-line' d='M 202 144 L 146 188' fill='none' stroke='#34d399' stroke-width='2.7' marker-end='url(#sqArrGrnV60)'/>" +
-             "<circle class='sq-v55-tac-node' cx='78' cy='92' r='7.5' fill='#38bdf8' stroke='#fff' stroke-width='1.6'/>" +
-             "<circle class='sq-v55-tac-node' cx='202' cy='144' r='7.5' fill='#10b981' stroke='#fff' stroke-width='1.6'/>" +
              "<rect x='124' y='192' width='32' height='12' rx='3' fill='rgba(244,63,94,0.34)' stroke='#fb7185' stroke-width='1.5'/>" +
-             svgTagPill(84, 58, "블루라인 전개", "rgba(14,165,233,0.88)", "#fff") +
-             svgTagPill(212, 114, "원타이머", "rgba(16,185,129,0.88)", "#022c22") +
-             svgTagPill(140, 170, "슬롯 마무리", "rgba(244,63,94,0.86)", "#fff") +
              "</svg>"
       };
     }
@@ -16142,13 +16125,6 @@ _FRONTEND_V22_JS = r'''
         svg: "<svg viewBox='0 0 280 226' style='width:100%;height:130px;opacity:0.96;'>" + defs +
              "<polygon points='140,22 232,114 140,204 48,114' fill='rgba(16,185,129,0.08)' stroke='rgba(148,163,184,0.4)' stroke-width='1.5'/>" +
              "<rect x='114' y='74' width='52' height='62' fill='rgba(56,189,248,0.12)' stroke='rgba(56,189,248,0.6)' stroke-width='1.5'/>" +
-             "<path class='sq-v55-tac-line' d='M 140 34 Q 146 92 126 122' fill='none' stroke='#fb7185' stroke-width='2.7' marker-end='url(#sqArrRedV60)'/>" +
-             "<path class='sq-v55-tac-line' d='M 140 34 Q 148 92 155 112' fill='none' stroke='#38bdf8' stroke-width='2.5' marker-end='url(#sqArrSkyV60)'/>" +
-             "<circle class='sq-v55-tac-node' cx='124' cy='126' r='6.5' fill='#f43f5e' stroke='#fff' stroke-width='1.5'/>" +
-             "<circle class='sq-v55-tac-node' cx='156' cy='116' r='6.5' fill='#38bdf8' stroke='#fff' stroke-width='1.5'/>" +
-             svgTagPill(140, 14, "동일 릴리스", "rgba(30,41,59,0.92)", "#e2e8f0") +
-             svgTagPill(76, 134, "스플리터", "rgba(244,63,94,0.88)", "#fff") +
-             svgTagPill(208, 110, "하이포심", "rgba(14,165,233,0.88)", "#fff") +
              "</svg>"
       };
     }
@@ -16159,18 +16135,7 @@ _FRONTEND_V22_JS = r'''
            "<line x1='12' y1='112' x2='268' y2='112' stroke='rgba(110,231,183,0.3)' stroke-width='1.3'/>" +
            "<circle cx='140' cy='112' r='26' fill='none' stroke='rgba(110,231,183,0.3)' stroke-width='1.3'/>" +
            "<rect x='84' y='8' width='112' height='42' fill='none' stroke='rgba(110,231,183,0.38)' stroke-width='1.3'/>" +
-           "<path class='sq-v55-tac-line' d='M 74 168 L 132 122' fill='none' stroke='#fde047' stroke-width='2.6' marker-end='url(#sqArrGldV60)'/>" +
-           "<path class='sq-v55-tac-line' d='M 138 118 L 192 80' fill='none' stroke='#fde047' stroke-width='2.6' marker-end='url(#sqArrGldV60)'/>" +
-           "<path class='sq-v55-tac-line' d='M 198 76 L 150 32' fill='none' stroke='#fb7185' stroke-width='2.6' marker-end='url(#sqArrRedV60)'/>" +
-           "<path class='sq-v55-tac-line' d='M 198 152 L 198 84' fill='none' stroke='#38bdf8' stroke-width='2.2' marker-end='url(#sqArrSkyV60)'/>" +
-           "<circle class='sq-v55-tac-node' cx='74' cy='168' r='7.5' fill='#10b981' stroke='#fff' stroke-width='1.6'/>" +
-           "<circle class='sq-v55-tac-node' cx='138' cy='118' r='7.5' fill='#38bdf8' stroke='#fff' stroke-width='1.6'/>" +
-           "<circle class='sq-v55-tac-node' cx='198' cy='76' r='7.5' fill='#f59e0b' stroke='#fff' stroke-width='1.6'/>" +
            "<circle cx='144' cy='24' r='6.5' fill='#ef4444' stroke='#fff' stroke-width='1.5'/>" +
-           svgTagPill(74, 182, "빌드업 기점", "rgba(16,185,129,0.88)", "#022c22") +
-           svgTagPill(96, 94, "전환 패스", "rgba(14,165,233,0.88)", "#fff") +
-           svgTagPill(222, 54, "하프스페이스", "rgba(245,158,11,0.90)", "#020617") +
-           svgTagPill(144, 34, "컷백 슈팅", "rgba(239,68,68,0.88)", "#fff") +
            "</svg>"
     };
   }
@@ -16531,7 +16496,7 @@ _FRONTEND_V22_JS = r'''
       viewportInnerHtml = [
         "<div>",
         "  <div style='display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;'>",
-        "    <span style='background:rgba(2,6,23,0.72);padding:3px 9px;border-radius:999px;color:#6ee7b7;border:1px solid rgba(110,231,183,0.34);'>" + escHtmlShortsV55(clip.badge || "⚽ 축구 TACTICAL") + "</span>",
+        "    <span style='background:rgba(2,6,23,0.72);padding:3px 9px;border-radius:999px;color:#6ee7b7;border:1px solid rgba(110,231,183,0.34);'>" + escHtmlShortsV55(clip.badge || "📺 스포츠") + "</span>",
         "    <span id='sqV55TimeLabel' style='background:rgba(2,6,23,0.72);padding:2.5px 8px;border-radius:999px;color:#f8fafc;font-variant-numeric:tabular-nums;'>" + formatSecV55(secNowV60) + " / 00:20</span>",
         "  </div>",
         segBarsHtmlV60,
@@ -35058,15 +35023,15 @@ _AUTO_SHORTS_LAST_FORCE_TS_V4655: float = 0.0
 
 # 12 Wikidata-verified Official Sports League & Broadcaster YouTube Channel IDs (keyless Atom RSS)
 _OFFICIAL_YT_CHANNELS_V4655: Tuple[Tuple[str, str, str, str, str], ...] = (
-    ("EPL", "soccer", "⚽ 축구 TACTICAL", "Premier League 공식", "UCG5qGWdu8nIRZqJ_GgDwQ-w"),
-    ("LALIGA", "soccer", "⚽ 축구 TACTICAL", "LaLiga 공식", "UCTv-XvfzLX3i4IGWAm4sbmA"),
-    ("SERIEA", "soccer", "⚽ 축구 TACTICAL", "Serie A 공식", "UCBJeMCIeLQos7wacox4hmLQ"),
-    ("BUNDESLIGA", "soccer", "⚽ 축구 TACTICAL", "Bundesliga 공식", "UC6UL29enLNe4mqwTfAyeNuw"),
-    ("LIGUE1", "soccer", "⚽ 축구 TACTICAL", "Ligue 1 공식", "UC58LMAlfwtGRNR6Xpd4DlSA"),
-    ("UCL", "soccer", "⚽ 축구 TACTICAL", "UEFA 공식", "UCyGa1YEx9ST66rYrJTGIKOw"),
-    ("KLEAGUE", "soccer", "⚽ 축구 TACTICAL", "FC 서울 · K리그 공식", "UCXtWUl6qmPtibHVKIXbZlcA"),
-    ("NBA", "basketball", "🏀 농구 NBA", "NBA 공식", "UCWJ2lWNubArHWmf3FIHbfcQ"),
-    ("NHL", "hockey", "🏒 하키 NHL", "NHL 공식", "UCqFMzb-4AUf6WAIbl132QKA"),
+    ("EPL", "soccer", "⚽ 축구", "Premier League 공식", "UCG5qGWdu8nIRZqJ_GgDwQ-w"),
+    ("LALIGA", "soccer", "⚽ 축구", "LaLiga 공식", "UCTv-XvfzLX3i4IGWAm4sbmA"),
+    ("SERIEA", "soccer", "⚽ 축구", "Serie A 공식", "UCBJeMCIeLQos7wacox4hmLQ"),
+    ("BUNDESLIGA", "soccer", "⚽ 축구", "Bundesliga 공식", "UC6UL29enLNe4mqwTfAyeNuw"),
+    ("LIGUE1", "soccer", "⚽ 축구", "Ligue 1 공식", "UC58LMAlfwtGRNR6Xpd4DlSA"),
+    ("UCL", "soccer", "⚽ 축구", "UEFA 공식", "UCyGa1YEx9ST66rYrJTGIKOw"),
+    ("KLEAGUE", "soccer", "⚽ 축구", "FC 서울 · K리그 공식", "UCXtWUl6qmPtibHVKIXbZlcA"),
+    ("NBA", "basketball", "🏀 농구", "NBA 공식", "UCWJ2lWNubArHWmf3FIHbfcQ"),
+    ("NHL", "hockey", "🏒 하키", "NHL 공식", "UCqFMzb-4AUf6WAIbl132QKA"),
     ("MLB", "baseball", "⚾ 야구", "MLB 공식", "UCoLrcjPV5PbUrUyXq5mjc_A"),
     ("KBO", "baseball", "⚾ 야구", "KBO 공식", "UCoVz66yWHzVsXAFG8WhJK9g"),
     ("ESPN", "auto", "🔥 글로벌 스포츠", "ESPN 공식", "UCiWLfSweyRNmLpgEHekhoAg"),
@@ -35178,20 +35143,21 @@ def _extract_yt_video_id_v4655(url_or_id: str) -> str:
 def _classify_yt_sport_v4655(default_sport: str, title: str, desc: str = "") -> Tuple[str, str]:
     if default_sport in ("soccer", "basketball", "hockey", "baseball"):
         badge_map = {
-            "soccer": "⚽ 축구 TACTICAL",
-            "basketball": "🏀 농구 NBA",
-            "hockey": "🏒 하키 NHL",
+            "soccer": "⚽ 축구",
+            "basketball": "🏀 농구",
+            "hockey": "🏒 하키",
             "baseball": "⚾ 야구",
         }
         return (default_sport, badge_map[default_sport])
     blob = f"{title} {desc}"
     if _RE_NBA_V4627.search(blob):
-        return ("basketball", "🏀 농구 NBA")
+        return ("basketball", "🏀 농구")
     if _RE_NHL_V4627.search(blob):
-        return ("hockey", "🏒 하키 NHL")
+        return ("hockey", "🏒 하키")
     if _RE_MLB_V4627.search(blob):
         return ("baseball", "⚾ 야구")
-    return ("soccer", "⚽ 축구 TACTICAL")
+    # Unknown sport (e.g. ESPN college games, award shows): don't call it soccer.
+    return ("other", "📺 스포츠")
 
 
 def _localize_yt_title_ko_v4655(raw_title: str, sport: str, ch_label: str) -> str:
@@ -35509,7 +35475,7 @@ def _build_match_tactical_clips_v4655(yt_clips: List[Dict[str, Any]]) -> List[Di
             "source_type": "match_tactical",
             "sport": sp_raw,
             "league": lg_disp,
-            "badge": badge_by_sport.get(sp_raw, "⚽ 축구 TACTICAL"),
+            "badge": badge_by_sport.get(sp_raw, "⚽ 축구"),
             "kicker": f"오늘 경기 · {lg_disp}",
             "channel_name": matched_ch,
             "title": title_ko,
@@ -35734,7 +35700,7 @@ def _hydrate_auto_shorts_for_actor_v4655(actor_key: str = "", nickname: str = ""
             "source_type": it.get("source_type", "match_tactical"),
             "sport": it.get("sport", "soccer"),
             "league": it.get("league", ""),
-            "badge": it.get("badge", "⚽ 축구 TACTICAL"),
+            "badge": it.get("badge", "⚽ 축구"),
             "kicker": it.get("kicker", ""),
             "channel_name": it.get("channel_name", ""),
             "title": it.get("title", ""),
