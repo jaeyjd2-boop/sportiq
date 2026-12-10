@@ -1020,5 +1020,24 @@ class YoutubeAnalysisShortsTests(unittest.TestCase):
         self.assertIn('fetch("/api/shorts/youtube")', tpl)
 
 
+class HomeOfficialShortsRowTests(unittest.TestCase):
+    """The home shorts tab opens with the Korean leagues' official shorts row."""
+
+    def test_row_added_and_kept_visible(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("function ensureHomeOfficialShortsRowV4671(shortsSec) {", src)
+        self.assertIn('ch.id !== "sqAutoShortsStudioV4655" && ch.id !== "sqHomeOfficialShorts"', src)
+        self.assertIn("    ensureHomeOfficialShortsRowV4671(shortsSec);", src)
+        self.assertIn("shortsSec.insertBefore(sec, shortsSec.firstChild);", src)
+
+    def test_row_uses_official_endpoint_and_escapes(self):
+        src = _read("sportiq_lounge_router.py")
+        start = src.index("function ensureHomeOfficialShortsRowV4671")
+        body = src[start:start + 5000]
+        self.assertIn('fetch("/api/shorts/youtube")', body)
+        self.assertIn("https://www.youtube-nocookie.com/embed/", body)
+        self.assertIn("escHtmlShortsV55(it.title)", body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -16438,6 +16438,62 @@ _FRONTEND_V22_JS = r'''
     }, 500);
   }
 
+  // Row of shorts from the Korean leagues' official channels (/api/shorts/youtube) at the top of the home shorts tab.
+  function ensureHomeOfficialShortsRowV4671(shortsSec) {
+    if (!shortsSec || document.getElementById("sqHomeOfficialShorts")) return;
+    var sec = document.createElement("section");
+    sec.id = "sqHomeOfficialShorts";
+    sec.hidden = true;
+    sec.setAttribute("aria-label", "국내 리그 공식 숏츠");
+    sec.className = "glass-card rounded-2xl p-4";
+    sec.innerHTML = "<div style='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;'>" +
+      "<h2 style='margin:0;font-size:15px;font-weight:900;color:#f8fafc;display:flex;align-items:center;gap:6px;'>📺 분석숏츠 <span style='background:#f43f5e;color:#fff;font-size:10px;font-weight:900;border-radius:999px;padding:2px 7px;'>LIVE</span></h2>" +
+      "<span style='font-size:11px;color:#94a3b8;'>K리그·KBL·WKBL·KBO 공식 채널</span></div>" +
+      "<div id='sqHomeOfficialShortsRow' style='display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity;'></div>";
+    shortsSec.insertBefore(sec, shortsSec.firstChild);
+
+    var modal = document.createElement("div");
+    modal.id = "sqHomeOfficialShortsModal";
+    modal.hidden = true;
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "공식 숏츠 재생");
+    modal.style.cssText = "position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.84);align-items:center;justify-content:center;padding:16px;";
+    modal.innerHTML = "<div style='position:relative;width:min(380px,92vw);'>" +
+      "<button type='button' id='sqHomeOfficialShortsClose' aria-label='닫기' style='position:absolute;top:-42px;right:0;width:34px;height:34px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:16px;cursor:pointer;'>✕</button>" +
+      "<div id='sqHomeOfficialShortsFrame' style='width:100%;aspect-ratio:9/16;max-height:84vh;background:#000;border-radius:14px;overflow:hidden;'></div></div>";
+    document.body.appendChild(modal);
+    var frame = modal.querySelector("#sqHomeOfficialShortsFrame");
+    function closeModal() { frame.innerHTML = ""; modal.hidden = true; modal.style.display = "none"; }
+    function openVideo(id) {
+      if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return;
+      frame.innerHTML = "<iframe src='https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&rel=0' title='공식 숏츠' style='width:100%;height:100%;border:0;' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>";
+      modal.hidden = false;
+      modal.style.display = "flex";
+    }
+    modal.querySelector("#sqHomeOfficialShortsClose").addEventListener("click", closeModal);
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) closeModal(); });
+
+    var row = sec.querySelector("#sqHomeOfficialShortsRow");
+    row.addEventListener("click", function (e) {
+      var card = e.target.closest ? e.target.closest("[data-yt-id]") : null;
+      if (card) openVideo(card.getAttribute("data-yt-id"));
+    });
+    fetch("/api/shorts/youtube").then(function (r) { return r.json(); }).then(function (d) {
+      var items = (d && d.enabled && Array.isArray(d.items)) ? d.items : [];
+      if (!items.length) return;
+      row.innerHTML = items.map(function (it) {
+        return "<button type='button' data-yt-id='" + escHtmlShortsV55(it.video_id) + "' style='flex:0 0 132px;scroll-snap-align:start;background:#1a2233;border:1px solid #28354d;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;text-align:left;color:#f4f7fb;'>" +
+          "<img src='" + escHtmlShortsV55(it.thumb) + "' alt='' loading='lazy' style='display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#000;'/>" +
+          "<span style='display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.35;padding:7px 8px 4px;'>" + escHtmlShortsV55(it.title) + "</span>" +
+          (it.channel ? "<span style='display:block;font-size:11px;color:#9fb0c7;padding:0 8px 9px;'>" + escHtmlShortsV55(it.channel) + "</span>" : "") +
+          "</button>";
+      }).join("");
+      sec.hidden = false;
+    }).catch(function () {});
+  }
+
   function renderAutoShortsStudioV4655() {
     var shortsSec = document.getElementById("tab-shorts");
     if (!shortsSec) return;
@@ -16445,13 +16501,14 @@ _FRONTEND_V22_JS = r'''
 
     if (shortsSec.getAttribute("data-sq-v4655-managed") !== "1") {
       Array.prototype.forEach.call(shortsSec.children, function (ch) {
-        if (ch && ch.id !== "sqAutoShortsStudioV4655") {
+        if (ch && ch.id !== "sqAutoShortsStudioV4655" && ch.id !== "sqHomeOfficialShorts") {
           ch.setAttribute("data-sq-legacy-shorts-hidden", "1");
           ch.style.display = "none";
         }
       });
       shortsSec.setAttribute("data-sq-v4655-managed", "1");
     }
+    ensureHomeOfficialShortsRowV4671(shortsSec);
 
     var host = document.getElementById("sqAutoShortsStudioV4655");
     if (!host) {
