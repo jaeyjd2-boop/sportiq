@@ -909,8 +909,11 @@ def api_bowling_pin() -> Dict[str, Any]:
         top_predictor = None
     try:
         from app import sportiq_quick_picks as qp
+        from app import sportiq_pick_ledger as pl
         for p in (qp.list_recent_picks(limit=40) or []):
             if str(p.get("settlement_status") or "").strip().lower() != "hit":
+                continue
+            if not pl.is_verifiable_pick(p.get("created_at"), p.get("kickoff_at")):
                 continue
             pid = int(p["id"])
             score_txt = str(p.get("settled_score") or p.get("final_score") or "").strip()

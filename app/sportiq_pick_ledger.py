@@ -948,20 +948,23 @@ def get_author_verified_stats(author_slug: str) -> Dict[str, Any]:
     with qp._db_tx() as ctx:
         rows = qp._q_all(
             ctx,
-            "SELECT id, league, settlement_status FROM quick_picks WHERE author_slug = :s AND status = 'active' ORDER BY id DESC",
+            "SELECT id, league, settlement_status, created_at, kickoff_at FROM quick_picks WHERE author_slug = :s AND status = 'active' ORDER BY id DESC",
             {"s": slug},
         )
     hits = 0
     misses = 0
     pushes = 0
     pending = 0
+    unverified = 0
     recent_outcomes: List[str] = []
     lg_buckets: Dict[str, Dict[str, int]] = {}
     for r in rows:
         st = str(r.get("settlement_status") or "pending").strip().lower()
         lg_code = str(r.get("league") or "OTHER").strip().upper() or "OTHER"
         b = lg_buckets.setdefault(lg_code, {"hits": 0, "misses": 0, "pushes": 0, "pending": 0})
-        if st == "hit":
+        if st in ("hit", "miss") and not has_recorded_kickoff(r.get("kickoff_at")):
+            unverified += 1
+        elif st == "hit":
             hits += 1
             b["hits"] += 1
             recent_outcomes.append("W")
@@ -1009,6 +1012,7 @@ def get_author_verified_stats(author_slug: str) -> Dict[str, Any]:
         "misses": misses,
         "pushes": pushes,
         "pending": pending,
+        "unverified": unverified,
         "hit_rate_pct": rate,
         "recent_form": recent_outcomes[:5],
         "win_streak": streak,
@@ -1634,6 +1638,32 @@ def _normalize_leaderboard_league(raw: str) -> str:
     return ""
 
 
+_KST_LEDGER = timezone(timedelta(hours=9))
+
+
+def _parse_ledger_ts(value: Any) -> Optional[datetime]:
+    txt = str(value or "").strip()
+    if not txt:
+        return None
+    try:
+        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt if dt.tzinfo else dt.replace(tzinfo=_KST_LEDGER)
+
+
+def has_recorded_kickoff(kickoff_at: Any) -> bool:
+    """Hit/miss counts toward 실측 전적 only for picks tied to a match with a recorded kick-off."""
+    return _parse_ledger_ts(kickoff_at) is not None
+
+
+def is_verifiable_pick(created_at: Any, kickoff_at: Any) -> bool:
+    """A result counts as '실측' only when the pick has a recorded kick-off and was posted before it."""
+    c_dt = _parse_ledger_ts(created_at)
+    k_dt = _parse_ledger_ts(kickoff_at)
+    return bool(c_dt and k_dt and c_dt < k_dt)
+
+
 def build_verified_leaderboard(limit: int = 50, league: str = "") -> Dict[str, Any]:
     active_lg = _normalize_leaderboard_league(league)
     rows: List[Dict[str, Any]] = []
@@ -1645,7 +1675,7 @@ def build_verified_leaderboard(limit: int = 50, league: str = "") -> Dict[str, A
                 rows = qp._q_all(
                     ctx,
                     """
-                    SELECT id, league, author_name, author_slug, settlement_status, created_at
+                    SELECT id, league, author_name, author_slug, settlement_status, created_at, kickoff_at
                     FROM quick_picks
                     WHERE status = 'active' AND UPPER(league) = :lg
                     ORDER BY id DESC
@@ -1657,7 +1687,7 @@ def build_verified_leaderboard(limit: int = 50, league: str = "") -> Dict[str, A
                 rows = qp._q_all(
                     ctx,
                     """
-                    SELECT id, league, author_name, author_slug, settlement_status, created_at
+                    SELECT id, league, author_name, author_slug, settlement_status, created_at, kickoff_at
                     FROM quick_picks
                     WHERE status = 'active'
                     ORDER BY id DESC
@@ -1681,13 +1711,17 @@ def build_verified_leaderboard(limit: int = 50, league: str = "") -> Dict[str, A
                 "misses": 0,
                 "pushes": 0,
                 "pending": 0,
+                "unverified": 0,
                 "total_picks": 0,
                 "recent_outcomes": [],
             },
         )
         rec["total_picks"] += 1
         st = str(r.get("settlement_status") or "pending").lower()
-        if st == "hit":
+        if st in ("hit", "miss") and not has_recorded_kickoff(r.get("kickoff_at")):
+            # No kick-off on record (or posted after it): the result can't be shown as a verified hit/miss.
+            rec["unverified"] += 1
+        elif st == "hit":
             rec["hits"] += 1
             rec["recent_outcomes"].append("W")
         elif st == "miss":
