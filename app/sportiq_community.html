@@ -516,7 +516,7 @@
         <div id="autoAnalystBar" class="glass-card rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-1">
             <div class="flex items-center gap-2 text-sm font-bold text-emerald-300">
-              <span>🤖 00:00 KST 글로벌 TOP 20 커뮤니티 자동 분석 엔진 가동 중</span>
+              <span>🗓️ 매일 00:00 관심 순위 요약</span>
               <span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-500/30">LIVE</span><span id="autonomousStatusBadge" class="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 border border-cyan-500/30">🔄 4대 무인 자동순환·보안 가동 중</span>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
@@ -524,12 +524,12 @@
               <span>·</span>
               <span>다음 예정: <strong id="autoAnalystNextRun" class="text-cyan-300">내일 00:00 KST</strong></span>
               <span>·</span>
-              <span>분석 대상: <strong id="autoAnalystCount" class="text-amber-300">TOP 20</strong></span>
+              <span>요약 대상: <strong id="autoAnalystCount" class="text-amber-300">TOP 20</strong></span>
             </div>
           </div>
           <button type="button" onclick="openAiScorecardModal()" class="rounded-xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-bold text-xs px-3 py-2 transition">📊 AI 적중 성적표</button>
         <button id="btnRunAutoAnalyst" onclick="runAutoAnalystNow()" style="display:none" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3.5 py-2 transition shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
-            <span>⚡ 지금 TOP 20 분석 갱신</span>
+            <span>⚡ 지금 관심 순위 요약 갱신</span>
           </button>
           <script>try{if(localStorage.getItem("sq_admin_view")==="1")document.getElementById("btnRunAutoAnalyst").style.display=""}catch(e){}</script>
         </div>
@@ -1669,15 +1669,15 @@ function mergeAutoAnalystPosts(data) {
     league: mapAutoLeague(item.league, item.sport),
     autoBadge: item.badge_text,
     isPro: true,
-    author: 'SportIQ 00:00 자동분석 AI',
-    trust: item.confidence_score || 85,
+    author: 'SportIQ 관심 순위 요약',
+    trust: 0,
     time: item.is_summary ? 0 : (item.rank_num || 1),
     title: item.title,
     body: item.content,
     homeLabel: item.sentiment_home_label || '홈/정배 여론',
     awayLabel: item.sentiment_away_label || '원정/역배 여론',
-    homePct: item.sentiment_home_pct || 55,
-    awayPct: item.sentiment_away_pct || 45,
+    homePct: 0,
+    awayPct: 0,
     tacticalPoints: item.tactical_points || '',
     recommendedPick: item.recommended_pick || '',
     tags: (item.hashtags || '').split(/\s+/).filter(Boolean),
@@ -1701,16 +1701,16 @@ async function loadAutoAnalystPosts() {
 
 async function runAutoAnalystNow() {
   const btn = document.getElementById('btnRunAutoAnalyst');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ TOP 20 분석 갱신 중...</span>'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ 관심 순위 요약 갱신 중...</span>'; }
   try {
     const res = await fetch('/api/auto-analyst/run-now', { method: 'POST' });
     const data = await res.json();
     mergeAutoAnalystPosts(data);
-    showToast('⚡ 실시간 TOP 20 순위를 반영해 커뮤니티 자동 분석이 갱신되었습니다!');
+    showToast('관심 순위 요약을 새로 만들었어요.');
   } catch (e) {
     showToast('분석 갱신 중 오류가 발생했습니다.');
   } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<span>⚡ 지금 TOP 20 분석 갱신</span>'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<span>⚡ 지금 관심 순위 요약 갱신</span>'; }
   }
 }
 
