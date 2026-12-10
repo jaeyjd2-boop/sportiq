@@ -22984,6 +22984,22 @@ def _build_domestic_bball_injuries_v341(code: str, severity: str = "all", q: str
     global _LIVE_EPL_INJ_SAMPLE_CACHE_V4635
     cu = _normalize_dom_lg_code_v4624(code)
     is_vb = cu in ("VLEAGUE_M", "VLEAGUE_W")
+    # The _KBL_WKBL_INJURIES_V34 / _VLEAGUE_INJURIES_V4624 rows were written by hand, not taken from
+    # an official injury list, so they must not be shown as real players' injuries. Same answer as
+    # K리그: no data yet (0명 here means "not connected", not "no injuries").
+    return {
+        "ok": True,
+        "league": cu,
+        "league_name": _build_domestic_bball_standings_v341(cu).get("league_name") or cu,
+        "items": [],
+        "injuries": [],
+        "total": 0,
+        "summary": {"total": 0, "out": 0, "doubtful": 0},
+        "kpis": {"total_injured": 0, "avg_per_team": 0, "top_part": "", "hardest_hit": [], "hardest_hit_labels": [], "full_squad": []},
+        "source": "부상자 데이터 미연동",
+        "is_sample": True,
+        "sample_note": "KBL·WKBL·V-리그 부상자 데이터는 아직 연동되지 않았습니다.",
+    }
     raw_items = list(_VLEAGUE_INJURIES_V4624[cu] if is_vb else _KBL_WKBL_INJURIES_V34[cu])
     items = [_enrich_dom_injury_item_v4633(x) for x in raw_items]
     st = _build_domestic_bball_standings_v341(cu)
