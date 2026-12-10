@@ -334,41 +334,10 @@ def _build_match_model(
     edge_home = round(ai_home - mkt_home, 1)
     edge_away = round(ai_away - mkt_away, 1)
     edge_pct = edge_home if abs(edge_home) >= abs(edge_away) else edge_away
-    value_badge = "💎 AI 밸류 포착" if edge_pct >= 8.4 else ""
+    value_badge = ""
 
-    forms_pool = ("W-W-D-W-W", "W-D-W-L-W", "W-W-L-W-D", "L-W-W-D-W", "D-W-L-W-W")
-    home_form = forms_pool[h % len(forms_pool)]
-    away_form = forms_pool[(h >> 3) % len(forms_pool)]
-
-    if is_soccer:
-        expected_metric = f"xG {home} {1.25 + (h % 14) * 0.1:.2f} : {0.95 + ((h >> 5) % 12) * 0.1:.2f} {away}"
-    elif sport in ("농구", "basketball"):
-        expected_metric = f"예상 ORtg {112 + (h % 9)} vs {108 + ((h >> 5) % 9)}"
-    elif sport in ("하키", "hockey"):
-        expected_metric = f"예상 xGF {2.8 + (h % 9) * 0.1:.1f} vs {2.4 + ((h >> 5) % 9) * 0.1:.1f}"
-    else:
-        expected_metric = f"파워 인덱스 {(buzz_score or 82.0):.1f} / 화제성 {votes}"
-
-    h2h_wins = 2 + (h % 3)
-    h2h_losses = 5 - h2h_wins - (1 if is_soccer and (h % 2 == 0) else 0)
-    h2h_draws = 5 - h2h_wins - max(0, h2h_losses)
-    if is_soccer:
-        h2h_summary = f"최근 5전 {home} {h2h_wins}승 {h2h_draws}무 {max(0, h2h_losses)}패"
-    else:
-        h2h_summary = f"최근 5전 {home} {h2h_wins}승 {5 - h2h_wins}패"
-
-    injury_pool = (
-        f"{home} 주전 라인업 정상 가동 · {away} 로테이션 체력 변수 점검",
-        f"{away} 핵심 수비 자원 출전 의심(GTD) · 세트피스/수비 전환 주의",
-        f"{home} 측면 자원 경미한 피로 누적 · 후반 교체 카드 비중 확대 예상",
-        "양 팀 주요 핵심 스쿼드 정상 출전 유력 · 라인업 확정 직전 변동 체크",
-    )
-    risk_pool = (
-        "초반 15분 전방 압박 강도에 따른 실점 리스크",
-        "원정팀 역습 전환 속도 대비 뒷공간 노출 주의",
-        "백투백 일정 및 이동 피로도에 따른 후반 집중력 변수",
-        "후반 교체 카드 투입 시점에 따른 흐름 변화",
-    )
+    # 최근 폼·핵심 스탯·상대 전적·부상·리스크 메모는 실제 데이터와 연결하지 않았으므로 만들지 않는다.
+    # (예전에는 팀 이름 해시로 그럴듯한 문장을 골라 넣었다.)
 
     return {
         "ai_home_pct": ai_home,
@@ -379,13 +348,10 @@ def _build_match_model(
         "mkt_away_pct": mkt_away,
         "edge_pct": edge_pct,
         "value_badge": value_badge,
-        "injury_note": injury_pool[h % len(injury_pool)],
-        "risk_note": risk_pool[(h >> 6) % len(risk_pool)],
-        "quick_stats": {
-            "recent_form": f"{home} ({home_form}) vs {away} ({away_form})",
-            "expected_metric": expected_metric,
-            "h2h_summary": h2h_summary,
-        },
+        "injury_note": "",
+        "risk_note": "",
+        "quick_stats": {"recent_form": "", "expected_metric": "", "h2h_summary": ""},
+        "is_sample": True,
     }
 
 
@@ -481,6 +447,7 @@ def _fetch_espn_scoreboard() -> List[Dict[str, Any]]:
                     "ai_away_pct": model["ai_away_pct"],
                     "value_badge": model["value_badge"],
                     "quick_stats": model["quick_stats"],
+                    "is_sample": True,
                 })
             except Exception:
                 continue
@@ -540,6 +507,7 @@ def _load_rankings_fallback(limit: int = 20) -> List[Dict[str, Any]]:
             "ai_away_pct": model["ai_away_pct"],
             "value_badge": model["value_badge"],
             "quick_stats": model["quick_stats"],
+            "is_sample": True,
         })
     return fallback_items
 
