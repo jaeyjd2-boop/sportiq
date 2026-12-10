@@ -1,0 +1,182 @@
+"""Home layout v2 (2026-12-10).
+
+Keeps the live-score block at the top (header, #proLiveTickerBar) and adds, right below it:
+recent results, news + official shorts, and a short analysis box. The existing home sections
+are not removed; they are reordered below the new block, and long community posts are clipped
+to a few lines on the home screen (clicking the title still opens the full post).
+
+Only real data from existing APIs is shown. Sample rows (is_sample) are skipped, and there are
+no odds, picks or per-match win predictions.
+"""
+
+HOME_V2_ID = "sqHomeV2"
+
+_CSS = """
+<style id="sqHomeV2Css">
+#sqHomeV2{max-width:80rem;margin:14px auto 6px;padding:0 12px;display:grid;gap:14px;color:#e2e8f0;word-break:keep-all}
+#sqHomeV2 .h2box{background:rgba(15,23,42,.72);border:1px solid #1e293b;border-radius:14px;padding:14px 16px}
+#sqHomeV2 .h2head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 10px}
+#sqHomeV2 h2{font-size:16px;font-weight:800;margin:0;color:#f8fafc;letter-spacing:-.01em}
+#sqHomeV2 .h2more{font-size:12.5px;color:#94a3b8;white-space:nowrap}
+#sqHomeV2 .h2more:hover{color:#e2e8f0}
+#sqHomeV2 .h2sub{font-size:12.5px;color:#94a3b8;font-weight:700;margin:12px 0 4px}
+#sqHomeV2 .h2res{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+#sqHomeV2 .h2res a{display:grid;grid-template-columns:1fr 58px 1fr;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #1e293b;font-size:13.5px}
+#sqHomeV2 .h2res a span:first-child{text-align:right}
+#sqHomeV2 .h2s{font-weight:800;text-align:center;background:#1e293b;border-radius:5px;padding:1px 0;font-variant-numeric:tabular-nums;color:#f8fafc}
+#sqHomeV2 .w{color:#f8fafc;font-weight:800}
+#sqHomeV2 .l{color:#94a3b8}
+#sqHomeV2 .h2duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+#sqHomeV2 .h2news a{display:block;padding:9px 0;border-top:1px solid #1e293b}
+#sqHomeV2 .h2news a:first-of-type{border-top:0;padding-top:0}
+#sqHomeV2 .h2k{display:block;font-size:12px;color:#94a3b8}
+#sqHomeV2 .h2news b{display:block;font-size:14px;line-height:1.4;margin-top:2px;color:#f1f5f9}
+#sqHomeV2 .h2shorts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#sqHomeV2 .h2th{aspect-ratio:4/5;border-radius:10px;background:#0b1220 center/cover no-repeat;border:1px solid #1e293b}
+#sqHomeV2 .h2short b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.35;margin-top:6px;color:#f1f5f9}
+#sqHomeV2 .h2short small{color:#94a3b8;font-size:12px}
+#sqHomeV2 table{width:100%;border-collapse:collapse;font-size:13.5px}
+#sqHomeV2 th{color:#94a3b8;font-weight:600;font-size:12px;text-align:right;padding:4px 0;white-space:nowrap}
+#sqHomeV2 th:first-child,#sqHomeV2 td:first-child{text-align:left}
+#sqHomeV2 td{padding:7px 0;border-top:1px solid #1e293b;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#sqHomeV2 .h2bar{display:inline-block;height:6px;border-radius:3px;background:#38bdf8;vertical-align:middle;margin-right:6px}
+#sqHomeV2 .h2cap{font-size:12px;color:#94a3b8;margin:8px 0 0}
+#sqHomeV2 .h2empty{font-size:13px;color:#94a3b8;margin:0}
+#sqHomeV2 a:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;border-radius:4px}
+@media (max-width:820px){
+  #sqHomeV2 .h2res{grid-template-columns:1fr}
+  #sqHomeV2 .h2duo{grid-template-columns:1fr}
+}
+/* 홈에서는 긴 글 본문을 몇 줄만 보여 준다(제목을 누르면 전체 글). */
+#feedList>article p.text-xs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+</style>
+"""
+
+_HTML = """
+<section id="sqHomeV2" aria-label="최근 결과·뉴스·숏폼·분석" hidden>
+  <div class="h2box" id="sqHomeV2Results">
+    <div class="h2head"><h2>최근 끝난 경기</h2><a class="h2more" href="/livescore">라이브스코어 전체</a></div>
+    <p class="h2empty">결과를 불러오는 중이에요.</p>
+  </div>
+  <div class="h2duo">
+    <div class="h2box h2news" id="sqHomeV2News">
+      <div class="h2head"><h2>뉴스</h2><span class="h2more">BBC·ESPN 원문</span></div>
+      <p class="h2empty">뉴스를 불러오는 중이에요.</p>
+    </div>
+    <div class="h2box" id="sqHomeV2Shorts">
+      <div class="h2head"><h2>숏폼</h2><span class="h2more">리그·방송사 공식 유튜브</span></div>
+      <p class="h2empty">숏폼을 불러오는 중이에요.</p>
+    </div>
+  </div>
+  <div class="h2box" id="sqHomeV2Sim">
+    <div class="h2head"><h2>분석</h2><a class="h2more" href="#dcMainHubSection">데이터센터 전체</a></div>
+    <p class="h2empty">시즌 시뮬레이션을 불러오는 중이에요.</p>
+  </div>
+</section>
+"""
+
+_JS = r"""
+<script id="sqHomeV2Js">
+(function(){
+  if (window.__sqHomeV2) return; window.__sqHomeV2 = 1;
+  var LEAGUES = ['KBO','K리그1','K리그2','KBL','WKBL','V-리그 남자부','V-리그 여자부','UCL','EPL','라리가','분데스리가','세리에 A','프랑스 리그 1','NBA','MLB','NHL','NFL'];
+  var EPL_KO = {'Arsenal':'아스널','Man City':'맨체스터 시티','Manchester City':'맨체스터 시티','Liverpool':'리버풀','Brighton':'브라이턴','Leeds':'리즈','Chelsea':'첼시','Tottenham':'토트넘','Man United':'맨체스터 유나이티드','Manchester United':'맨체스터 유나이티드','Newcastle':'뉴캐슬','Aston Villa':'애스턴 빌라','Brentford':'브렌트퍼드','Fulham':'풀럼','Crystal Palace':'크리스털 팰리스','Everton':'에버턴','Bournemouth':'본머스','Nottm Forest':'노팅엄 포리스트','Nottingham Forest':'노팅엄 포리스트','West Ham':'웨스트햄','Wolves':'울버햄프턴','Burnley':'번리','Sunderland':'선덜랜드'};
+  function rank(lg){ var i = LEAGUES.indexOf(lg); return i < 0 ? 99 : i; }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function getJson(u){ return fetch(u, {credentials:'same-origin'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+  function box(id, inner){ var b = document.getElementById(id); if (!b) return; var head = b.querySelector('.h2head'); b.innerHTML = ''; if (head) b.appendChild(head); b.insertAdjacentHTML('beforeend', inner); }
+  function empty(id, msg){ box(id, '<p class="h2empty">' + esc(msg) + '</p>'); }
+
+  // 새 칸을 라이브스코어 바로 아래에 두고, 기존 칸은 지우지 않고 아래로 순서만 바꾼다.
+  function place(){
+    var sec = document.getElementById('sqHomeV2'), bar = document.getElementById('proLiveTickerBar');
+    if (!sec || !bar || !bar.parentNode) return false;
+    if (bar.nextElementSibling !== sec) bar.insertAdjacentElement('afterend', sec);
+    sec.hidden = false;
+    var hub = document.getElementById('dcMainHubSection');
+    if (hub && sec.nextElementSibling !== hub) sec.insertAdjacentElement('afterend', hub);
+    var hero = document.getElementById('sqHeroBanner'), links = document.getElementById('sqSeoSiteLinks');
+    if (hero && links && hero.nextElementSibling !== links) links.insertAdjacentElement('beforebegin', hero);
+    return true;
+  }
+
+  function resultRow(m){
+    var h = Number(m.home_score), a = Number(m.away_score);
+    return '<a href="/livescore"><span class="' + (h > a ? 'w' : 'l') + '">' + esc(m.home) + '</span><span class="h2s">' + esc(h) + ':' + esc(a) + '</span><span class="' + (a > h ? 'w' : 'l') + '">' + esc(m.away) + '</span></a>';
+  }
+  function loadResults(){
+    Promise.all([
+      getJson('/api/datacenter/live-scores?sport=all&league=all&date_offset=0'),
+      getJson('/api/datacenter/live-scores?sport=all&league=all&date_offset=-1')
+    ]).then(function(ds){
+      var seen = {}, list = [];
+      ds.forEach(function(d){ (d.matches || []).forEach(function(m){
+        if (m.is_sample || m.state !== 'post' || !m.home || !m.away || rank(m.league) === 99 || seen[m.id]) return;
+        seen[m.id] = 1; list.push(m);
+      }); });
+      if (!list.length) return empty('sqHomeV2Results', '최근 끝난 주요 경기가 없어요.');
+      var by = {};
+      list.forEach(function(m){ (by[m.league] = by[m.league] || []).push(m); });
+      var top = Object.keys(by).sort(function(x, y){ return by[y].length - by[x].length || rank(x) - rank(y); })[0];
+      var others = list.filter(function(m){ return m.league !== top; }).sort(function(x, y){ return rank(x.league) - rank(y.league); }).slice(0, 4);
+      var h = '<div class="h2sub">' + esc(top) + '</div><div class="h2res">' + by[top].slice(0, 8).map(resultRow).join('') + '</div>';
+      if (others.length) h += '<div class="h2sub">다른 리그</div><div class="h2res">' + others.map(resultRow).join('') + '</div>';
+      box('sqHomeV2Results', h);
+    }).catch(function(){ empty('sqHomeV2Results', '결과를 지금 불러오지 못했어요.'); });
+  }
+  function loadNews(){
+    getJson('/api/lounge/overseas-news').then(function(d){
+      var items = (d.items || []).slice(0, 4);
+      if (!items.length) return empty('sqHomeV2News', '지금 볼 수 있는 뉴스가 없어요.');
+      box('sqHomeV2News', items.map(function(n){
+        return '<a href="' + esc(n.url || n.link) + '" target="_blank" rel="noopener noreferrer"><span class="h2k">' + esc(n.sport_badge) + ' · ' + esc(n.source) + ' · ' + esc(String(n.published_kst || '').replace(' KST', '')) + '</span><b>' + esc(n.title) + '</b></a>';
+      }).join(''));
+    }).catch(function(){ empty('sqHomeV2News', '뉴스를 지금 불러오지 못했어요.'); });
+  }
+  function loadShorts(){
+    getJson('/api/member/auto-shorts-v4655').then(function(d){
+      var items = (d.items || []).filter(function(x){ return x.source_type === 'youtube_rss' && x.video_id; }).slice(0, 3);
+      if (!items.length) return empty('sqHomeV2Shorts', '지금 볼 수 있는 숏폼이 없어요.');
+      box('sqHomeV2Shorts', '<div class="h2shorts">' + items.map(function(x){
+        var t = String(x.title || '').replace(/^\[[^\]]*\]\s*/, '').split(' | ')[0];
+        return '<a class="h2short" href="' + esc(x.youtube_url) + '" target="_blank" rel="noopener noreferrer"><div class="h2th" style="background-image:url(https://i.ytimg.com/vi/' + encodeURIComponent(x.video_id) + '/hqdefault.jpg)"></div><b>' + esc(t) + '</b><small>' + esc(x.channel_name) + '</small></a>';
+      }).join('') + '</div>');
+    }).catch(function(){ empty('sqHomeV2Shorts', '숏폼을 지금 불러오지 못했어요.'); });
+  }
+  function loadSim(){
+    getJson('/api/datacenter/season-sim?league=EPL').then(function(d){
+      var rows = (d.table || []).slice(0, 5);
+      if (!rows.length || d.is_sample) return empty('sqHomeV2Sim', '시즌 시뮬레이션을 지금 불러오지 못했어요.');
+      var mx = Math.max.apply(null, rows.map(function(r){ return Number(r.title_prob) || 0; }).concat([1]));
+      box('sqHomeV2Sim', '<table><thead><tr><th>EPL 시즌 시뮬레이션</th><th>승점</th><th>우승 확률</th></tr></thead><tbody>' + rows.map(function(r){
+        var w = Math.max(1, Math.round((Number(r.title_prob) || 0) / mx * 40));
+        return '<tr><td>' + esc(EPL_KO[r.team] || r.team) + '</td><td>' + esc(r.cur_pts) + '</td><td><span class="h2bar" style="width:' + w + 'px"></span>' + esc(r.title_prob) + '%</td></tr>';
+      }).join('') + '</tbody></table><p class="h2cap">남은 경기를 Elo로 ' + esc(d.simulations || '') + '번 돌린 결과예요. 경기별 승부 예측은 하지 않아요.</p>');
+    }).catch(function(){ empty('sqHomeV2Sim', '시즌 시뮬레이션을 지금 불러오지 못했어요.'); });
+  }
+
+  var tries = 0;
+  (function wait(){
+    if (place() || ++tries > 60) {
+      // 다른 스크립트가 칸을 다시 옮겨도 처음 몇 초 동안 순서를 맞춘다.
+      [800, 2000, 4000, 8000].forEach(function(ms){ setTimeout(place, ms); });
+      setTimeout(function(){ loadResults(); loadNews(); loadShorts(); loadSim(); }, 300);
+      return;
+    }
+    setTimeout(wait, 150);
+  })();
+})();
+</script>
+"""
+
+
+def home_v2_html() -> str:
+    return _CSS + _HTML + _JS
+
+
+def inject_home_v2(html_text: str) -> str:
+    """Add the v2 home block once, just before </body>. The script moves it under the live scores."""
+    if not html_text or f'id="{HOME_V2_ID}"' in html_text or "</body>" not in html_text:
+        return html_text
+    i = html_text.rfind("</body>")
+    return html_text[:i] + home_v2_html() + "\n" + html_text[i:]

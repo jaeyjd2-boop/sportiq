@@ -533,5 +533,39 @@ class HideSampleDatacenterRowsTests(unittest.TestCase):
         self.assertIn("stData.standings.length && !stData.is_sample)", src)
 
 
+class HomeV2LayoutTests(unittest.TestCase):
+    def test_home_route_injects_v2_block(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("_home_v2.inject_home_v2(rendered)", src)
+
+    def test_v2_block_uses_real_data_only(self):
+        src = _read("sportiq_home_v2.py")
+        for sid in ("sqHomeV2Results", "sqHomeV2News", "sqHomeV2Shorts", "sqHomeV2Sim"):
+            self.assertIn(sid, src)
+        self.assertIn("m.is_sample", src)
+        self.assertIn("youtube_rss", src)
+        for banned in ("배당", "적중", "픽", "AI 예측", "승률"):
+            self.assertNotIn(banned, src)
+
+    def test_v2_keeps_existing_sections(self):
+        src = _read("sportiq_home_v2.py")
+        # 기존 칸은 지우지 않고 순서만 바꾼다.
+        self.assertNotIn(".remove()", src)
+        self.assertIn("proLiveTickerBar", src)
+        self.assertIn("dcMainHubSection", src)
+        self.assertIn("sqHeroBanner", src)
+
+    def test_inject_is_idempotent(self):
+        import importlib
+        try:
+            hv = importlib.import_module("app.sportiq_home_v2")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"import failed: {exc}")
+        once = hv.inject_home_v2("<html><body><p>x</p></body></html>")
+        twice = hv.inject_home_v2(once)
+        self.assertEqual(once, twice)
+        self.assertEqual(once.count('id="sqHomeV2"'), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
