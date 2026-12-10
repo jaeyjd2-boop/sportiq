@@ -666,5 +666,19 @@ class NoFakeMatchInsightsTests(unittest.TestCase):
         self.assertIn("부상·결장 정보는 아직 공식 출처와 연결하지 않았어요.", src)
 
 
+class HomeMainWidthTests(unittest.TestCase):
+    def test_main_area_matches_top_column(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("html body > main.grid{max-width:80rem!important", src)
+        self.assertIn("#autonomousStatusBadge{display:none!important}", src)
+
+    def test_no_fake_live_badges(self):
+        html = _read("sportiq_community.html")
+        self.assertNotIn("실시간 빅매치 TOP 5", html)
+        self.assertNotIn("border-emerald-500/30\">LIVE</span><span id=\"autonomousStatusBadge\"", html)
+        hub = _read("sportiq_pro_hub.py")
+        self.assertNotIn("9:16 3D 전술숏츠 <span", hub)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -76,6 +76,10 @@ _CSS = """
 #sqSb .sb-foot{font-size:11.5px;color:#7dd3fc;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 #sqSb .sb-empty{font-size:13px;color:#8fa3bf;padding:14px 4px}
 #dcLiveTickerTrack[data-sq-sb="1"]{display:none!important}
+/* 피드 영역(main)이 다른 규칙에 밀려 화면 끝까지 퍼지지 않게, 위 칸들과 같은 80rem 폭으로 맞춘다. */
+html body > main.grid{max-width:80rem!important;margin-left:auto!important;margin-right:auto!important}
+/* 운영용 문구(무인 자동순환·보안)는 방문자에게 보이지 않게 한다. */
+#autonomousStatusBadge{display:none!important}
 /* 홈에서는 배틀·성지 칸을 숨긴다(기록은 /shorts에 그대로 있다). */
 #shortsHighlightsWidget{display:none!important}
 #feedList>article p.text-xs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
