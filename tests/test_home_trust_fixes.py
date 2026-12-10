@@ -691,5 +691,20 @@ class FeedFoldAutoPostsTests(unittest.TestCase):
         self.assertNotIn(".remove()", src)
 
 
+class ScoreTableNoFakeOddsTests(unittest.TestCase):
+    def test_table_has_no_ai_or_odds_columns(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertNotIn("<th>AI 승률 예측 · 적중</th>", src)
+        self.assertNotIn("<th>기준 배당</th>", src)
+        self.assertNotIn("var barHtml = (", src)
+        self.assertNotIn("var oddsHtml = (", src)
+        self.assertNotIn("<td colspan='7'>", src)
+        self.assertNotIn("예상 주도권", src)
+
+    def test_hover_edge_only_with_real_odds(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("(ai.is_sample !== false ? \"\" : \"  <div style='margin-top:2px;'>💎 <strong>AI·시장 격차:</strong>", src)
+
+
 if __name__ == "__main__":
     unittest.main()

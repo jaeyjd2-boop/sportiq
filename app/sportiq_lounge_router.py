@@ -8526,9 +8526,10 @@ _FRONTEND_V22_JS = r'''
       "</div>",
       "<div style='font-weight:900;font-size:13px;color:#f8fafc;margin-bottom:5px;'>" + uxEsc(it.home) + " <span style='color:#38bdf8;'>" + (it.state === "pre" ? "vs" : (it.home_score + " : " + it.away_score)) + "</span> " + uxEsc(it.away) + (verdict ? " " + verdict.badgeHtml : "") + "</div>",
       "<div style='background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:6px 8px;margin-bottom:6px;color:#cbd5e1;font-size:11px;'>",
-      "  <div>📊 <strong>세부 흐름:</strong> " + uxEsc(it.period_scores || (it.state === "pre" ? "킥오프 전 프리뷰 · 예상 주도권 " + domH + "% : " + domA + "%" : "실시간 스코어 집계 완료")) + "</div>",
+      "  <div>📊 <strong>세부 흐름:</strong> " + uxEsc(it.period_scores || (it.state === "pre" ? "킥오프 전" : "실시간 스코어 집계 완료")) + "</div>",
       (it.venue ? "  <div style='color:#94a3b8;margin-top:2px;'>🏟️ 구장: " + uxEsc(it.venue) + "</div>" : ""),
-      "  <div style='margin-top:2px;'>💎 <strong>AI·시장 격차:</strong> " + uxEsc(bestSide) + " <span style='color:" + (bestEdge >= 0 ? "#34d399" : "#fbbf24") + ";font-weight:800;'>" + (bestEdge >= 0 ? "+" : "") + bestEdge + "%p</span> (AI " + hp + "%" + (dp > 0 ? "/" + dp + "%" : "") + "/" + ap + "%)</div>",
+      // AI·시장 격차는 실제 배당이 있을 때만 보여 준다(기본값으로 만든 숫자는 보여 주지 않는다).
+      (ai.is_sample !== false ? "" : "  <div style='margin-top:2px;'>💎 <strong>AI·시장 격차:</strong> " + uxEsc(bestSide) + " <span style='color:" + (bestEdge >= 0 ? "#34d399" : "#fbbf24") + ";font-weight:800;'>" + (bestEdge >= 0 ? "+" : "") + bestEdge + "%p</span> (AI " + hp + "%" + (dp > 0 ? "/" + dp + "%" : "") + "/" + ap + "%)</div>"),
       "</div>",
       "<div style='color:#6ee7b7;font-size:10.5px;font-weight:700;'>👆 클릭 시 5탭 전술·순위·라인업 상세 및 +15P 분석글 바로쓰기</div>"
     ].join("");
@@ -8641,25 +8642,7 @@ _FRONTEND_V22_JS = r'''
         ? "<div style='font-size:10px;color:#38bdf8;margin-top:2px;max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'>" + uxEsc(rowSubTxt) + "</div>"
         : "";
 
-      var barHtml = (
-        "<div style='min-width:132px;'>" +
-        "  <div style='display:flex;height:6px;border-radius:999px;overflow:hidden;background:#1e293b;'>" +
-        "    <div style='width:" + hp + "%;background:#10b981;'></div>" +
-        (dp > 0 ? "<div style='width:" + dp + "%;background:#64748b;'></div>" : "") +
-        "    <div style='width:" + ap + "%;background:#38bdf8;'></div>" +
-        "  </div>" +
-        "  <div style='display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;color:#cbd5e1;margin-top:3px;'>" +
-        "    <span>" + hp + "%" + (dp > 0 ? "·" + dp + "%" : "") + "·" + ap + "%</span>" +
-        (verdict ? verdict.badgeHtml : "") +
-        "  </div>" +
-        "</div>"
-      );
-
-      var oddsHtml = (
-        "<span class='sq-v30-odds-box'>" + uxEsc(odds.home || "-") + "</span>" +
-        (odds.draw ? "<span class='sq-v30-odds-box'>" + uxEsc(odds.draw) + "</span>" : "") +
-        "<span class='sq-v30-odds-box'>" + uxEsc(odds.away || "-") + "</span>"
-      );
+      // AI 승률 막대·기준 배당 칸은 실제 데이터가 아니어서 표에서 뺐다.
 
       return (
         "<tr class='sq-v30-match-row" + (isLive ? " is-live-row" : "") + "' data-sq-row-fk='" + uxEsc(fk) + "'>" +
@@ -8668,8 +8651,6 @@ _FRONTEND_V22_JS = r'''
         "  <td style='text-align:right;font-weight:" + (hWin ? "900" : "700") + ";color:" + (hWin ? "#6ee7b7" : "#f8fafc") + ";'>" + uxEsc(it.home) + "</td>" +
         "  <td style='text-align:center;'>" + scoreMain + periodSub + "</td>" +
         "  <td style='text-align:left;font-weight:" + (aWin ? "900" : "700") + ";color:" + (aWin ? "#6ee7b7" : "#f8fafc") + ";'>" + uxEsc(it.away) + "</td>" +
-        "  <td>" + barHtml + "</td>" +
-        "  <td>" + oddsHtml + "</td>" +
         "</tr>"
       );
     }
@@ -8688,7 +8669,7 @@ _FRONTEND_V22_JS = r'''
       });
       groups.forEach(function (g) {
         tbodyHtml += (
-          "<tr class='sq-v30-lg-hdr'><td colspan='7'>" +
+          "<tr class='sq-v30-lg-hdr'><td colspan='5'>" +
           "  <div style='display:flex;justify-content:space-between;align-items:center;'>" +
           "    <span>" + sportEmojiV30(g.sport) + " " + uxEsc(g.title) + " <span style='color:#64748b;font-weight:700;'>(" + g.list.length + ")</span></span>" +
           "    <button type='button' data-sq-jump-st='" + uxEsc(g.code) + "' style='background:transparent;border:1px solid rgba(56,189,248,.4);color:#7dd3fc;border-radius:6px;padding:1px 7px;font-size:10.5px;font-weight:700;cursor:pointer;'>순위표 ↗</button>" +
@@ -8715,8 +8696,6 @@ _FRONTEND_V22_JS = r'''
       "    <th style='text-align:right;'>홈팀</th>" +
       "    <th style='text-align:center;'>스코어 · 세부</th>" +
       "    <th>원정팀</th>" +
-      "    <th>AI 승률 예측 · 적중</th>" +
-      "    <th>기준 배당</th>" +
       "  </tr></thead>" +
       "  <tbody>" + tbodyHtml + "</tbody>" +
       "</table>"
