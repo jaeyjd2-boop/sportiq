@@ -16086,6 +16086,60 @@ _FRONTEND_V22_JS = r'''
     return arr[0];
   }
 
+  // Match card shown in the shorts viewer (replaces the empty court/pitch drawing).
+  // Matches: both teams as colour badges with the real score or kick-off time. Videos: the thumbnail with a play button.
+  function sqTeamHueV4670(name) {
+    var h = 0, s = String(name || "");
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) % 360; }
+    return h;
+  }
+  function sqTeamBadgeV4670(name) {
+    var nm = String(name || "").trim();
+    var hue = sqTeamHueV4670(nm);
+    var initial = nm ? Array.from(nm.replace(/^(FC|AFC|CF)\s+/i, ""))[0] : "?";
+    return "<div style='display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;flex:1;'>" +
+      "<span aria-hidden='true' style='width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#fff;" +
+      "background:radial-gradient(circle at 32% 28%,hsl(" + hue + ",78%,62%),hsl(" + hue + ",70%,34%));box-shadow:0 6px 18px hsla(" + hue + ",80%,40%,.45),inset 0 -3px 0 rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.22);'>" +
+      escHtmlShortsV55(initial) + "</span>" +
+      "<span style='font-size:13px;font-weight:800;color:#f8fafc;text-align:center;line-height:1.25;word-break:keep-all;max-width:100%;'>" + escHtmlShortsV55(nm) + "</span>" +
+      "</div>";
+  }
+  function buildMatchCardV4670(clip) {
+    var mm = (clip && clip.match_meta) || null;
+    if (mm && mm.home && mm.away) {
+      var st = String(mm.state || "");
+      var hasScore = (st === "in" || st === "post") && String(mm.home_score) !== "" && String(mm.away_score) !== "";
+      var hs = Number(mm.home_score), as = Number(mm.away_score);
+      var centre = hasScore
+        ? "<div style='font-size:38px;font-weight:900;color:#fff;letter-spacing:1px;font-variant-numeric:tabular-nums;line-height:1;'>" +
+            "<span style='color:" + (hs > as ? "#fde047" : "#fff") + ";'>" + escHtmlShortsV55(mm.home_score) + "</span>" +
+            "<span style='color:#64748b;margin:0 6px;'>:</span>" +
+            "<span style='color:" + (as > hs ? "#fde047" : "#fff") + ";'>" + escHtmlShortsV55(mm.away_score) + "</span></div>"
+        : "<div style='font-size:22px;font-weight:900;color:#7dd3fc;line-height:1;'>VS</div>";
+      var stLabel = st === "in" ? "🔴 진행 중" : (st === "post" ? "경기 종료" : "경기 예정");
+      var stCol = st === "in" ? "#fca5a5" : (st === "post" ? "#cbd5e1" : "#7dd3fc");
+      return "<div class='sq-v4670-card' style='margin:8px 0;padding:16px 12px 14px;border-radius:16px;background:linear-gradient(160deg,rgba(15,23,42,.92),rgba(2,6,23,.96));border:1px solid rgba(148,163,184,.22);'>" +
+        "<div style='text-align:center;font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:12px;'>" + escHtmlShortsV55(mm.league || clip.league || "") + (mm.venue ? " · " + escHtmlShortsV55(mm.venue) : "") + "</div>" +
+        "<div style='display:flex;align-items:flex-start;justify-content:space-between;gap:8px;'>" +
+          sqTeamBadgeV4670(mm.home) +
+          "<div style='display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0;padding-top:" + (hasScore ? 10 : 17) + "px;'>" + centre +
+            "<span style='font-size:11px;font-weight:800;color:" + stCol + ";'>" + stLabel + "</span></div>" +
+          sqTeamBadgeV4670(mm.away) +
+        "</div>" +
+        (!hasScore && mm.time_badge ? "<div style='text-align:center;margin-top:12px;font-size:12px;font-weight:800;color:#e2e8f0;'>" + escHtmlShortsV55(mm.time_badge) + "</div>" : "") +
+        "</div>";
+    }
+    if (clip && clip.video_id && clip.thumb_url) {
+      return "<div id='sqV55ThumbQuickPlay' role='button' tabindex='0' aria-label='영상 재생' style='position:relative;margin:8px 0;border-radius:14px;overflow:hidden;cursor:pointer;border:1px solid rgba(148,163,184,.25);background:#000;'>" +
+        "<img src='" + escHtmlShortsV55(clip.thumb_url) + "' alt='' loading='lazy' style='display:block;width:100%;aspect-ratio:16/9;object-fit:cover;opacity:.92;'/>" +
+        "<span aria-hidden='true' style='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:62px;height:62px;border-radius:50%;background:rgba(220,38,38,.92);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(0,0,0,.45);'>" +
+          "<span style='display:block;width:0;height:0;border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px;'></span></span>" +
+        "<span style='position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;background:linear-gradient(180deg,transparent,rgba(2,6,23,.9));font-size:11.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>" + escHtmlShortsV55(clip.channel_name || "공식 채널") + "</span>" +
+        "</div>";
+    }
+    return "";
+  }
+
   function buildTacticalSvgBoardV4655(clip) {
     var sp = String((clip && clip.sport) || "soccer");
     var defs = "<defs>" +
@@ -16446,7 +16500,7 @@ _FRONTEND_V22_JS = r'''
       viewportInnerHtml = [
         "<div style='display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;z-index:3;'>",
         "  <span style='background:rgba(220,38,38,0.85);padding:3px 8px;border-radius:999px;font-size:10.5px;font-weight:800;color:#fff;'>📺 공식 유튜브 재생 중</span>",
-        "  <button type='button' id='sqV55BackToBoardBtn' class='sq-v55-pill' style='padding:3px 8px;font-size:10.5px;background:rgba(15,23,42,0.9);color:#6ee7b7;border-color:#10b981;'>📊 전술보드로 복귀</button>",
+        "  <button type='button' id='sqV55BackToBoardBtn' class='sq-v55-pill' style='padding:3px 8px;font-size:10.5px;background:rgba(15,23,42,0.9);color:#6ee7b7;border-color:#10b981;'>← 카드로 돌아가기</button>",
         "</div>",
         "<iframe src='https://www.youtube-nocookie.com/embed/" + encodeURIComponent(clip.video_id) + "?autoplay=1&playsinline=1&rel=0' style='width:100%;height:320px;border:0;border-radius:10px;background:#000;' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe>",
         "<div style='display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:#cbd5e1;'>",
@@ -16456,7 +16510,7 @@ _FRONTEND_V22_JS = r'''
       ].join("");
     } else {
       var thumbOverlay = "";
-      if (clip.thumb_url && clip.video_id) {
+      if (false && clip.thumb_url && clip.video_id) {  // the match card now shows the thumbnail itself
         thumbOverlay = [
           "<div id='sqV55ThumbQuickPlay' style='display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:rgba(2,6,23,0.76);border:1px solid rgba(248,113,113,0.42);cursor:pointer;margin-bottom:6px;'>",
           "  <img src='" + escHtmlShortsV55(clip.thumb_url) + "' alt='공식 하이라이트 썸네일' style='width:58px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0;border:1px solid rgba(255,255,255,0.18);' loading='lazy'/>",
@@ -16514,7 +16568,7 @@ _FRONTEND_V22_JS = r'''
         scoreBarHtmlV60,
         cutPillsHtmlV60,
         "</div>",
-        "<div style='margin:2px 0;'>" + boardSpec.svg + "</div>",
+        buildMatchCardV4670(clip),
         "<div style='background:linear-gradient(180deg,rgba(2,6,23,0.35),rgba(2,6,23,0.92));padding:8px 10px;border-radius:11px;border:1px solid rgba(148,163,184,0.22);'>",
         thumbOverlay,
         statChipsHtmlV60,

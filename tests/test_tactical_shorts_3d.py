@@ -283,7 +283,7 @@ class TacticalShorts3DTests(unittest.TestCase):
         r_home = CLIENT.get("/")
         self.assertEqual(r_home.status_code, 200)
         self.assertIn('href="/shorts"', r_home.text)
-        self.assertIn("9:16 3D 전술숏츠", r_home.text)
+        self.assertIn("분석숏츠", r_home.text)
 
         r_enh = CLIENT.get("/api/pro-hub/enhancer.js")
         self.assertEqual(r_enh.status_code, 200)
