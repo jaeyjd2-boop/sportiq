@@ -693,8 +693,8 @@ def get_match_predictions() -> Dict[str, Any]:
                 "away_votes": pred["away_votes"],
                 "total_votes": pred["total_votes"],
             })
-    # 예전 버전이 넣은 기본 투표(시드)가 기존 행에 남아 있을 수 있다.
-    return {"ok": True, "count": len(items), "matches": items, "votes_include_seed_baseline": True}
+    # 새 예측 행은 0표로 시작하고(_ensure_prediction_row), 순위 경기는 실제 예정 경기만 들어온다.
+    return {"ok": True, "count": len(items), "matches": items, "votes_include_seed_baseline": False}
 
 
 @router.post("/api/matches/predictions/{match_key}/vote")

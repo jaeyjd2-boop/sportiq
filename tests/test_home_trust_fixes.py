@@ -274,5 +274,31 @@ class EaslGameTests(unittest.TestCase):
         self.assertIn("<small>점수 미제공</small>", html)
 
 
+class NoSeededMatchVotesTests(unittest.TestCase):
+    def test_no_invented_starter_matches_in_rankings(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertNotIn("'epl-liv-mun', 'football'", src)
+        self.assertNotIn("SET votes = 2980", src)
+        self.assertNotIn("_seed_fan_vote_baseline_v32", src)
+        self.assertNotIn('"votes_include_seed_baseline": True', src)
+
+    def test_fan_vote_counts_come_from_real_ballots(self):
+        import sqlite3
+        from app import sportiq_lounge_router as lr
+
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.executescript(
+            """
+            CREATE TABLE match_fan_votes_v32 (match_key TEXT, actor_key TEXT, pick TEXT, rewarded INTEGER, updated_at REAL);
+            CREATE TABLE match_fan_vote_totals_v32 (match_key TEXT PRIMARY KEY, home_votes INTEGER, draw_votes INTEGER, away_votes INTEGER, updated_at REAL);
+            INSERT INTO match_fan_vote_totals_v32 VALUES ('m1', 31, 12, 19, 0);
+            INSERT INTO match_fan_votes_v32 VALUES ('m1', 'a', 'H', 1, 0), ('m1', 'b', 'H', 1, 0), ('m1', 'c', 'A', 1, 0), ('m2', 'd', 'D', 1, 0);
+            """
+        )
+        self.assertEqual(lr._real_fan_vote_counts_v122(conn, "m1"), (2, 0, 1))
+        self.assertEqual(lr._real_fan_vote_counts_v122(conn, "none"), (0, 0, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
