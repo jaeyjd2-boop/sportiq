@@ -310,5 +310,32 @@ class RealHotIssuesTests(unittest.TestCase):
         self.assertIn("${escIssue(item.title)}", html)
 
 
+class HonestAutoBriefingTests(unittest.TestCase):
+    def test_match_card_has_no_invented_sentiment_or_pick(self):
+        from app import sportiq_auto_analyst as aa
+
+        row = {"match_key": "k1", "sport": "soccer", "league": "EPL", "matchup": "Liverpool vs Manchester United",
+               "schedule_venue": "12.13 00:00 · Anfield", "votes": 3, "buzz_score": 0}
+        post = aa._build_match_analysis(row, 1, "2026-12-10")
+        self.assertEqual((post["confidence_score"], post["sentiment_home_pct"], post["sentiment_away_pct"]), (0, 0, 0))
+        self.assertEqual(post["recommended_pick"], "")
+        self.assertIn("3번", post["content"])
+        for word in ("포체티노", "여론", "우세"):
+            self.assertNotIn(word, post["title"] + post["content"])
+
+    def test_summary_with_no_matches_says_so(self):
+        from app import sportiq_auto_analyst as aa
+
+        post = aa._build_summary_post([], "2026-12-10")
+        self.assertIn("아직 없어요", post["content"])
+        self.assertNotIn("TOP 0", post["content"])
+        self.assertEqual(post["sentiment_home_pct"], 0)
+
+    def test_feed_does_not_default_to_made_up_ratios(self):
+        html = _read("sportiq_community.html")
+        self.assertNotIn("item.sentiment_home_pct || 55", html)
+        self.assertNotIn("item.confidence_score || 85", html)
+
+
 if __name__ == "__main__":
     unittest.main()
