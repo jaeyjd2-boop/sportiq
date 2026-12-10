@@ -718,6 +718,10 @@ def parse_kovo_schedule_live(payload: Any, target_ymd: str) -> List[Dict[str, An
             if sv_h > 0 or sv_a > 0:
                 set_parts.append(f"{s_idx}세트 {sv_h}-{sv_a}")
                 active_set = s_idx
+        # KOVO fills each set's points some time after the set ends (12-10: 2:0 in sets while only
+        # 1세트 points were in). Say so instead of showing a line that looks like only one set was played.
+        for s_idx in range(len(set_parts) + 1, min(5, hs + as_) + 1):
+            set_parts.append(f"{s_idx}세트 기록 대기")
         # KOVO fills "result" (W/L) for whoever leads as soon as the first set ends, so it is
         # not an end signal. A game is over when the end time is recorded or a side has 3 sets.
         ended = bool(str(it.get("getime") or "").strip()) or max(hs, as_) >= 3
