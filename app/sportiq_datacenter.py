@@ -1451,7 +1451,19 @@ def get_standings(league: str = Query("EPL")):
         _cache_set(f"standings_{raw_lg}", res_m)
         return res_m
     if lg not in LEAGUE_CONFIG:
-        lg = "EPL"
+        # Unknown league code (e.g. KBL via this URL): answer with an empty table instead of
+        # the EPL table under another league's name.
+        return {
+            "ok": True,
+            "league": lg[:20],
+            "league_full": lg[:20],
+            "sport": "",
+            "source": "지원하지 않는 리그",
+            "is_sample": False,
+            "unavailable": True,
+            "standings": [],
+            "leaders": {"scorers": [], "assists": []},
+        }
     cache_key = f"standings_{lg}"
     cached = _cache_get(cache_key, 1800)
     if cached is not None:

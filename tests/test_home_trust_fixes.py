@@ -1062,5 +1062,23 @@ class VerifiedPicksNeedKickoffTests(unittest.TestCase):
         self.assertEqual(src.count('if st in ("hit", "miss") and not has_recorded_kickoff(r.get("kickoff_at")):'), 2)
 
 
+class StandingsUnknownLeagueTests(unittest.TestCase):
+    """An unknown league code gets an empty table, not the EPL table under another name."""
+
+    def test_unknown_league_is_empty(self):
+        from app import sportiq_datacenter as dc
+        orig = getattr(dc.get_standings, "__wrapped__", None)
+        fn = dc.get_standings
+        # The router wraps get_standings for KBL/WKBL; call the datacenter module's route function directly.
+        for route in getattr(dc, "router").routes:
+            if getattr(route, "path", "").endswith("/standings"):
+                fn = route.endpoint
+        res = fn("XYZ")
+        self.assertTrue(res["unavailable"])
+        self.assertEqual(res["standings"], [])
+        self.assertEqual(res["league"], "XYZ")
+        self.assertIsNone(orig)
+
+
 if __name__ == "__main__":
     unittest.main()
