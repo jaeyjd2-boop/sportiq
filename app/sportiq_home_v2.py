@@ -80,6 +80,11 @@ _CSS = """
 html body > main.grid{max-width:80rem!important;margin-left:auto!important;margin-right:auto!important}
 /* 운영용 문구(무인 자동순환·보안)는 방문자에게 보이지 않게 한다. */
 #autonomousStatusBadge{display:none!important}
+/* 피드: 내용 없는 자동 요약은 숨기고, 같은 종류 자동 글은 최신 1개만 펼친다. */
+#feedList>[data-sq-fold-hidden="1"],#feedList>[data-sq-empty-auto="1"]{display:none!important}
+#feedList>.sq-fold-row{display:flex;justify-content:center}
+#feedList>.sq-fold-row button{width:100%;background:rgba(15,23,42,.6);border:1px dashed #334155;border-radius:12px;color:#94a3b8;font-size:13px;font-weight:700;padding:10px 12px;cursor:pointer}
+#feedList>.sq-fold-row button:hover{border-color:#38bdf8;color:#e2e8f0}
 /* 홈에서는 배틀·성지 칸을 숨긴다(기록은 /shorts에 그대로 있다). */
 #shortsHighlightsWidget{display:none!important}
 #feedList>article p.text-xs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -273,12 +278,71 @@ _JS = r"""
   }
   window.__sqRenderScoreCardsV2 = renderScoreCards;
 
+  // 피드 자동 글 묶기: 회원 글은 그대로 두고, 자동 글은 종류별로 가장 위 1개만 보이게 한다.
+  // 나머지는 "이전 ○○ N개 보기"로 접는다. 글은 지우지 않고 숨기기만 한다.
+  var foldOpen = {}, foldBusy = false;
+  function autoKind(a){
+    var head = a.firstElementChild ? (a.firstElementChild.textContent || '') : '';
+    var h = a.querySelector('h3'), title = h ? (h.textContent || '').trim() : '';
+    var tag = (title.match(/^\[([^\]]{1,20})\]/) || [])[1] || '';
+    if (/관심 순위 요약/.test(head)) return {key: 'interest', label: '관심 순위 요약', empty: /관심 경기 0개/.test(title)};
+    if (/징크 기록봇/.test(head) && tag) return {key: 'zynk:' + tag, label: tag, empty: false};
+    return null;
+  }
+  function foldFeed(){
+    var fl = document.getElementById('feedList');
+    if (!fl || foldBusy) return;
+    foldBusy = true;
+    try {
+      Array.prototype.slice.call(fl.querySelectorAll(':scope>.sq-fold-row')).forEach(function(r){ r.parentNode.removeChild(r); });
+      var groups = {}, order = [];
+      Array.prototype.forEach.call(fl.children, function(a){
+        if (a.tagName !== 'ARTICLE') return;
+        a.removeAttribute('data-sq-fold-hidden'); a.removeAttribute('data-sq-empty-auto');
+        var k = autoKind(a);
+        if (!k) return;
+        if (k.empty) { a.setAttribute('data-sq-empty-auto', '1'); return; }
+        if (!groups[k.key]) { groups[k.key] = {label: k.label, first: a, rest: []}; order.push(k.key); }
+        else groups[k.key].rest.push(a);
+      });
+      order.forEach(function(key){
+        var g = groups[key];
+        if (!g.rest.length) return;
+        var open = !!foldOpen[key];
+        g.rest.forEach(function(a){ if (!open) a.setAttribute('data-sq-fold-hidden', '1'); });
+        var row = document.createElement('div');
+        row.className = 'sq-fold-row';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = open ? (g.label + ' 접기 ▴') : ('이전 ' + g.label + ' ' + g.rest.length + '개 보기 ▾');
+        btn.addEventListener('click', function(){ foldOpen[key] = !foldOpen[key]; foldFeed(); });
+        row.appendChild(btn);
+        var last = open ? g.rest[g.rest.length - 1] : g.first;
+        last.insertAdjacentElement('afterend', row);
+      });
+    } finally {
+      setTimeout(function(){ foldBusy = false; }, 0);
+    }
+  }
+  var foldTimer = null;
+  function watchFeed(){
+    var fl = document.getElementById('feedList');
+    if (!fl || fl.__sqFoldWatch) return;
+    fl.__sqFoldWatch = true;
+    new MutationObserver(function(){
+      if (foldBusy) return;
+      clearTimeout(foldTimer); foldTimer = setTimeout(foldFeed, 120);
+    }).observe(fl, {childList: true});
+    foldFeed();
+  }
+
   var tries = 0;
   (function wait(){
     if (place() || ++tries > 60) {
       // 다른 스크립트가 칸을 다시 옮겨도 처음 몇 초 동안 순서를 맞춘다.
       [800, 2000, 4000, 8000].forEach(function(ms){ setTimeout(place, ms); });
       renderScoreCards();
+      watchFeed(); [1500, 4000].forEach(function(ms){ setTimeout(watchFeed, ms); });
       setTimeout(function(){ loadResults(); loadNews(); loadShorts(); loadSim(); }, 300);
       return;
     }
