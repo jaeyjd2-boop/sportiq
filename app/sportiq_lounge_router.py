@@ -3373,6 +3373,17 @@ _FRONTEND_V22_JS = r'''
         mobNavH = Math.max(mobNavH, mn.offsetHeight || 56);
       }
     });
+    // Any other visible tab bar fixed to the bottom edge (e.g. the community page's <nav class="fixed bottom-0 lg:hidden">)
+    // also needs room, or the dock covers its last tab.
+    document.querySelectorAll("nav").forEach(function (nv) {
+      if (nv.id === "sqDesktopMainTabStrip") return;
+      var ncs = window.getComputedStyle(nv);
+      if (ncs.position !== "fixed" || ncs.display === "none" || ncs.visibility === "hidden") return;
+      var nr = nv.getBoundingClientRect();
+      if (nr.height <= 0 || nr.height > 120) return;
+      if (nr.bottom < window.innerHeight - 4 || nr.width < window.innerWidth * 0.6) return;
+      mobNavH = Math.max(mobNavH, Math.ceil(nr.height));
+    });
 
     if (isMobile) {
       var bannerVisible = Boolean(banner && window.getComputedStyle(banner).display !== "none" && banner.offsetHeight > 0);
@@ -3421,7 +3432,7 @@ _FRONTEND_V22_JS = r'''
       if (dockWrapper) {
         restoreOrigPosV26(dockWrapper);
         dockWrapper.style.setProperty("right", "12px", "important");
-        dockWrapper.style.setProperty("bottom", "14px", "important");
+        dockWrapper.style.setProperty("bottom", (14 + mobNavH) + "px", "important");
         dockWrapper.style.setProperty("transform", "scale(0.9)", "important");
         dockWrapper.style.setProperty("transform-origin", "bottom right", "important");
         dockWrapper.style.setProperty("opacity", "0.94", "important");
@@ -3429,7 +3440,7 @@ _FRONTEND_V22_JS = r'''
         if (aiFixedEl) {
           restoreOrigPosV26(aiFixedEl);
           aiFixedEl.style.setProperty("right", "12px", "important");
-          aiFixedEl.style.setProperty("bottom", "14px", "important");
+          aiFixedEl.style.setProperty("bottom", (14 + mobNavH) + "px", "important");
           aiFixedEl.style.setProperty("transform", "scale(0.9)", "important");
           aiFixedEl.style.setProperty("transform-origin", "bottom right", "important");
         }
@@ -3437,7 +3448,7 @@ _FRONTEND_V22_JS = r'''
           restoreOrigPosV26(tvFixedEl);
           var aiHDesk = aiFixedEl ? (aiFixedEl.offsetHeight || 38) : 0;
           tvFixedEl.style.setProperty("right", "12px", "important");
-          tvFixedEl.style.setProperty("bottom", (14 + (aiFixedEl ? aiHDesk + 6 : 0)) + "px", "important");
+          tvFixedEl.style.setProperty("bottom", (14 + mobNavH + (aiFixedEl ? aiHDesk + 6 : 0)) + "px", "important");
           tvFixedEl.style.setProperty("transform", "scale(0.9)", "important");
           tvFixedEl.style.setProperty("transform-origin", "bottom right", "important");
         }
