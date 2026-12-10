@@ -106,7 +106,7 @@ _HTML = """
   </div>
   <div class="h2duo">
     <div class="h2box h2news" id="sqHomeV2News">
-      <div class="h2head"><h2>뉴스</h2><span class="h2more">BBC·ESPN 원문</span></div>
+      <div class="h2head"><h2>뉴스</h2><span class="h2more" id="sqHomeV2NewsSrc">국내 언론</span></div>
       <p class="h2empty">뉴스를 불러오는 중이에요.</p>
     </div>
     <div class="h2box" id="sqHomeV2Shorts">
@@ -189,14 +189,28 @@ _JS = r"""
       box('sqHomeV2Results', h);
     }).catch(function(){ empty('sqHomeV2Results', '결과를 지금 불러오지 못했어요.'); });
   }
-  function loadNews(){
-    getJson('/api/lounge/overseas-news').then(function(d){
+  // 뉴스: 국내 언론 한국어 기사(구글 뉴스 검색 RSS)를 먼저 보여 주고, 못 받으면 BBC·ESPN 원문으로 대신한다.
+  function newsRows(items){
+    return items.map(function(n){
+      return '<a href="' + esc(n.url || n.link) + '" target="_blank" rel="noopener noreferrer"><span class="h2k">' + esc(n.sport_badge) + ' · ' + esc(n.source) + ' · ' + esc(String(n.published_kst || '').replace(' KST', '')) + '</span><b>' + esc(n.title) + '</b></a>';
+    }).join('');
+  }
+  function setNewsSrc(t){ var el = document.getElementById('sqHomeV2NewsSrc'); if (el) el.textContent = t; }
+  function loadOverseasNews(){
+    return getJson('/api/lounge/overseas-news').then(function(d){
       var items = (d.items || []).slice(0, 4);
       if (!items.length) return empty('sqHomeV2News', '지금 볼 수 있는 뉴스가 없어요.');
-      box('sqHomeV2News', items.map(function(n){
-        return '<a href="' + esc(n.url || n.link) + '" target="_blank" rel="noopener noreferrer"><span class="h2k">' + esc(n.sport_badge) + ' · ' + esc(n.source) + ' · ' + esc(String(n.published_kst || '').replace(' KST', '')) + '</span><b>' + esc(n.title) + '</b></a>';
-      }).join(''));
-    }).catch(function(){ empty('sqHomeV2News', '뉴스를 지금 불러오지 못했어요.'); });
+      setNewsSrc('BBC·ESPN 원문');
+      box('sqHomeV2News', newsRows(items));
+    });
+  }
+  function loadNews(){
+    getJson('/api/lounge/ko-news').then(function(d){
+      var items = (d.items || []).slice(0, 4);
+      if (!items.length) return loadOverseasNews();
+      setNewsSrc('국내 언론');
+      box('sqHomeV2News', newsRows(items));
+    }).catch(function(){ return loadOverseasNews(); }).catch(function(){ empty('sqHomeV2News', '뉴스를 지금 불러오지 못했어요.'); });
   }
   function loadShorts(){
     getJson('/api/member/auto-shorts-v4655').then(function(d){
