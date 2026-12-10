@@ -2824,6 +2824,8 @@ _FRONTEND_V22_JS = r'''
       Array.prototype.forEach.call(bar.children, function (ch) {
         if (!ch || !ch.style) return;
         if (ch.getAttribute("data-sq-empty-tab-wrap") === "1") return;
+        // 홈(sportiq_home_v2)이 숨긴 탭은 다시 보이게 하지 않는다.
+        if (ch.getAttribute("data-sq-home-hidden") === "1") return;
         if (ch.getAttribute("data-sq-7tab-child-locked-v56") === "1" && ch.style.getPropertyValue("display") === "inline-flex") return;
         ch.setAttribute("data-sq-7tab-child-locked-v56", "1");
         ch.style.setProperty("display", "inline-flex", "important");
