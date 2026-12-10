@@ -595,5 +595,13 @@ class HomePredictionLeftoverTests(unittest.TestCase):
         self.assertIn("bCard.style.display = 'none'", src)
 
 
+class HomeV2MobileNoDuplicateTests(unittest.TestCase):
+    def test_results_box_hidden_where_mobile_board_shows(self):
+        board = _read("sportiq_community.html")
+        self.assertIn("@media (max-width: 640px)", board)
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("@media (max-width:640px){#sqHomeV2 #sqHomeV2Results{display:none}}", src)
+
+
 if __name__ == "__main__":
     unittest.main()
