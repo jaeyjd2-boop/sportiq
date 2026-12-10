@@ -1685,7 +1685,8 @@ def _fetch_rss_transfers():
                         "league": lg,
                         "source": src,
                         "title": title,
-                        "ai_brief": f"AI 요약: [{cat}] {lg} 주요 이적·계약 동향 — {title[:60]}",
+                        # v133: 예전엔 "AI 요약:"이라 붙였지만 제목을 다시 쓴 것뿐이라 AI 요약이 아니었다.
+                        "ai_brief": "",
                         "url": link,
                         "updated_kst": now_str,
                     })
@@ -1876,14 +1877,23 @@ def _publish_daily_briefing(force: bool = False) -> bool:
     try:
         now = _now_kst()
         today_md = now.strftime("%m.%d")
-        title = f"[📊 데이터센터 자동업로드] {today_md} 5종목 18리그 순위 · Elo 시즌예측 · 부상자 · 이적시장 브리핑"
-        content = chr(10).join([f"[{today_md} SPORTIQ 데이터센터 브리핑]", "- EPL 시즌 예측: 실시간 Elo + Monte Carlo 5,000회 반영 중", "- 부상자 명단: 구단별 주요 결장자 실시간 추적 중", "- 해외 이적시장: 유럽 5대 리그 루머·오피셜 30분 주기 동기화"])
+        title = f"[📊 데이터센터 자동업로드] {today_md} 리그 순위 · 시즌 시뮬레이션 · 이적 뉴스 브리핑"
+        # v133: 부상자 명단이 예시값일 때 실시간으로 추적한다고 쓰지 않는다. 이적 뉴스는 BBC·ESPN RSS 제목 모음이다.
+        try:
+            inj_live = not (get_injuries("EPL", "all", "") or {}).get("is_sample", True)
+        except Exception:
+            inj_live = False
+        lines = [f"[{today_md} SPORTIQ 데이터센터 브리핑]", "- EPL 시즌 시뮬레이션: Elo + Monte Carlo 5,000회"]
+        if inj_live:
+            lines.append("- 부상자 명단: ESPN 기준 구단별 결장자")
+        lines.append("- 해외 이적 뉴스: BBC·ESPN 기사 제목 30분마다 확인")
+        content = chr(10).join(lines)
         conn = sqlite3.connect("/tmp/sportiq_lounge.db", timeout=5)
         cur = conn.cursor()
         exists = cur.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auto_analyst_posts'").fetchone()
         mk = f"datacenter-daily-{today}"
         exists and cur.execute("DELETE FROM auto_analyst_posts WHERE match_key = ?", (mk,))
-        tp = json.dumps(["실시간 18개 리그 순위·득점왕 자동 반영", "Elo + Monte Carlo 5,000회 우승·강등 확률 산출", "구단별 부상자·해외 이적시장 30분 주기 동기화"], ensure_ascii=False)
+        tp = json.dumps(["리그 순위 자동 반영", "Elo + Monte Carlo 5,000회 우승·강등 확률 산출", "BBC·ESPN 이적 기사 제목 30분마다 확인"], ensure_ascii=False)
         exists and cur.execute("INSERT INTO auto_analyst_posts (run_date_kst, match_key, rank_num, is_summary, sport, league, badge_text, title, content, tactical_points, recommended_pick, confidence_score, sentiment_home_pct, sentiment_away_pct, sentiment_home_label, sentiment_away_label, hashtags, likes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (today, mk, 0, 1, "축구", "5종목 · 18리그", "📊 데이터센터 LIVE", title, content, tp, "", 0, 0, 0, "", "", "#데이터센터 #실시간순위 #시즌시뮬레이션 #해외이적시장 #부상자명단", 0, _fmt_kst(now)))
         conn.commit()
         conn.close()

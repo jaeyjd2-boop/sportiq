@@ -533,6 +533,17 @@ class HideSampleDatacenterRowsTests(unittest.TestCase):
         self.assertIn("stData.standings.length && !stData.is_sample)", src)
 
 
+class HonestTransferFeedTests(unittest.TestCase):
+    def test_transfer_items_are_not_labelled_ai_summary(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("AI 요약: [{cat}]", src)
+        self.assertNotIn("🤖 AI 이적 브리핑", _read("sportiq_datacenter_ui.js"))
+
+    def test_daily_post_does_not_claim_live_injury_tracking(self):
+        src = _read("sportiq_datacenter.py")
+        self.assertNotIn("실시간 추적 중", src)
+        self.assertNotIn("유럽 5대 리그 루머·오피셜 30분 주기 동기화", src)
+        self.assertIn("if inj_live:", src)
 class HomeV2LayoutTests(unittest.TestCase):
     def test_home_route_injects_v2_block(self):
         src = _read("sportiq_lounge_router.py")
