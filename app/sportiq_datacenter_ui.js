@@ -798,7 +798,7 @@
     var podium = (data.podium && data.podium.length) ? data.podium : items.slice(0, 3);
     var topName = kpi.top1_name || (podium[0] && (podium[0].analyst_name || podium[0].author_name)) || "-";
     var topScore = kpi.top1_score !== undefined ? kpi.top1_score : ((podium[0] && podium[0].composite_score) || 0);
-    var sorts = [["composite", "🏆 종합 점수순"], ["accuracy", "🎯 픽 적중률순"], ["bonus", "💰 누적 보너스순"], ["awards", "🏅 수상 횟수순"]].map(function (p) {
+    var sorts = [["composite", "🏆 종합 점수순"], ["bonus", "💰 누적 보너스순"], ["awards", "🏅 수상 횟수순"]].map(function (p) {
       return '<button type="button" class="dc-pill' + (hofState.sort === p[0] ? " active" : "") + '" data-hof-sort="' + p[0] + '">' + p[1] + '</button>';
     }).join(" ");
     var sports = [["all", "🌐 전체 종목"], ["soccer", "⚽ 축구"], ["baseball", "⚾ 야구"], ["basketball", "🏀 농구"], ["volleyball", "🏐 배구"], ["other", "🥊 UFC·기타"]].map(function (p) {
@@ -806,16 +806,17 @@
     }).join(" ");
     var mLbl = ["👑 1위 GOLD", "🥈 2위 SILVER", "🥉 3위 BRONZE"], mCol = ["#f59e0b", "#94a3b8", "#d97706"];
     var podHtml = podium.slice(0, 3).map(function (p, i) {
-      var acc = Number(p.accuracy_pct || 0);
+      var accTxt = (p.accuracy_pct === null || p.accuracy_pct === undefined) ? "기록 없음" : (esc(p.accuracy_pct) + "%");
       return '<div style="background:rgba(15,23,42,0.92);border:1px solid ' + mCol[i] + ';border-radius:14px;padding:13px;display:flex;flex-direction:column;gap:7px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:900;font-size:12px;color:' + mCol[i] + ';">' + mLbl[i] + '</span><span style="border:1px solid ' + mCol[i] + ';color:#fde68a;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">' + esc(p.tier_badge || "🏅 베스트 분석가") + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;align-items:baseline;"><strong style="font-size:15.5px;color:#f8fafc;">✍️ ' + esc(p.analyst_name || p.author_name) + '</strong><strong style="font-size:14px;color:#fbbf24;">' + esc(p.composite_score) + '점</strong></div>' +
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#0b1120;border-radius:9px;padding:7px;text-align:center;font-size:11.5px;">' +
           '<div><div style="color:#94a3b8;font-size:10px;">수상</div><strong style="color:#f8fafc;">🏅 ' + esc(p.awards_count) + '회</strong></div>' +
           '<div><div style="color:#94a3b8;font-size:10px;">보너스</div><strong style="color:#4ade80;">+' + esc(p.total_bonus_pts) + 'P</strong></div>' +
-          '<div><div style="color:#94a3b8;font-size:10px;">적중률</div><strong style="color:#38bdf8;">' + esc(acc) + '%</strong></div>' +
+          '<div><div style="color:#94a3b8;font-size:10px;">적중률</div><strong style="color:#38bdf8;">' + accTxt + '</strong></div>' +
         '</div></div>';
     }).join("");
+    if (!podium.length) podHtml = '<div style="padding:16px;border:1px dashed rgba(148,163,184,0.4);border-radius:12px;color:#cbd5e1;font-size:13px;">아직 베스트 브리핑 수상자가 없어요. 마이팀 브리핑을 피드에 공유하고 공감을 받으면 이곳에 올라가요.</div>';
     var rowsHtml = items.map(function (r) {
       var rk = r.rank === 1 ? "👑 #1" : (r.rank === 2 ? "🥈 #2" : (r.rank === 3 ? "🥉 #3" : "#" + r.rank));
       return '<tr><td style="font-weight:900;color:' + (r.rank <= 3 ? "#fbbf24" : "#cbd5e1") + ';">' + esc(rk) + '</td>' +
@@ -823,7 +824,7 @@
         '<td style="color:#93c5fd;font-weight:700;">' + esc(r.specialty || r.main_sport || "-") + '</td>' +
         '<td><strong>🏅 ' + esc(r.awards_count) + '회</strong></td>' +
         '<td style="color:#4ade80;font-weight:900;">💰 +' + esc(r.total_bonus_pts) + 'P</td>' +
-        '<td><strong style="color:#38bdf8;">' + esc(r.accuracy_pct) + '%</strong> <span style="color:#94a3b8;font-size:11px;">(' + esc(r.hit_picks || 0) + '/' + esc(r.total_picks || r.graded_picks || 0) + ')</span></td>' +
+        '<td>' + ((r.accuracy_pct === null || r.accuracy_pct === undefined) ? '<span style="color:#94a3b8;font-size:11px;">기록 없음</span>' : ('<strong style="color:#38bdf8;">' + esc(r.accuracy_pct) + '%</strong> <span style="color:#94a3b8;font-size:11px;">(' + esc(r.hit_picks || 0) + '/' + esc(r.total_picks || r.graded_picks || 0) + ')</span>')) + '</td>' +
         '<td style="font-weight:900;color:#fbbf24;">' + esc(r.composite_score) + '점</td>' +
         '<td style="font-size:11.5px;color:#cbd5e1;">🎯 ' + esc(r.featured_pick || r.signature_pick || "-") + '</td></tr>';
     }).join("");
@@ -833,7 +834,7 @@
         '<div class="dc-kpi-box"><div style="font-size:11px;color:#94a3b8;">👑 종합 1위 레전드</div><div style="font-weight:900;color:#fbbf24;font-size:15px;margin-top:3px;">' + esc(topName) + ' (' + esc(topScore) + '점)</div></div>' +
         '<div class="dc-kpi-box"><div style="font-size:11px;color:#94a3b8;">🏅 등재 베스트 분석가</div><div style="font-weight:900;color:#f8fafc;font-size:15px;margin-top:3px;">총 ' + esc(kpi.total_analysts !== undefined ? kpi.total_analysts : items.length) + '명</div></div>' +
         '<div class="dc-kpi-box"><div style="font-size:11px;color:#94a3b8;">💰 누적 지급 보너스</div><div style="font-weight:900;color:#4ade80;font-size:15px;margin-top:3px;">+' + esc(kpi.total_bonus_pts || 0) + 'P</div></div>' +
-        '<div class="dc-kpi-box"><div style="font-size:11px;color:#94a3b8;">🎯 평균 픽 적중률</div><div style="font-weight:900;color:#38bdf8;font-size:15px;margin-top:3px;">' + esc(kpi.avg_accuracy_pct || 0) + '%</div></div>' +
+        '<div class="dc-kpi-box"><div style="font-size:11px;color:#94a3b8;">🎯 평균 픽 적중률</div><div style="font-weight:900;color:#38bdf8;font-size:15px;margin-top:3px;">' + ((kpi.avg_accuracy_pct === null || kpi.avg_accuracy_pct === undefined) ? '기록 없음' : (esc(kpi.avg_accuracy_pct) + '%')) + '</div></div>' +
       '</div>' +
       '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:12px;"><div style="display:flex;flex-wrap:wrap;gap:5px;">' + sorts + '</div><div style="display:flex;flex-wrap:wrap;gap:5px;">' + sports + '</div></div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px;">' + podHtml + '</div>' +
