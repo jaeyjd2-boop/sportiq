@@ -239,6 +239,11 @@ class DomesticLivescoreSyncTests(unittest.TestCase):
         self.assertEqual(rows[0]["state"], "in")
         self.assertEqual(rows[0]["status_badge"], "LIVE 2세트")
         self.assertEqual(rows[0]["period_scores"], "1세트 25-23")
+        # 2:0 in sets but KOVO has only the 1st set's points so far
+        later = dict(live, hspoint=2)
+        rows2 = dls.parse_kovo_schedule_live({"content": [later]}, "2026-12-10")
+        self.assertEqual(rows2[0]["period_scores"], "1세트 25-23 · 2세트 기록 대기")
+        self.assertEqual(rows2[0]["status_badge"], "LIVE 3세트")
         self.assertEqual(rows[1]["state"], "post")
         self.assertEqual(rows[1]["status_badge"], "종료")
 
