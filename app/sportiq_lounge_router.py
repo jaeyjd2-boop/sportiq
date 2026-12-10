@@ -14238,7 +14238,7 @@ _FRONTEND_V22_JS = r'''
             var stData = (arr && arr[0]) || {};
             var injData = (arr && arr[1]) || {};
             var h2hExtra = (arr && arr[2]) || {};
-            var rows = (Array.isArray(stData.standings) && stData.standings.length)
+            var rows = (Array.isArray(stData.standings) && stData.standings.length && !stData.is_sample)
               ? stData.standings
               : (Array.isArray(h2hExtra.standings) ? h2hExtra.standings : []);
 
