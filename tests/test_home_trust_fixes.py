@@ -925,5 +925,19 @@ class CheersAndRankingCleanupTests(unittest.TestCase):
         self.assertIn("닉네임을 정하면 랭킹에 올라가요.", html)
 
 
+class DockAboveBottomNavTests(unittest.TestCase):
+    """The AI 아이큐 dock sits above any bottom-fixed tab bar instead of covering its last tab."""
+
+    def test_dock_counts_any_bottom_fixed_nav(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('document.querySelectorAll("nav").forEach(function (nv) {', src)
+        self.assertIn("if (nr.bottom < window.innerHeight - 4 || nr.width < window.innerWidth * 0.6) return;", src)
+
+    def test_wide_layout_also_clears_nav(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn('dockWrapper.style.setProperty("bottom", (14 + mobNavH) + "px", "important");', src)
+        self.assertNotIn('dockWrapper.style.setProperty("bottom", "14px", "important");', src)
+
+
 if __name__ == "__main__":
     unittest.main()
