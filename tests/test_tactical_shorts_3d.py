@@ -275,8 +275,9 @@ class TacticalShorts3DTests(unittest.TestCase):
 
         r_enh = CLIENT.get("/api/pro-hub/enhancer.js")
         self.assertEqual(r_enh.status_code, 200)
-        self.assertIn('href="/shorts"', r_enh.text)
-        self.assertIn("9:16 3D 전술숏츠", r_enh.text)
+        # 빅매치 3선 칸에서는 3D 전술숏츠 바로가기를 뺐다(지어낸 숫자가 보이던 화면이라).
+        self.assertNotIn("9:16 3D 전술숏츠", r_enh.text)
+        self.assertNotIn("sq-card-shorts-btn", r_enh.text)
 
         # Existing auto-analyst YouTube shorts hub remains intact
         r_old = CLIENT.get("/api/shorts/hub")

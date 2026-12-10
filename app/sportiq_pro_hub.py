@@ -2843,7 +2843,6 @@ _ENHANCER_JS = r"""
       + '<span id="sqRealDbMetrics" style="font-size:12.5px;color:#aeb8c7;margin-left:8px;">실측 집계 확인 중...</span></div>'
       + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
       + '<a href="/matches" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#6cb2ff;font-size:12.5px;font-weight:700;text-decoration:none;min-height:32px;display:inline-flex;align-items:center;box-sizing:border-box;">정규 매치 허브</a>'
-      + '<a href="/shorts" style="padding:6px 11px;border-radius:8px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.68);color:#e0f2fe;font-size:12.5px;font-weight:800;text-decoration:none;min-height:32px;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;box-shadow:0 0 12px rgba(56,189,248,.22);">⚡ 9:16 3D 전술숏츠</a>'
       + '<a href="/picks" style="padding:6px 11px;border-radius:8px;background:#539bf5;color:#111318;font-size:12.5px;font-weight:800;text-decoration:none;min-height:32px;display:inline-flex;align-items:center;box-sizing:border-box;">3줄 퀵 픽</a>'
       + '<a href="/leaderboard" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#ffd166;font-size:12.5px;font-weight:700;text-decoration:none;">실측 리더보드</a><a href="/tools" style="padding:6px 11px;border-radius:8px;background:#182338;border:1px solid #263552;color:#d2dae6;font-size:12.5px;font-weight:700;text-decoration:none;">기대승률·포메이션 도구</a>'
       + '</div></div>'
@@ -2858,25 +2857,20 @@ _ENHANCER_JS = r"""
       var m = pair[0], bp = pair[1];
       var mEl = document.getElementById('sqRealDbMetrics');
       if (mEl && m && m.ok) {
-        mEl.textContent = '실측 3줄 퀵 픽 ' + m.quick_picks_count + '건 · 실측 매치 투표 ' + m.match_votes_count + '표 · 회원 글 ' + m.member_posts_count + '건';
+        mEl.textContent = '3줄 퀵 픽 ' + m.quick_picks_count + '건 · 회원 글 ' + m.member_posts_count + '건' + (Number(m.match_votes_count || 0) > 0 ? (' · 매치 투표 ' + m.match_votes_count + '표') : '');
       }
       var cEl = document.getElementById('sqBowlingPinCards');
       if (cEl) {
         if (bp && bp.ok && Array.isArray(bp.items) && bp.items.length) {
           cEl.innerHTML = bp.items.map(function (it) {
             var sc = (it.home_score !== '' && it.away_score !== '') ? (esc(it.home_score) + ' : ' + esc(it.away_score)) : 'vs';
-            var shQs = '/shorts?match_id=' + encodeURIComponent(it.match_key || it.slug || '')
-              + '&league=' + encodeURIComponent(it.league || 'EPL')
-              + '&home=' + encodeURIComponent(it.home_team || '')
-              + '&away=' + encodeURIComponent(it.away_team || '');
             return '<div style="display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:10px;background:#182338;border:1px solid #263552;color:#f6f8fb;">'
               + '<a href="' + esc(it.canonical_path) + '" style="color:#f6f8fb;text-decoration:none;display:block;">'
               + '<div style="font-size:11.5px;color:#6cb2ff;font-weight:700;margin-bottom:3px;">' + esc(it.league) + ' · ' + esc(it.status_text) + '</div>'
               + '<div style="font-size:14.5px;font-weight:800;">' + esc(it.home_team) + ' <span style="color:#539bf5;">' + sc + '</span> ' + esc(it.away_team) + '</div>'
               + '</a>'
               + '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">'
-              + '<a href="' + esc(it.canonical_path) + '" style="font-size:12px;color:#aeb8c7;text-decoration:none;">실측 투표 ' + Number(it.total_votes || 0) + '표 →</a>'
-              + '<a href="' + shQs + '" class="sq-card-shorts-btn" style="min-height:32px;display:inline-flex;align-items:center;padding:4px 9px;border-radius:8px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.52);color:#bae6fd;font-size:11.5px;font-weight:800;text-decoration:none;white-space:nowrap;box-sizing:border-box;">⚡ 3D 전술 반박</a>'
+              + '<a href="' + esc(it.canonical_path) + '" style="font-size:12px;color:#aeb8c7;text-decoration:none;">' + (Number(it.total_votes || 0) > 0 ? ('팬 투표 ' + Number(it.total_votes) + '표 →') : '승부 투표하러 가기 →') + '</a>'
               + '</div>'
               + '</div>';
           }).join('');

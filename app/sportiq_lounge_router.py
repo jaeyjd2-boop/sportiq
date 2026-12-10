@@ -16448,13 +16448,12 @@ _FRONTEND_V22_JS = r'''
     var boardSpec = buildTacticalSvgBoardV4655(clip);
     var isLiked = Boolean(_sqShortsStateV4655.likedIds[clip.id]);
     var cmts = Array.isArray(clip.comments) ? clip.comments : [];
-    var firstCmt = cmts.length ? cmts[0] : { ts: "00:04", author: "전술분석팀", text: clip.subtitle || "" };
-    var emo = clip.emojis || { fire: 38, bolt: 29, brain: 24, wow: 18, clap: 25 };
+    var emo = clip.emojis || { fire: 0, bolt: 0, brain: 0, wow: 0, clap: 0 };
 
-    var va = Math.max(1, Number(clip.votes_a || 58));
-    var vb = Math.max(1, Number(clip.votes_b || 42));
+    var va = Math.max(0, Number(clip.votes_a || 0));
+    var vb = Math.max(0, Number(clip.votes_b || 0));
     var vTot = va + vb;
-    var pctA = Math.round((va / vTot) * 100);
+    var pctA = vTot ? Math.round((va / vTot) * 100) : 50;
     var pctB = 100 - pctA;
 
     var srcTagHtml = "";
@@ -16802,7 +16801,7 @@ _FRONTEND_V22_JS = r'''
         var ek = eb.getAttribute("data-sq-v55-emo") || "fire";
         var ec = eb.getAttribute("data-sq-v55-char") || "🔥";
         spawnFloatingEmojiV4655(ec);
-        if (!clip.emojis) clip.emojis = { fire: 38, bolt: 29, brain: 24, wow: 18, clap: 25 };
+        if (!clip.emojis) clip.emojis = { fire: 0, bolt: 0, brain: 0, wow: 0, clap: 0 };
         clip.emojis[ek] = Number(clip.emojis[ek] || 0) + 1;
         renderAutoShortsStudioV4655();
         spawnFloatingEmojiV4655(ec);
@@ -35798,7 +35797,8 @@ def _hydrate_auto_shorts_for_actor_v4655(actor_key: str = "", nickname: str = ""
         lk_delta = int(sr["likes_delta"] or 0) if sr else 0
         va_delta = int(sr["var_a_delta"] or 0) if sr else 0
         vb_delta = int(sr["var_b_delta"] or 0) if sr else 0
-        b_emo = dict(it.get("base_emojis") or {"fire": 25, "bolt": 18, "brain": 16, "wow": 12, "clap": 15})
+        # 좋아요·투표·이모지·댓글은 실제 방문자 행동만 센다(예전 기본값·해시 숫자와 미리 써 둔 댓글은 쓰지 않는다).
+        b_emo = {"fire": 0, "bolt": 0, "brain": 0, "wow": 0, "clap": 0}
         if sr:
             b_emo["fire"] = max(0, b_emo.get("fire", 0) + int(sr["emo_fire"] or 0))
             b_emo["bolt"] = max(0, b_emo.get("bolt", 0) + int(sr["emo_bolt"] or 0))
@@ -35806,7 +35806,6 @@ def _hydrate_auto_shorts_for_actor_v4655(actor_key: str = "", nickname: str = ""
             b_emo["wow"] = max(0, b_emo.get("wow", 0) + int(sr["emo_wow"] or 0))
             b_emo["clap"] = max(0, b_emo.get("clap", 0) + int(sr["emo_clap"] or 0))
         user_cmts = cmt_map.get(cid, [])
-        seed_cmts = list(it.get("seed_comments") or [])
         final_items.append({
             "id": cid,
             "source_type": it.get("source_type", "match_tactical"),
@@ -35826,9 +35825,9 @@ def _hydrate_auto_shorts_for_actor_v4655(actor_key: str = "", nickname: str = ""
             "match_meta": it.get("match_meta"),
             "key_stats": list(it.get("key_stats") or []),
             "storyboard": list(it.get("storyboard") or []),
-            "likes": max(0, int(it.get("base_likes") or 50) + lk_delta),
-            "votes_a": max(1, int(it.get("base_votes_a") or 40) + va_delta),
-            "votes_b": max(1, int(it.get("base_votes_b") or 30) + vb_delta),
+            "likes": max(0, lk_delta),
+            "votes_a": max(0, va_delta),
+            "votes_b": max(0, vb_delta),
             "emojis": b_emo,
             "quiz_q": it.get("quiz_q", ""),
             "quiz_opts": it.get("quiz_opts", []),
@@ -35836,7 +35835,7 @@ def _hydrate_auto_shorts_for_actor_v4655(actor_key: str = "", nickname: str = ""
             "var_q": it.get("var_q", ""),
             "var_a": it.get("var_a", ""),
             "var_b": it.get("var_b", ""),
-            "comments": (user_cmts + seed_cmts)[:12],
+            "comments": user_cmts[:12],
         })
 
     return {
@@ -35974,7 +35973,7 @@ def _handle_auto_shorts_action_sync_v4655(payload: _AutoShortsActionPayloadV4655
                 )
                 conn.execute("UPDATE auto_shorts_state_v4655 SET likes_delta = ?, updated_at = ? WHERE clip_id = ?", (lk_d, now, cid))
                 touched.append("auto_shorts_user_acts_v4655")
-                tot_lk = max(0, int(b_item.get("base_likes") or 15) + lk_d)
+                tot_lk = max(0, lk_d)
                 return ({"ok": True, "liked": (new_val == "1"), "likes": tot_lk}, touched)
 
             if act == "emoji":
@@ -36011,8 +36010,8 @@ def _handle_auto_shorts_action_sync_v4655(payload: _AutoShortsActionPayloadV4655
                         (va_d, vb_d, now, cid),
                     )
                     touched.append("auto_shorts_user_acts_v4655")
-                tot_a = max(1, int(b_item.get("base_votes_a") or 40) + va_d)
-                tot_b = max(1, int(b_item.get("base_votes_b") or 30) + vb_d)
+                tot_a = max(0, va_d)
+                tot_b = max(0, vb_d)
                 return ({"ok": True, "side": side, "votes_a": tot_a, "votes_b": tot_b, "message": f"⚖️ 밸런스 투표({side}안)가 실시간 반영되었습니다!"}, touched)
 
             if act == "quiz":
