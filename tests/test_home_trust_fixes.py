@@ -518,5 +518,20 @@ class HonestScorecardTests(unittest.TestCase):
         self.assertEqual(res["member_leaderboard"], [])
 
 
+class HideSampleDatacenterRowsTests(unittest.TestCase):
+    def test_ui_drops_sample_standings_market_values_and_injuries(self):
+        src = _read("sportiq_datacenter_ui.js")
+        self.assertIn("var rows=d.is_sample?[]:(d.standings||[]);", src)
+        self.assertIn("var leaders=d.leaders_is_sample?{}:(d.leaders||{});", src)
+        self.assertIn("var mv=d.market_values_is_sample?[]:(d.market_values||[]);", src)
+        self.assertIn("var hl=d.highlights_is_sample?{}:(d.highlights||{});", src)
+        self.assertIn("var items=d.is_sample?[]:(d.items||[]);", src)
+        self.assertNotIn("예시 데이터를 표시 중입니다", src)
+
+    def test_lounge_match_card_ignores_sample_standings(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertIn("stData.standings.length && !stData.is_sample)", src)
+
+
 if __name__ == "__main__":
     unittest.main()

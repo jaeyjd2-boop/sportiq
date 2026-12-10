@@ -503,12 +503,12 @@
   function renderStandings(body){
     dcGetJson('/api/datacenter/standings?league='+encodeURIComponent(state.standingsLeague),function(err,d){
       if(err||!d||!d.ok){body.innerHTML='<div style="color:#f87171">순위 데이터를 불러오지 못했습니다.</div>';return;}
-      var rows=d.standings||[];
-      var leaders=d.leaders||{};
+      // v132: 예시 순위·예시 득점 순위(실제 선수 이름에 지어낸 기록)는 보여 주지 않는다.
+      var rows=d.is_sample?[]:(d.standings||[]);
+      var leaders=d.leaders_is_sample?{}:(d.leaders||{});
       var sc=leaders.scorers||[];
       var as=leaders.assists||[];
       var h=leaguePillsHtml(state.standingsLeague,'data-stlg');h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px">';var ext=[{id:'VLEAGUE',l:'🏐 V-리그'},{id:'UFC',l:'🥊 UFC 랭킹'},{id:'TENNIS',l:'🎾 ATP 랭킹'},{id:'F1',l:'🏎️ F1 순위'}];for(var ei=0;ei<ext.length;ei++){var ex=ext[ei];h+='<button class="dc-pill'+(state.standingsLeague===ex.id?' active':'')+'" data-stlg="'+ex.id+'">'+ex.l+'</button>';}h+='</div>';
-      if(d.is_sample){h+='<div style="font-size:11px;color:#fbbf24;margin:0 0 10px">⚠️ 실시간 데이터 연동에 실패해 예시 데이터를 표시 중입니다(실제 기록과 다를 수 있음).</div>';}
       if(d.unavailable||!rows.length){h+='<div class="dc-card" style="color:#94a3b8;font-size:12px;margin-bottom:10px">'+dcEsc(d.league_name||d.league)+' 순위를 지금 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>';}
       h+='<div class="dc-grid-2">';
       h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🏆 '+dcEsc(d.league_name||d.league)+' 실시간 순위 ('+dcEsc(d.updated_at_kst)+')</div>';
@@ -544,13 +544,13 @@
       }
 
       h+='<div style="display:flex;flex-direction:column;gap:12px">';
-      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">👑 득점·핵심 타이틀 리더보드'+(d.leaders_is_sample?' <span style="font-size:11px;color:#fbbf24;font-weight:600">(예시)</span>':'')+'</div><table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>구단</th><th>기록</th></tr></thead><tbody>';
+      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">👑 득점·핵심 타이틀 리더보드</div>'+(sc.length?'':'<div style="font-size:12px;color:#94a3b8;margin-bottom:6px">실시간 기록을 불러오지 못해 비워 뒀어요.</div>')+'<table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>구단</th><th>기록</th></tr></thead><tbody>';
       for(var s=0;s<sc.length;s++){
         var sr=sc[s];
         h+='<tr><td>'+dcEsc(sr.rank)+'</td><td style="font-weight:600">'+dcEsc(sr.player)+'</td><td>'+dcEsc(sr.team)+'</td><td style="color:#fbbf24;font-weight:700">'+dcEsc(sr.stat)+' '+dcEsc(sr.sub||'')+'</td></tr>';
       }
       h+='</tbody></table></div>';
-      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🎯 도움·보조 타이틀 리더보드'+(d.leaders_is_sample?' <span style="font-size:11px;color:#fbbf24;font-weight:600">(예시)</span>':'')+'</div><table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>구단</th><th>기록</th></tr></thead><tbody>';
+      h+='<div class="dc-card"><div style="font-size:13px;font-weight:700;margin-bottom:8px">🎯 도움·보조 타이틀 리더보드</div>'+(as.length?'':'<div style="font-size:12px;color:#94a3b8;margin-bottom:6px">실시간 기록을 불러오지 못해 비워 뒀어요.</div>')+'<table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>구단</th><th>기록</th></tr></thead><tbody>';
       for(var a=0;a<as.length;a++){
         var ar=as[a];
         h+='<tr><td>'+dcEsc(ar.rank)+'</td><td style="font-weight:600">'+dcEsc(ar.player)+'</td><td>'+dcEsc(ar.team)+'</td><td style="color:#38bdf8;font-weight:700">'+dcEsc(ar.stat)+' '+dcEsc(ar.sub||'')+'</td></tr>';
@@ -606,9 +606,10 @@
     var url='/api/datacenter/transfers?category='+encodeURIComponent(state.transferCat)+'&filter_key='+encodeURIComponent(state.transferFilter);
     dcGetJson(url,function(err,d){
       if(err||!d||!d.ok){body.innerHTML='<div style="color:#f87171">이적시장 데이터를 불러오지 못했습니다.</div>';return;}
-      var hl=d.highlights||{};
+      // v132: 몸값 표·급상승 요약은 예시값(실제 선수 이름에 지어낸 금액)이라 보여 주지 않는다.
+      var hl=d.highlights_is_sample?{}:(d.highlights||{});
       var feed=d.feed||[];
-      var mv=d.market_values||[];
+      var mv=d.market_values_is_sample?[]:(d.market_values||[]);
       var h='<div class="dc-kpi-grid">'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">🚀 급상승 1위</div><div class="dc-kpi-val">'+dcEsc(hl.top_rising||'-')+'</div></div>'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">🇰🇷 코리안리거 급상승</div><div class="dc-kpi-val">'+dcEsc(hl.korean_rising||'-')+'</div></div>'
@@ -638,7 +639,7 @@
       for(var j=0;j<mfs.length;j++){
         h+='<button class="dc-pill'+(state.transferFilter===mfs[j].id?' active':'')+'" data-tmf="'+mfs[j].id+'">'+dcEsc(mfs[j].l)+'</button>';
       }
-      h+='</div><table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>소속</th><th>몸값 (€M / 억)</th><th>등락</th></tr></thead><tbody>';
+      h+='</div><table class="dc-tbl"><thead><tr><th>#</th><th>선수</th><th>소속</th><th>몸값 (€M / 억)</th><th>등락</th></tr></thead><tbody>'+(mv.length?'':'<tr><td colspan="5" style="color:#94a3b8;font-size:12px;padding:12px">선수 몸값은 믿을 만한 출처와 아직 연결하지 않아 보여 드리지 않아요.</td></tr>');
       for(var m=0;m<mv.length;m++){
         var r=mv[m];
         h+='<tr><td>'+dcEsc(r.rank)+'</td><td style="font-weight:600">'+dcEsc(r.player)+' <span style="color:#94a3b8;font-size:11px">('+dcEsc(r.pos)+')</span></td><td>'+dcEsc(r.team)+'</td><td style="color:#fbbf24;font-weight:700">€'+dcEsc(r.eur_m)+'M / '+dcEsc(r.krw_uk)+'억</td><td>'+dcEsc(r.change)+'</td></tr>';
@@ -656,13 +657,14 @@
     var url='/api/datacenter/injuries?league='+encodeURIComponent(state.injuryLeague)+'&severity='+encodeURIComponent(state.injurySeverity)+'&q='+encodeURIComponent(state.injuryQuery);
     dcGetJson(url,function(err,d){
       if(err||!d||!d.ok){body.innerHTML='<div style="color:#f87171">부상자 데이터를 불러오지 못했습니다.</div>';return;}
-      var k=d.kpis||{};
-      var items=d.items||[];
+      // v132: 예시 부상자(실제 선수에게 지어낸 부상)는 보여 주지 않는다.
+      var k=d.is_sample?{}:(d.kpis||{});
+      var items=d.is_sample?[]:(d.items||[]);
       var hh=(k.hardest_hit||[]).map(function(x){return x.team+'('+x.count+')';}).join(', ')||'-';
       var fs=(k.full_squad||[]).join(', ')||'없음';
       var h=leaguePillsHtml(state.injuryLeague,'data-inlg');
-      if(d.is_sample){h+='<div style="font-size:11px;color:#fbbf24;margin:0 0 10px">⚠️ 실시간 데이터 연동에 실패해 예시 데이터를 표시 중입니다(실제 기록과 다를 수 있음).</div>';}
-      h+='<div class="dc-kpi-grid">'
+      if(d.is_sample){h+='<div class="dc-card" style="color:#94a3b8;font-size:12px;margin-bottom:10px">실시간 부상 정보를 지금 불러오지 못했어요. 예시 데이터는 보여 드리지 않아요.</div>';}
+      if(!d.is_sample)h+='<div class="dc-kpi-grid">'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">총 결장자 · 팀당 평균</div><div class="dc-kpi-val">'+dcEsc(k.total_injured)+'명 · '+dcEsc(k.avg_per_team)+'명</div></div>'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">최다 부상 부위</div><div class="dc-kpi-val">'+dcEsc(k.top_part||'-')+'</div></div>'
         +'<div class="dc-kpi"><div class="dc-kpi-lbl">전력 타격 TOP 3</div><div class="dc-kpi-val" style="font-size:12px">'+dcEsc(hh)+'</div></div>'
