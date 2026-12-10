@@ -23188,6 +23188,40 @@ def _build_kr_jp_soccer_meta_v4640(kind: str, lg_raw: str) -> Dict[str, Any]:
             "is_sample": True,
             "sample_note": "K리그·J리그 부상자 데이터는 아직 연동되지 않았습니다.",
         }
+    # Official table first (K리그1 공식 순위 / ESPN J1). The hand-written _KR_JP_SOCCER_STANDINGS_V4640
+    # tables are invented numbers, so when no official table is available the answer is an empty table.
+    try:
+        from app import sportiq_datacenter as _dc_v4701
+        real = _dc_v4701.get_standings(cu) or {}
+    except Exception:
+        real = {}
+    real_rows = real.get("standings") if isinstance(real, dict) else None
+    if isinstance(real_rows, list) and real_rows and not real.get("is_sample") and not real.get("unavailable"):
+        rows_real: List[Dict[str, Any]] = []
+        for r in real_rows:
+            r2 = dict(r)
+            if r2.get("pts") in (None, ""):
+                m_pts = re.search(r"-?\d+", str(r2.get("pts_label") or ""))
+                r2["pts"] = int(m_pts.group(0)) if m_pts else 0
+            rows_real.append(r2)
+        return {
+            "ok": True,
+            "league": cu,
+            "league_name": lg_full_map[cu],
+            "source": str(real.get("source") or "공식 순위 연동"),
+            "is_sample": False,
+            "standings": rows_real,
+        }
+    return {
+        "ok": True,
+        "league": cu,
+        "league_name": lg_full_map[cu],
+        "source": "순위 데이터 미연동",
+        "is_sample": True,
+        "unavailable": True,
+        "sample_note": "이 리그의 공식 순위를 불러오지 못했습니다.",
+        "standings": [],
+    }
     rows_out: List[Dict[str, Any]] = []
     for rk, (tm, gp, w, d, l, gf, ga, pts, fm) in enumerate(_KR_JP_SOCCER_STANDINGS_V4640[cu], start=1):
         rows_out.append(
