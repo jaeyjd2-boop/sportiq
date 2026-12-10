@@ -464,5 +464,34 @@ class WeeklyBriefingMatchQualityTests(unittest.TestCase):
             self.assertEqual(dc._extract_rank_info(rows, "호펜하임", "분데스리가", ""), (0, "순위 정보 없음"))
 
 
+class WeeklyBriefingLeagueCodeTests(unittest.TestCase):
+    def test_standings_are_looked_up_by_league_code(self):
+        import importlib
+        from unittest import mock
+        try:
+            dc = importlib.import_module("app.sportiq_datacenter")
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"datacenter import failed: {exc}")
+        fake_day = {"matches": [{
+            "state": "pre", "league": "분데스리가", "league_code": "BUNDESLIGA",
+            "home": "호펜하임", "away": "바이에른 뮌헨", "match_dt_kst": "12.14 (월) 01:30", "is_sample": False,
+        }]}
+        table = {"standings": [{"rank": 2, "team": "Bayern", "team_full": "Bayern Munich", "w": 7, "d": 5, "l": 0, "_pts": 26}]}
+        calls = []
+
+        def fake_standings(lg):
+            calls.append(lg)
+            return table if lg == "BUNDESLIGA" else {}
+
+        with mock.patch.object(dc, "get_live_scores", return_value=fake_day), \
+             mock.patch.object(dc, "get_standings", side_effect=fake_standings), \
+             mock.patch.object(dc, "get_injuries", return_value={}), \
+             mock.patch.object(dc, "_ko_team_map_v129", return_value={"bayern munich": "바이에른 뮌헨"}):
+            res = dc.get_my_weekly_briefing(teams="바이에른", user_key="guest")
+        self.assertIn("BUNDESLIGA", calls)
+        self.assertEqual(res["cards"][0]["my_rank_summary"], "분데스리가 2위 (26점 · 7승 5무 0패)")
+        self.assertEqual(res["cards"][0]["home_away"], "원정")
+
+
 if __name__ == "__main__":
     unittest.main()

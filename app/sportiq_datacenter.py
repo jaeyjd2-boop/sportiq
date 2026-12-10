@@ -2529,22 +2529,27 @@ def get_my_weekly_briefing(teams: str = Query(""), user_key: str = Query("guest"
             )
             venue = str(matched.get("venue") or "")
 
-            if league not in standings_cache:
+            # 경기의 league는 "분데스리가" 같은 한글 이름이라 순위표 코드(BUNDESLIGA)는 league_code로 찾는다.
+            std_key = str(matched.get("league_code") or "").upper()
+            if std_key not in LEAGUE_CONFIG:
+                std_key = league
+            if std_key not in standings_cache:
                 try:
-                    standings_cache[league] = get_standings(league) or {}
+                    st_tmp = get_standings(std_key) or {}
+                    standings_cache[std_key] = {} if st_tmp.get("is_sample") else st_tmp
                 except Exception:
-                    standings_cache[league] = {}
-            st_res = standings_cache[league]
+                    standings_cache[std_key] = {}
+            st_res = standings_cache[std_key]
             st_rows = st_res.get("standings") or st_res.get("rows") or st_res.get("table") or []
             my_rank, my_rank_summary = _extract_rank_info(st_rows, team_name, league, "")
             opp_rank, opp_rank_summary = _extract_rank_info(st_rows, opponent, league, "")
 
-            if league not in injuries_cache:
+            if std_key not in injuries_cache:
                 try:
-                    injuries_cache[league] = get_injuries(league, "all", "") or {}
+                    injuries_cache[std_key] = get_injuries(std_key, "all", "") or {}
                 except Exception:
-                    injuries_cache[league] = {}
-            inj_res = injuries_cache[league]
+                    injuries_cache[std_key] = {}
+            inj_res = injuries_cache[std_key]
             inj_rows = [] if inj_res.get("is_sample") else (inj_res.get("injuries") or inj_res.get("items") or [])
             my_inj = []
             opp_inj = []
