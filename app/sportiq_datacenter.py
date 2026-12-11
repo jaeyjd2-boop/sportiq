@@ -114,6 +114,12 @@ def _parse_iso_to_kst(iso_str):
 
 
 def _calc_ai_probs(seed_key, sport, home_score=0, away_score=0, state="pre"):
+    # There is no model behind this: it used to roll seeded random win probabilities and odds from the
+    # match id. Send no numbers instead; screens already treat a missing home_pct as "no estimate".
+    return {"basis": "none", "is_estimate": False, "is_sample": True}
+
+
+def _calc_ai_probs_random_example_unused(seed_key, sport, home_score=0, away_score=0, state="pre"):
     rng = random.Random(str(seed_key))
     base_h = rng.randint(36, 56)
     base_a = rng.randint(22, 42)

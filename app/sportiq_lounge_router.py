@@ -28028,32 +28028,9 @@ def _ai_probs_with_real_odds_v4616(
                 "basis": "bookmaker_odds",
                 "is_sample": False,
             }
-    # 아래 값은 팀 이름 해시로 만든 예시값이다(모델 확률·실제 배당 아님). 화면은 is_sample이면 숨기거나 '예시'로 표시한다.
-    h_seed = sum(ord(c) for c in f"{home}:{away}:{sport}")
-    bh = 46 + ((h_seed * 17) % 25) - 11
-    if has_draw:
-        dr = 22 + (h_seed % 7)
-        hm = max(20, min(68, bh))
-        aw = max(12, 100 - hm - dr)
-        hm = 100 - dr - aw
-        return {
-            "home_pct": hm,
-            "draw_pct": dr,
-            "away_pct": aw,
-            "odds": {"home": round(94.5 / hm, 2), "draw": round(94.5 / dr, 2), "away": round(94.5 / aw, 2)},
-            "basis": "name_hash",
-            "is_sample": True,
-        }
-    hm = max(28, min(72, bh + 5))
-    aw = 100 - hm
-    return {
-        "home_pct": hm,
-        "draw_pct": 0,
-        "away_pct": aw,
-        "odds": {"home": round(94.5 / hm, 2), "draw": 0.0, "away": round(94.5 / aw, 2)},
-        "basis": "name_hash",
-        "is_sample": True,
-    }
+    # No real odds: send no numbers. These used to be team-name-hash example probabilities and
+    # "odds" (94.5 / pct); some screens (my-team alerts, match modal odds row) showed them as real.
+    return {"basis": "none", "is_sample": True}
 
 
 def _classify_league_meta_v4616(raw_lg: str, default_sport: str = "soccer", home: str = "", away: str = "") -> Tuple[str, str, str, str]:
