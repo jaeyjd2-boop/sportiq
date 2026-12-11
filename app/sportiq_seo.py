@@ -493,13 +493,22 @@ def build_livescore_html() -> str:
 _DOMESTIC_STANDINGS = {"KBL", "WKBL", "VLEAGUE_M", "VLEAGUE_W"}
 
 
+_DOMESTIC_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_DOMESTIC_TTL = 300.0
+
+
 def _domestic_standings(code: str) -> Dict[str, Any]:
+    # One answer per 5 minutes, so the sitemap check and the page agree (the feed is fetched live).
+    hit = _DOMESTIC_CACHE.get(code)
+    if hit and time.monotonic() - hit[0] < _DOMESTIC_TTL:
+        return hit[1]
     from app import sportiq_lounge_router as lr
 
     res = lr._build_domestic_bball_standings_v341(code) or {}
     src = str(res.get("source") or "")
     if res.get("is_sample") is not False or not src.endswith("공식 기록 실시간 연동"):
-        return {"unavailable": True, "standings": []}
+        res = {"unavailable": True, "standings": []}
+    _DOMESTIC_CACHE[code] = (time.monotonic(), res)
     return res
 
 

@@ -1405,6 +1405,11 @@ class NavAndCopyCleanupTests(unittest.TestCase):
 class DomesticStandingsPagesTests(unittest.TestCase):
     """/standings/kbl, wkbl, vleague-men, vleague-women from the official records feed only."""
 
+    def setUp(self):
+        from app import sportiq_seo as seo
+        seo._DOMESTIC_CACHE.clear()
+        self.addCleanup(seo._DOMESTIC_CACHE.clear)
+
     def _res(self, sport, source="KOVO 공식 기록 실시간 연동", sample=False):
         return {"league": "VLEAGUE_M", "sport": sport, "source": source, "is_sample": sample,
                 "updated_at_kst": "2026.12.11 (금) 13:08 KST",
@@ -1414,6 +1419,7 @@ class DomesticStandingsPagesTests(unittest.TestCase):
     def test_volleyball_page_shows_points(self):
         from app import sportiq_seo as seo
         from app import sportiq_lounge_router as lr2
+        from unittest import mock
         with mock.patch.object(lr2, "_build_domestic_bball_standings_v341", return_value=self._res("volleyball")):
             html = seo.build_standings_league_html("vleague-men")
         self.assertIn("V-리그 남자부 순위표", html)
@@ -1426,6 +1432,7 @@ class DomesticStandingsPagesTests(unittest.TestCase):
     def test_sample_feed_is_not_shown(self):
         from app import sportiq_seo as seo
         from app import sportiq_lounge_router as lr2
+        from unittest import mock
         with mock.patch.object(lr2, "_build_domestic_bball_standings_v341", return_value=self._res("basketball", "예시", True)):
             html = seo.build_standings_league_html("kbl")
         self.assertIn(seo.NOINDEX, html)
