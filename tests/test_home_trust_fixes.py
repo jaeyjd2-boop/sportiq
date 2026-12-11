@@ -1263,5 +1263,37 @@ class ScoreboardStableOrderTests(unittest.TestCase):
         self.assertNotIn('3), str(x.get("match_dt_kst") or "")))', src)
 
 
+class FinalLatchTests(unittest.TestCase):
+    """A game seen final does not flip back to LIVE with the same score (ESPN alternates near the end)."""
+
+    def setUp(self):
+        lr._FINAL_LATCH_V4717.clear()
+
+    def _g(self, state, hs=1, as_=3, badge=None):
+        return {"id": "nhl1", "league_code": "NHL", "home": "버펄로", "away": "X", "state": state,
+                "status_badge": badge or ("종료" if state == "post" else "LIVE End of 3rd"), "home_score": hs, "away_score": as_}
+
+    def test_same_score_stays_final(self):
+        lr._apply_final_latch_v4717([self._g("post")], now_m=100.0)
+        g = self._g("in")
+        self.assertEqual(lr._apply_final_latch_v4717([g], now_m=110.0), 1)
+        self.assertEqual((g["state"], g["status_badge"]), ("post", "종료"))
+
+    def test_new_score_goes_back_live(self):
+        lr._apply_final_latch_v4717([self._g("post", 88, 90)], now_m=100.0)
+        g = self._g("in", 88, 92)
+        self.assertEqual(lr._apply_final_latch_v4717([g], now_m=110.0), 0)
+        self.assertEqual(g["state"], "in")
+        g2 = self._g("in", 88, 90)
+        lr._apply_final_latch_v4717([g2], now_m=111.0)
+        self.assertEqual(g2["state"], "in")
+
+    def test_latch_expires(self):
+        lr._apply_final_latch_v4717([self._g("post")], now_m=100.0)
+        g = self._g("in")
+        lr._apply_final_latch_v4717([g], now_m=100.0 + lr._FINAL_LATCH_TTL_V4717 + 1)
+        self.assertEqual(g["state"], "in")
+
+
 if __name__ == "__main__":
     unittest.main()

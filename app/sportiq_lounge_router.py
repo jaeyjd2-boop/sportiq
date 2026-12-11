@@ -22763,6 +22763,48 @@ def vleague_broadcasts_v4710(date: str = "") -> Dict[str, Any]:
 _SB_LEAGUE_ORDER_V4717 = {"KLEAGUE": 0, "KLEAGUE2": 1, "KBO": 2, "KBL": 3, "WKBL": 4, "VLEAGUE_M": 5, "VLEAGUE_W": 6}
 
 
+# Final latch. Near the end of a game ESPN answers alternate between "Final" and "End of 3rd" /
+# "7.1 - 4th", so a game flipped 종료 <-> LIVE every refresh and the board jumped (finished games sort
+# last). Once a game is seen final with a score, a later LIVE with the same score stays final for
+# _FINAL_LATCH_TTL_V4717 seconds. A different score means play went on, so LIVE wins and the latch is dropped.
+_FINAL_LATCH_V4717: Dict[str, Tuple[float, str, str]] = {}
+_FINAL_LATCH_TTL_V4717 = 1200.0
+_FINAL_LATCH_LOCK_V4717 = threading.Lock()
+
+
+def _latch_key_v4717(x: Dict[str, Any]) -> str:
+    mid = str(x.get("id") or "").strip()
+    if mid:
+        return "id:" + mid
+    return "|".join(str(x.get(k) or "") for k in ("league_code", "home", "away", "match_dt_kst"))
+
+
+def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float] = None) -> int:
+    now_m = time.monotonic() if now_m is None else now_m
+    held = 0
+    with _FINAL_LATCH_LOCK_V4717:
+        for k in [k for k, v in _FINAL_LATCH_V4717.items() if now_m - v[0] > _FINAL_LATCH_TTL_V4717]:
+            _FINAL_LATCH_V4717.pop(k, None)
+        for it in items or []:
+            if not isinstance(it, dict):
+                continue
+            st = str(it.get("state") or "")
+            key = _latch_key_v4717(it)
+            score = f"{it.get('home_score')}:{it.get('away_score')}"
+            if st == "post":
+                prev = _FINAL_LATCH_V4717.get(key)
+                _FINAL_LATCH_V4717[key] = (prev[0] if prev and prev[1] == score else now_m, score, str(it.get("status_badge") or "종료"))
+            elif st == "in":
+                prev = _FINAL_LATCH_V4717.get(key)
+                if prev and prev[1] == score:
+                    it["state"] = "post"
+                    it["status_badge"] = prev[2] or "종료"
+                    held += 1
+                elif prev:
+                    _FINAL_LATCH_V4717.pop(key, None)
+    return held
+
+
 def _sb_sort_key_v4717(x: Dict[str, Any], state_order: Optional[Dict[str, int]] = None) -> Tuple[Any, ...]:
     so = state_order or {"in": 0, "pre": 1, "post": 2}
     lg = str(x.get("league_code") or x.get("league") or "").upper()
@@ -32679,6 +32721,8 @@ def _collect_realtime_all_sports_v4616(target_k: datetime, date_offset: int) -> 
         if upgraded_vb > 0:
             ord_st = {"in": 0, "pre": 1, "post": 2}
             deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st))
+    if date_offset == 0 and _apply_final_latch_v4717(deduped):
+        deduped.sort(key=lambda x: _sb_sort_key_v4717(x))
     with _RT_V4616_LOCK:
         _RT_V4616_CACHE[ck] = (time.monotonic(), [dict(x) for x in deduped])
     return deduped
@@ -34215,6 +34259,8 @@ def _with_espn_supplement_v50(items: List[Dict[str, Any]], off_i: int) -> List[D
         it["_espn_verified_v4615"] = True
         it["_localized_ko_v53"] = True
         out.append(it)
+    if off_i == 0:
+        _apply_final_latch_v4717(out)
     ord_sb = {"in": 0, "pre": 1, "post": 2}
     out.sort(key=lambda x: _sb_sort_key_v4717(x, ord_sb))
     return out
