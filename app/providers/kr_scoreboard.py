@@ -132,6 +132,42 @@ def normalize(item):
     }
 
 
+def drop_late_copies(fixtures):
+    """Drop a finished game that the next day's scoreboard repeats under its own date.
+
+    2026-11-28..12-06: 15 K League results were stored twice, the copy exactly one day late
+    (포항 2-4 광주 on 11-28 and 11-29; the K League schedule has 11-28). Each copy has its own
+    "kr:" id because the id holds the KST date. Same league, teams and score 24 h apart is one
+    game; the earlier date stays."""
+    def when(f):
+        try:
+            return datetime.fromisoformat(f["fixture"]["date"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def key(f):
+        g = f.get("goals") or {}
+        if g.get("home") is None or g.get("away") is None:
+            return None
+        t = f.get("teams") or {}
+        return ((f.get("league") or {}).get("id"), (t.get("home") or {}).get("id"),
+                (t.get("away") or {}).get("id"), g["home"], g["away"])
+
+    starts = {}
+    for f in fixtures:
+        k, w = key(f), when(f)
+        if k is not None and w is not None:
+            starts.setdefault(k, []).append(w)
+    out = []
+    for f in fixtures:
+        k, w = key(f), when(f)
+        if k is not None and w is not None and any(w - o == timedelta(days=1) for o in starts[k]):
+            log.info("kr scoreboard: dropped late copy %s", f["fixture"].get("id"))
+            continue
+        out.append(f)
+    return out
+
+
 class ScoreboardClient:
     def __init__(self, url=DEFAULT_URL, transport=None):
         self.url = url
@@ -159,7 +195,7 @@ class ScoreboardClient:
         for off in offsets:
             for sport, items in self.day(off).items():
                 out.setdefault(sport, []).extend(items)
-        return out
+        return {sport: drop_late_copies(items) for sport, items in out.items()}
 
     def close(self):
         self.client.close()
