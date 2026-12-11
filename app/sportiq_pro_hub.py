@@ -667,6 +667,34 @@ def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
     return list_persisted_matches(limit=120)
 
 
+_STALE_LIVE_GAP_SEC = 20 * 60
+
+
+def tidy_display_matches(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """What visitors see on the hub lists (grading keeps every stored row).
+
+    The hub stores every game it has seen. When the feed changes a game's id (a UEL game first
+    seen as '해외축구'), a second row appears and the old one is never updated again, so it
+    stayed '진행 중' with an old score next to the real one (12-11: 레알 소시에다드–토렌스 4:2 and
+    3:2, 벤피카–OFI 5:0 and 6:1). Keep the most recently updated row per game, and leave out a
+    '진행 중' row that is 20+ minutes older than the newest update: the feed no longer sends it.
+    """
+    best: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+    order: List[Tuple[str, str, str]] = []
+    for r in rows or []:
+        key = (str(r.get("home_team") or "").strip(), str(r.get("away_team") or "").strip(),
+               str(r.get("kickoff_kst") or r.get("match_date") or "").strip())
+        prev = best.get(key)
+        if prev is None:
+            order.append(key)
+            best[key] = r
+        elif float(r.get("updated_at") or 0) > float(prev.get("updated_at") or 0):
+            best[key] = r
+    out = [best[k] for k in order]
+    newest = max((float(r.get("updated_at") or 0) for r in out), default=0.0)
+    return [r for r in out if not (str(r.get("state") or "") == "in" and newest - float(r.get("updated_at") or 0) > _STALE_LIVE_GAP_SEC)]
+
+
 def list_persisted_matches(limit: int = 120) -> List[Dict[str, Any]]:
     _init_tables()
     with _hub_conn(write=False) as conn:
@@ -1770,7 +1798,7 @@ def api_matches_live_lite() -> Dict[str, Any]:
         hit = _LIVE_LITE_CACHE.get(db_key)
         if hit is not None and (now_m - hit[0]) < _LIVE_LITE_TTL:
             return hit[1]
-    matches = list_persisted_matches(limit=120) or []
+    matches = tidy_display_matches(list_persisted_matches(limit=120) or [])
     pick_counts = _count_picks_by_match(matches)
     items = [
         {
@@ -1797,7 +1825,7 @@ def api_matches_live_lite() -> Dict[str, Any]:
 
 @router.api_route("/matches", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_matches_hub(request: Request) -> HTMLResponse:
-    matches = harvest_live_matches()
+    matches = tidy_display_matches(harvest_live_matches())
     top3 = select_bowling_pin_top3(matches)
     pick_counts = _count_picks_by_match(matches[:80])
     _e = seo._e

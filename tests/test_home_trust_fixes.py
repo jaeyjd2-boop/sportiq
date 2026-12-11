@@ -1341,5 +1341,32 @@ class HomeResultsByLeagueTests(unittest.TestCase):
         self.assertIn('<span class="h2s"><i class="', src)
 
 
+class MatchesHubTidyTests(unittest.TestCase):
+    """/matches: one row per game (newest wins) and no '진행 중' rows the feed stopped sending."""
+
+    def _r(self, key, home, away, state, hs, as_, ts, ko="12.11 (금) 05:00"):
+        return {"match_key": key, "home_team": home, "away_team": away, "state": state,
+                "home_score": hs, "away_score": as_, "updated_at": ts, "kickoff_kst": ko}
+
+    def test_duplicate_keeps_newest(self):
+        from app import sportiq_pro_hub as ph
+        rows = [self._r("SOCCER-1", "벤피카", "OFI 크레타", "in", "5", "0", 1000.0),
+                self._r("UEL-9", "벤피카", "OFI 크레타", "post", "6", "1", 5000.0)]
+        out = ph.tidy_display_matches(rows)
+        self.assertEqual(len(out), 1)
+        self.assertEqual((out[0]["match_key"], out[0]["home_score"], out[0]["away_score"]), ("UEL-9", "6", "1"))
+
+    def test_stale_live_row_hidden(self):
+        from app import sportiq_pro_hub as ph
+        rows = [self._r("A", "스페인", "세네갈", "in", "0", "0", 1000.0, "12.10 (목) 22:00"),
+                self._r("B", "LA 레이커스", "유타 재즈", "in", "23", "22", 1000.0 + 21 * 60, "12.11 (금) 12:00")]
+        keys = [r["match_key"] for r in ph.tidy_display_matches(rows)]
+        self.assertEqual(keys, ["B"])
+
+    def test_hub_page_uses_tidy(self):
+        src = _read("sportiq_pro_hub.py")
+        self.assertIn("matches = tidy_display_matches(harvest_live_matches())", src)
+
+
 if __name__ == "__main__":
     unittest.main()
