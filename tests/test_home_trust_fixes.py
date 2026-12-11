@@ -1220,5 +1220,15 @@ class SafeLsNameClashTests(unittest.TestCase):
         self.assertNotIn("var __sqSafeLS =", js)
 
 
+class ScoreAlertSpamTests(unittest.TestCase):
+    """Score popups: only goal-type sports, one popup per refresh, sport icon (not ⚽ for NBA)."""
+
+    def test_alert_rules(self):
+        js = _read("sportiq_datacenter_ui.js")
+        self.assertIn("var DC_ALERT_ICON={soccer:'⚽',hockey:'🏒',baseball:'⚾',american_football:'🏈'};", js)
+        self.assertNotIn("showToast('⚽ 득점 알림 ['+m.league+']", js)
+        self.assertIn("' 외 '+(changed.length-1)+'경기'", js)
+
+
 if __name__ == "__main__":
     unittest.main()

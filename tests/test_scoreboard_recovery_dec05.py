@@ -119,7 +119,7 @@ class ScoreboardRecoveryDec05Tests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html_body = resp.text
         self.assertIn("window.__sqSafeLS", html_body)
-        self.assertIn("/api/datacenter/widget.js?v=20261210a", html_body)
+        self.assertIn("/api/datacenter/widget.js?v=20261211a", html_body)
 
         chunk_urls = re.findall(r'src="(/static/home-chunk/[^"]+)"', html_body)
         combined = html_body

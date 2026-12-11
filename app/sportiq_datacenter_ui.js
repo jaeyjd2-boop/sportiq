@@ -316,17 +316,23 @@
       if(updated&&data.server_now_kst)updated.textContent='KST '+data.server_now_kst;
 
       var alerted=false;
+      // Only sports where a score is an event (goal, run, touchdown). In basketball, volleyball and
+      // tennis the score moves every few seconds, so alerting on each change covered the scoreboard
+      // with popups all game long. At most one popup per refresh; the rest are counted in it.
+      var DC_ALERT_ICON={soccer:'⚽',hockey:'🏒',baseball:'⚾',american_football:'🏈'};
+      var changed=[];
       for(var i=0;i<matches.length;i++){
         var m=matches[i];
-        var key=String(m.id||i);
+        if(m.id==null||m.id==='')continue;
+        var key=String(m.id);
         var cur=String(m.home_score)+'-'+String(m.away_score);
-        if(state.prevScores[key]&&state.prevScores[key]!==cur){
-          if(state.alertOn){
-            showToast('⚽ 득점 알림 ['+m.league+'] '+m.home+' '+m.home_score+' : '+m.away_score+' '+m.away);
-            alerted=true;
-          }
-        }
+        if(state.prevScores[key]&&state.prevScores[key]!==cur&&DC_ALERT_ICON[m.sport])changed.push(m);
         state.prevScores[key]=cur;
+      }
+      if(changed.length&&state.alertOn){
+        var c0=changed[0];
+        showToast(DC_ALERT_ICON[c0.sport]+' 득점 ['+c0.league+'] '+c0.home+' '+c0.home_score+' : '+c0.away_score+' '+c0.away+(changed.length>1?' 외 '+(changed.length-1)+'경기':''));
+        alerted=true;
       }
       var sal=data.score_alerts||[];
       for(var j=0;j<sal.length;j++){
