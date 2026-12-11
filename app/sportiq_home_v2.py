@@ -26,6 +26,9 @@ _CSS = """
 #sqHomeV2 .h2s{font-weight:800;text-align:center;background:#1e293b;border-radius:5px;padding:1px 0;font-variant-numeric:tabular-nums;color:#f8fafc}
 #sqHomeV2 .w{color:#f8fafc;font-weight:800}
 #sqHomeV2 .l{color:#94a3b8}
+#sqHomeV2 .d{color:#cbd5e1;font-weight:700}
+#sqHomeV2 .h2s i{font-style:normal}
+#sqHomeV2 .h2s i.l{color:#64748b;font-weight:700}
 #sqHomeV2 .h2duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 #sqHomeV2 .h2news a{display:block;padding:9px 0;border-top:1px solid #1e293b}
 #sqHomeV2 .h2news a:first-of-type{border-top:0;padding-top:0}
@@ -169,10 +172,13 @@ _JS = r"""
     });
   }
 
+  // 이긴 쪽 이름·점수는 밝게, 진 쪽은 흐리게. 무승부는 둘 다 같은 색(진 팀처럼 흐리게 보이지 않게).
   function resultRow(m){
     var h = Number(m.home_score), a = Number(m.away_score);
-    return '<a href="/livescore"><span class="' + (h > a ? 'w' : 'l') + '">' + esc(m.home) + '</span><span class="h2s">' + esc(h) + ':' + esc(a) + '</span><span class="' + (a > h ? 'w' : 'l') + '">' + esc(m.away) + '</span></a>';
+    var c = function (x, y) { return x > y ? 'w' : (x < y ? 'l' : 'd'); };
+    return '<a href="/livescore"><span class="' + c(h, a) + '">' + esc(m.home) + '</span><span class="h2s"><i class="' + c(h, a) + '">' + esc(h) + '</i>:<i class="' + c(a, h) + '">' + esc(a) + '</i></span><span class="' + c(a, h) + '">' + esc(m.away) + '</span></a>';
   }
+  function resultLeagueName(m){ return (m.league_full && m.league_full !== '글로벌 축구') ? m.league_full : m.league; }
   function loadResults(){
     Promise.all([
       getJson('/api/datacenter/live-scores?sport=all&league=all&date_offset=0'),
@@ -184,12 +190,17 @@ _JS = r"""
         seen[m.id] = 1; list.push(m);
       }); });
       if (!list.length) return empty('sqHomeV2Results', '최근 끝난 주요 경기가 없어요.');
+      // 리그마다 제목을 달고, 국내 리그부터 순서대로(KBO·K리그·KBL·WKBL·V-리그 → 해외). 예전엔 경기 수가 가장 많은
+      // 리그 하나만 제목이 있고 나머지(KBL·V-리그까지)는 "다른 리그" 한 덩어리로 묶여 어느 리그인지 안 보였다.
       var by = {};
       list.forEach(function(m){ (by[m.league] = by[m.league] || []).push(m); });
-      var top = Object.keys(by).sort(function(x, y){ return by[y].length - by[x].length || rank(x) - rank(y); })[0];
-      var others = list.filter(function(m){ return m.league !== top; }).sort(function(x, y){ return rank(x.league) - rank(y.league); }).slice(0, 4);
-      var h = '<div class="h2sub">' + esc(top) + '</div><div class="h2res">' + by[top].slice(0, 8).map(resultRow).join('') + '</div>';
-      if (others.length) h += '<div class="h2sub">다른 리그</div><div class="h2res">' + others.map(resultRow).join('') + '</div>';
+      var h = '', left = 24;
+      Object.keys(by).sort(function(x, y){ return rank(x) - rank(y); }).forEach(function(lg){
+        if (left <= 0) return;
+        var rows = by[lg].slice(0, Math.min(8, left));
+        left -= rows.length;
+        h += '<div class="h2sub">' + esc(resultLeagueName(rows[0])) + '</div><div class="h2res">' + rows.map(resultRow).join('') + '</div>';
+      });
       box('sqHomeV2Results', h);
     }).catch(function(){ empty('sqHomeV2Results', '결과를 지금 불러오지 못했어요.'); });
   }
