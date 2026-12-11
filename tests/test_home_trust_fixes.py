@@ -1288,6 +1288,18 @@ class FinalLatchTests(unittest.TestCase):
         lr._apply_final_latch_v4717([g2], now_m=111.0)
         self.assertEqual(g2["state"], "in")
 
+    def test_started_game_does_not_go_back_to_scheduled(self):
+        g = self._g("in", 0, 0, "LIVE 20:00 - 1st")
+        lr._apply_final_latch_v4717([g], now_m=100.0)
+        g2 = self._g("pre", 0, 0, "예정")
+        self.assertEqual(lr._apply_final_latch_v4717([g2], now_m=103.0), 1)
+        self.assertEqual((g2["state"], g2["status_badge"]), ("in", "LIVE 20:00 - 1st"))
+
+    def test_latch_runs_after_espn_reprobe(self):
+        src = _read("sportiq_lounge_router.py")
+        i = src.index("_reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)")
+        self.assertIn("_apply_final_latch_v4717(deduped)", src[i:i + 300])
+
     def test_latch_expires(self):
         lr._apply_final_latch_v4717([self._g("post")], now_m=100.0)
         g = self._g("in")
