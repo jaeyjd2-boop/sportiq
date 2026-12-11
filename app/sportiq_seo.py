@@ -87,6 +87,10 @@ STANDINGS_LEAGUES: Dict[str, Tuple[str, str]] = {
     "ligue1": ("LIGUE1", "리그 1"),
     "ucl": ("UCL", "UEFA 챔피언스리그"),
     "kleague": ("KLEAGUE", "K리그1"),
+    "kbl": ("KBL", "KBL"),
+    "wkbl": ("WKBL", "WKBL"),
+    "vleague-men": ("VLEAGUE_M", "V-리그 남자부"),
+    "vleague-women": ("VLEAGUE_W", "V-리그 여자부"),
     "jleague": ("JLEAGUE", "J1리그"),
     "mls": ("MLS", "MLS"),
     "mlb": ("MLB", "MLB"),
@@ -484,7 +488,33 @@ def build_livescore_html() -> str:
 # --------------------------------------------------------------------------
 # /standings and /standings/<league>
 # --------------------------------------------------------------------------
+# KBL·WKBL·V-리그: the official records feed the home cards already use (KBL, WKBL, KOVO). Only a live
+# official table is shown; when the feed falls back to example rows the page says so and stays noindex.
+_DOMESTIC_STANDINGS = {"KBL", "WKBL", "VLEAGUE_M", "VLEAGUE_W"}
+
+
+_DOMESTIC_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_DOMESTIC_TTL = 300.0
+
+
+def _domestic_standings(code: str) -> Dict[str, Any]:
+    # One answer per 5 minutes, so the sitemap check and the page agree (the feed is fetched live).
+    hit = _DOMESTIC_CACHE.get(code)
+    if hit and time.monotonic() - hit[0] < _DOMESTIC_TTL:
+        return hit[1]
+    from app import sportiq_lounge_router as lr
+
+    res = lr._build_domestic_bball_standings_v341(code) or {}
+    src = str(res.get("source") or "")
+    if res.get("is_sample") is not False or not src.endswith("공식 기록 실시간 연동"):
+        res = {"unavailable": True, "standings": []}
+    _DOMESTIC_CACHE[code] = (time.monotonic(), res)
+    return res
+
+
 def _standings(code: str) -> Dict[str, Any]:
+    if code in _DOMESTIC_STANDINGS:
+        return _domestic_standings(code)
     from app import sportiq_datacenter as dc
 
     return dc.get_standings(code) or {}
@@ -514,14 +544,15 @@ def _row_team_name(r: Dict[str, Any], sport: str) -> str:
 def _table_html(rows: List[Dict[str, Any]], sport: str, links: Optional[Dict[str, str]] = None) -> str:
     # soccer: W-D-L, goal difference, points. NHL: W-L, points (no OTL in the
     # feed). Other US leagues: W-L and win percentage.
-    soccer, hockey = sport == "soccer", sport == "hockey"
+    # V-리그: W-L and points (KOVO ranks by points).
+    soccer, hockey, volley = sport == "soccer", sport == "hockey", sport == "volleyball"
     cols = ["순위", "팀", "경기", "승"] + (["무"] if soccer else []) + ["패"]
-    cols += ["득실", "승점"] if soccer else (["승점"] if hockey else ["승률"])
+    cols += ["득실", "승점"] if soccer else (["승점"] if (hockey or volley) else ["승률"])
     head = "".join((f"<th>{c}</th>" if c in ("순위", "팀") else f'<th class="num">{c}</th>') for c in cols)
     trs = []
     for r in rows:
         vals = [r.get("gp"), r.get("w")] + ([r.get("d")] if soccer else []) + [r.get("l")]
-        vals += [r.get("gd"), r.get("_pts")] if soccer else ([r.get("_pts")] if hockey else [r.get("pts_label")])
+        vals += [r.get("gd"), r.get("_pts")] if soccer else ([r.get("_pts")] if hockey else ([r.get("pts")] if volley else [r.get("pts_label")]))
         tds = "".join(f'<td class="num">{_e(v)}</td>' for v in vals)
         team_cell = _e(_row_team_name(r, sport))
         href = ((links or {}).get(str(r.get("team_full") or "")) or (links or {}).get(str(r.get("team") or ""))
@@ -536,6 +567,7 @@ def _table_html(rows: List[Dict[str, Any]], sport: str, links: Optional[Dict[str
 GYEONGGIPAN_WATCH = {
     "kleague": "kleague", "epl": "premier-league", "nba": "nba",
     "laliga": "laliga", "bundesliga": "bundesliga", "ucl": "ucl",
+    "kbl": "kbl", "wkbl": "wkbl", "vleague-men": "vleague", "vleague-women": "vleague",
 }
 # ZYNK (zynktv.com) is the sister records site: per-league fixtures/results with
 # head-to-head and recent form. Only leagues it has a /league/<slug> page for.
@@ -707,7 +739,7 @@ def build_standings_league_html(slug: str) -> Optional[str]:
             basis = "컨퍼런스 안 승점 순" if code == "NHL" else "컨퍼런스 안 승률 순"
         else:
             body = _table_html(rows, sport, links)
-            basis = "승점 순" if sport == "soccer" else "승률 순"
+            basis = "승점 순" if sport in ("soccer", "volleyball") else "승률 순"
         leader = _row_team_name(rows[0], sport) if not groups else " · ".join(
             f"{g} 1위 {_row_team_name(next((r for r in rows if r.get('group') == g), {}), sport)}" for g in groups
         )
@@ -764,7 +796,7 @@ def build_standings_index_html() -> str:
 
     # Domestic first for Korean fans, then European football, then the US leagues.
     groups = (
-        ("국내", ("kleague",)),
+        ("국내", ("kleague", "kbl", "wkbl", "vleague-men", "vleague-women")),
         ("해외 축구", ("epl", "laliga", "bundesliga", "seriea", "ligue1", "ucl", "jleague", "mls")),
         ("미국 프로리그", ("nba", "wnba", "mlb", "nhl", "nfl")),
     )
@@ -869,6 +901,14 @@ def standings_has_data(slug: str) -> bool:
     """True when /standings/<slug> shows a real table (same test as the page)."""
     if slug not in STANDINGS_LEAGUES:
         return False
+    if STANDINGS_LEAGUES[slug][0] in _DOMESTIC_STANDINGS:
+        # Ask the cached page itself: the feed is live, so a separate fetch could disagree with what the
+        # page (cached for a minute) shows.
+        try:
+            page = _cached(f"standings:{slug}", lambda: build_standings_league_html(slug) or "")
+        except Exception:
+            return False
+        return bool(page) and f'content="{NOINDEX}"' not in page
     try:
         res = _standings(STANDINGS_LEAGUES[slug][0])
     except Exception:

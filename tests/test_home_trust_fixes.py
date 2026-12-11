@@ -1402,5 +1402,48 @@ class NavAndCopyCleanupTests(unittest.TestCase):
         self.assertIn("<h2>국내</h2>", html)
 
 
+class DomesticStandingsPagesTests(unittest.TestCase):
+    """/standings/kbl, wkbl, vleague-men, vleague-women from the official records feed only."""
+
+    def setUp(self):
+        from app import sportiq_seo as seo
+        seo._DOMESTIC_CACHE.clear()
+        self.addCleanup(seo._DOMESTIC_CACHE.clear)
+
+    def _res(self, sport, source="KOVO 공식 기록 실시간 연동", sample=False):
+        return {"league": "VLEAGUE_M", "sport": sport, "source": source, "is_sample": sample,
+                "updated_at_kst": "2026.12.11 (금) 13:08 KST",
+                "standings": [{"rank": 1, "team": "현대캐피탈", "gp": 10, "w": 7, "d": 0, "l": 3, "pts": 20, "pts_label": "20점"},
+                              {"rank": 2, "team": "한국전력", "gp": 10, "w": 7, "d": 0, "l": 3, "pts": 20, "pts_label": "20점"}]}
+
+    def test_volleyball_page_shows_points(self):
+        from app import sportiq_seo as seo
+        from app import sportiq_lounge_router as lr2
+        from unittest import mock
+        with mock.patch.object(lr2, "_build_domestic_bball_standings_v341", return_value=self._res("volleyball")):
+            html = seo.build_standings_league_html("vleague-men")
+        self.assertIn("V-리그 남자부 순위표", html)
+        self.assertIn('<th class="num">승점</th>', html)
+        self.assertIn('<td class="num">20</td>', html)
+        self.assertIn("승점 순", html)
+        self.assertNotIn(seo.NOINDEX, html)
+        self.assertIn("gyeonggipan.com/watch/vleague/", html)
+
+    def test_sample_feed_is_not_shown(self):
+        from app import sportiq_seo as seo
+        from app import sportiq_lounge_router as lr2
+        from unittest import mock
+        with mock.patch.object(lr2, "_build_domestic_bball_standings_v341", return_value=self._res("basketball", "예시", True)):
+            html = seo.build_standings_league_html("kbl")
+        self.assertIn(seo.NOINDEX, html)
+        self.assertNotIn("현대캐피탈", html)
+
+    def test_index_lists_domestic(self):
+        from app import sportiq_seo as seo
+        html = seo.build_standings_index_html()
+        for slug in ("kbl", "wkbl", "vleague-men", "vleague-women"):
+            self.assertIn(f'href="/standings/{slug}"', html)
+
+
 if __name__ == "__main__":
     unittest.main()
