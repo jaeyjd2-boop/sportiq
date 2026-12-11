@@ -244,6 +244,16 @@ _LIVE_LEAGUE_CODES = {"epl": "EPL", "kleague": "KLEAGUE", "laliga": "LALIGA", "b
 MAX_MATCH_CHIPS = 5
 
 
+# Korean fans first: tonight's KBL·WKBL·V-리그·K리그 games before overseas ones (stable sort keeps
+# the source order inside each group).
+_DOMESTIC_PICK_LEAGUES = ("KBL", "VLEAGUE", "KLEAGUE")
+
+
+def _pick_priority(pick_league: Any) -> int:
+    lg = str(pick_league or "")
+    return 0 if lg in _DOMESTIC_PICK_LEAGUES else (1 if lg in ALLOWED_LEAGUES else 2)
+
+
 def _today_match_chips() -> List[Tuple[str, str]]:
     """Quick-pick buttons above the composer: first the same matches as the "다가오는 경기" cards
     (those with an ergrow preview), then today's live-score games not finished yet, only in
@@ -253,7 +263,7 @@ def _today_match_chips() -> List[Tuple[str, str]]:
     seen = set()
 
     def add(lg: str, label: str) -> None:
-        if lg in ALLOWED_LEAGUES and label and label not in seen and len(out) < MAX_MATCH_CHIPS:
+        if lg in ALLOWED_LEAGUES and label and label not in seen:
             seen.add(label)
             out.append((lg, label))
 
@@ -263,19 +273,19 @@ def _today_match_chips() -> List[Tuple[str, str]]:
             add(str(c.get("pick_league") or ""), str(c.get("match_label") or ""))
     except Exception:
         pass
-    if len(out) < MAX_MATCH_CHIPS:
-        try:
-            from app.sportiq_datacenter import get_live_scores  # type: ignore
-            res = get_live_scores(sport="all", league="all", date_offset=0)
-            for m in (res.get("matches") or res.get("items") or []):
-                if not isinstance(m, dict) or m.get("is_sample") or m.get("state") == "post":
-                    continue
-                h, a = str(m.get("home") or m.get("home_team") or "").strip(), str(m.get("away") or m.get("away_team") or "").strip()
-                lg = _LIVE_LEAGUE_CODES.get(str(m.get("league_code") or m.get("league_key") or m.get("league") or "").strip().lower(), "")
-                if h and a:
-                    add(lg, f"{h} vs {a}")
-        except Exception:
-            pass
+    try:
+        from app.sportiq_datacenter import get_live_scores  # type: ignore
+        res = get_live_scores(sport="all", league="all", date_offset=0)
+        for m in (res.get("matches") or res.get("items") or []):
+            if not isinstance(m, dict) or m.get("is_sample") or m.get("state") == "post":
+                continue
+            h, a = str(m.get("home") or m.get("home_team") or "").strip(), str(m.get("away") or m.get("away_team") or "").strip()
+            lg = _LIVE_LEAGUE_CODES.get(str(m.get("league_code") or m.get("league_key") or m.get("league") or "").strip().lower(), "")
+            if h and a:
+                add(lg, f"{h} vs {a}")
+    except Exception:
+        pass
+    out = sorted(out, key=lambda x: _pick_priority(x[0]))[:MAX_MATCH_CHIPS]
     return out or FALLBACK_MATCH_CHIPS
 
 
@@ -768,7 +778,7 @@ def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "", 
     m_chips = "".join(chip_parts)
     return (
         '<section class="card" aria-labelledby="qpComposerTitle"><h2 id="qpComposerTitle">⚡ 3줄 퀵 픽 바로 쓰기</h2>'
-        '<p class="sub" style="margin-bottom:10px">핵심 근거·변수·최종 승부픽 3줄만 적으면 영구 고유 URL로 등록되며, 충실한 글(45자 이상)은 구글 토론 포럼 리치 결과 형식으로 자동 색인됩니다.</p>'
+        '<p class="sub" style="margin-bottom:10px">핵심 근거·변수·최종 픽 3줄만 쓰면 픽마다 고유 주소가 생깁니다. 45자 이상 쓴 글은 검색 결과에도 나올 수 있습니다.</p>'
         f'<div class="match-chips" id="qpQuickMatches" aria-label="추천 경기 빠른 선택">{m_chips}</div>'
         '<div id="qpDraftRestoredHint" style="display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:#161920;border:1px solid #35507a;color:#8ec0ff;font-size:.84rem;font-weight:700">'
         '<span>💾 작성 중이던 임시저장 초안을 불러왔습니다</span>'
@@ -886,10 +896,10 @@ def _match_cards_html(active_lg: str = "", hub_pool: Optional[List[Dict[str, Any
     if len(cards) < 8:
         try:
             from app.sportiq_sister_links import supplement_upcoming_match_cards
-            cards = supplement_upcoming_match_cards(cards, limit=8, active_lg=active_lg)
+            cards = supplement_upcoming_match_cards(cards, limit=24, active_lg=active_lg)
         except Exception:
             pass
-    cards = cards[:8]
+    cards = sorted(cards, key=lambda c: _pick_priority(c.get("pick_league")))[:8]
     if not cards:
         return ""
 
