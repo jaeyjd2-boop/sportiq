@@ -12,8 +12,9 @@ DUP_WINDOW_SEC = 48 * 3600
 def dedupe_results(rows, limit=None):
     """One row per game. The feed sometimes stores a finished game twice, the copy a day late
     (2026-12-11: 광주 FC had 'FC 안양 1-0' on 12-05 and 12-06, '포항 2-4' on 11-28 and 11-29; the K League
-    schedule has 12-05 and 11-28). Same home, away and score within 48 h is one game; the row
-    updated last wins (the late copies were written before their own kickoff time)."""
+    schedule has 12-05 and 11-28). Same home, away and score within 48 h is one game; the earlier
+    date wins. All 15 copies found (K League 1 and 2, 11-28..12-06) were exactly a day late, and
+    'updated last' was not a safe rule: 서울 이랜드-부산 1-1 (12-02) had its 12-03 copy updated later."""
     groups = []
     for r in rows:
         t = _as_datetime(r["start_time"]).timestamp() if r.get("start_time") else None
@@ -28,10 +29,9 @@ def dedupe_results(rows, limit=None):
         else:
             groups.append([r])
 
-    def updated(r):
-        u = r.get("updated_at")
-        return _as_datetime(u).timestamp() if u else 0.0
-    kept = {id(max(g, key=updated)) for g in groups}
+    def start(r):
+        return _as_datetime(r["start_time"]).timestamp() if r.get("start_time") else float("inf")
+    kept = {id(min(g, key=start)) for g in groups}
     out = [r for r in rows if id(r) in kept]
     return out[:limit] if limit else out
 

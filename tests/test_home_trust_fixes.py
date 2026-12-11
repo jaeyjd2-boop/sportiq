@@ -1529,7 +1529,7 @@ class SecondTierSoccerNamesTests(unittest.TestCase):
 
 
 class AnalysisDuplicateResultsTests(unittest.TestCase):
-    """12-11: 광주 FC recent games stored twice a day apart; the copy updated last (the right date) stays."""
+    """12-11: games stored twice a day apart (K League schedule: the earlier date is right); the earlier stays."""
 
     def test_keeps_one_row_per_game(self):
         from app.details import dedupe_results
@@ -1543,6 +1543,12 @@ class AnalysisDuplicateResultsTests(unittest.TestCase):
         ]
         self.assertEqual([r["id"] for r in dedupe_results(rows)], [207627, 118637, 99])
         self.assertEqual([r["id"] for r in dedupe_results(rows, 2)], [207627, 118637])
+        # 서울 이랜드-부산 1-1 was on 12-02; its 12-03 copy was updated later, and must still go.
+        pair = [
+            {"id": 207346, "start_time": "2026-12-03T10:00:00+00:00", "updated_at": "2026-12-05T07:02:37+00:00", "home_team_id": 1, "away_team_id": 2, "home_score": 1, "away_score": 1},
+            {"id": 164368, "start_time": "2026-12-02T10:00:00+00:00", "updated_at": "2026-12-04T14:02:42+00:00", "home_team_id": 1, "away_team_id": 2, "home_score": 1, "away_score": 1},
+        ]
+        self.assertEqual([r["id"] for r in dedupe_results(pair)], [164368])
 
 
 class KrScoreboardLateCopyTests(unittest.TestCase):
