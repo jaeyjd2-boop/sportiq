@@ -209,8 +209,8 @@ class Stage21DraftMobilenavAndReadyTests(unittest.TestCase):
                 ("/matches", 'href="/matches" aria-current="page"'),
                 ("/picks", 'href="/picks" aria-current="page"'),
                 ("/leaderboard", 'href="/leaderboard" aria-current="page"'),
-                ("/standings/epl", 'href="/" aria-current="page"'),
-                ("/team/epl/liverpool", 'href="/" aria-current="page"'),
+                ("/standings/epl", 'id="sqSubMobileNav"'),  # none of the 5 tabs is lit off-tab (12-11)
+                ("/team/epl/liverpool", 'id="sqSubMobileNav"'),
             )
             for path, expected_active in routes:
                 r = self.client.get(path)
@@ -220,6 +220,8 @@ class Stage21DraftMobilenavAndReadyTests(unittest.TestCase):
                 self.assertIn('id="sqSubMobileNav"', html_txt, f"Missing #sqSubMobileNav on {path}")
                 self.assertIn(expected_active, html_txt, f"Missing active tab {expected_active} on {path}")
                 self.assertIn("min-height:44px", html_txt)
+                if path.startswith(("/standings", "/team/")):
+                    self.assertNotIn('href="/" aria-current="page"', html_txt.split('id="sqSubMobileNav"')[1])
                 for tab_href in ('href="/"', 'href="/matches"', 'href="/picks"', 'href="/leaderboard"', 'href="/tools"'):
                     self.assertIn(tab_href, html_txt)
                 if path.startswith("/team/"):
