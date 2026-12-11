@@ -107,7 +107,7 @@ def forecast(match_id: int):
         if not match["home_team_id"] or not match["away_team_id"]:
             raise HTTPException(422, "team identifiers unavailable")
         rows = c.execute(text("""
-            SELECT home_team_id, away_team_id, home_score, away_score, start_time, updated_at
+            SELECT home_team_id, away_team_id, home_score, away_score, start_time
             FROM matches
             WHERE start_time < :kickoff AND id <> :id
               AND status IN ('FT','AET','PEN')
@@ -116,6 +116,7 @@ def forecast(match_id: int):
             ORDER BY start_time DESC LIMIT 500
         """), {"id":match_id,"kickoff":match["start_time"],
                "home":match["home_team_id"],"away":match["away_team_id"]}).mappings().all()
+    # Same score either way, so which copy stays does not change the rates.
     rows = dedupe_results([dict(r) for r in rows])
     def recent(team):
         return [r for r in rows if r["home_team_id"] == team or r["away_team_id"] == team][:POISSON_WINDOW]
