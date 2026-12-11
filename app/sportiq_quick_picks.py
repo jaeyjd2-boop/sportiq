@@ -494,7 +494,7 @@ def _render_ssr_shell(*, canonical_path: str, title: str, description: str, robo
         f'  <meta name="twitter:title" content="{_e(title)}" />\n  <meta name="twitter:description" content="{_e(description)}" />\n  <meta name="twitter:image" content="{_e(og_image or (SITE + "/og-cover.png?v=28"))}" />\n'
         f'  <meta name="theme-color" content="#539bf5" />\n  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n  <style>{_SSR_CSS}</style>\n  {ld_scripts}\n</head>\n<body>\n'
         '  <header class="top-nav"><div class="inner"><a class="brand" href="/"><span class="brand-dot"></span>SportIQ</a><nav class="nav-links" aria-label="주요 메뉴">'
-        '<a href="/">홈</a><a href="/matches">매치 허브</a><a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a class="active" href="/picks">3줄 퀵 픽</a><a href="/leaderboard">실측 리더보드</a><a href="/tools">예측 도구</a></nav></div></header>\n'
+        '<a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a href="/matches">매치 허브</a><a class="active" href="/picks">3줄 퀵 픽</a><a href="/leaderboard">리더보드</a><a href="/tools">예측 도구</a></nav></div></header>\n'
         f'  <main class="wrap">{body_html}</main>\n'
         '  <footer class="wrap" style="border-top:1px solid #343a46;color:#aeb8c7;font-size:.82rem;padding-bottom:32px">'
         'SportIQ 3줄 퀵 픽 커뮤니티 · 가입 없이 닉네임으로 쓰며, 4자리 PIN은 단방향 해시(PBKDF2)로만 저장됩니다. <a href="/">홈</a> · <a href="/livescore">라이브스코어</a> · <a href="/standings">리그 순위표</a> · <a href="/about">소개</a> · <a href="/privacy">개인정보처리방침</a></footer>\n'
@@ -1131,7 +1131,7 @@ def _settlement_summary_bar_html() -> str:
     except Exception:
         pass
     return (
-        '<section id="qpSettlementSummaryBar" class="qp-settle-bar" aria-label="실시간 원장 정산 요약">'
+        '<section id="qpSettlementSummaryBar" class="qp-settle-bar" aria-label="3줄 퀵 픽 채점 현황">'
         '<div class="qp-settle-badges">'
         f'<span class="qp-settle-pill">전체 등록 픽 <strong>{total_cnt}건</strong></span>'
         f'<span class="qp-settle-pill is-settled">정산 완료 <strong>{settled_cnt}건</strong> <span class="qp-settle-sub">(적중 {hit_cnt}건)</span></span>'

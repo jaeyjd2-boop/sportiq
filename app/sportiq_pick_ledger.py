@@ -1900,7 +1900,7 @@ def page_verified_leaderboard(request: Request):
         '#lbLeagueTabs a.lb-tab:hover{border-color:#539bf5;color:#8ec0ff}'
         '#lbLeagueTabs a.lb-tab.active{background:rgba(83,155,245,.18);border-color:#539bf5;color:#8ec0ff}'
         '</style>'
-        '<p class="muted">가짜 시드 적중률을 완전히 배제하고, 경기 시작 전 등록되어 종료 스코어로 자동 채점된 100% 실측 3줄 퀵 픽 기록만 집계합니다. 최소 3경기 이상 정산이 완료되면 공인 리더보드에 등재됩니다.</p>'
+        '<p class="muted">경기 시작 전에 남긴 3줄 퀵 픽을 최종 스코어로 자동 채점한 기록만 모았습니다. 채점된 경기가 3개 이상이면 순위에 오릅니다.</p>'
         + league_tabs_html
         + active_banner
         + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'

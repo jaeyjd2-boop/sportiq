@@ -1368,5 +1368,39 @@ class MatchesHubTidyTests(unittest.TestCase):
         self.assertIn("matches = tidy_display_matches(harvest_live_matches())", src)
 
 
+class NavAndCopyCleanupTests(unittest.TestCase):
+    """Header tabs review (12-11): one menu, plain words, Korean names, domestic games first."""
+
+    def test_header_has_no_duplicate_home(self):
+        self.assertNotIn("승부예측 투표·커뮤니티", _read("sportiq_seo.py"))
+        qp = _read("sportiq_quick_picks.py")
+        self.assertIn('<a href="/livescore">라이브스코어</a><a href="/standings">리그 순위표</a><a href="/matches">매치 허브</a>', qp)
+
+    def test_dev_speak_removed(self):
+        for name, bad in (("sportiq_pro_hub.py", "모달에 갇히지"), ("sportiq_pro_hub.py", "독립 페이지로 분리"),
+                          ("sportiq_pick_ledger.py", "가짜 시드 적중률을 완전히 배제하고"),
+                          ("sportiq_quick_picks.py", "실시간 원장 정산 요약")):
+            self.assertNotIn(bad, _read(name))
+
+    def test_zero_votes_label(self):
+        from app import sportiq_pro_hub as ph
+        self.assertEqual(ph._votes_label(0), "투표 전")
+        self.assertEqual(ph._votes_label(3), "3표")
+
+    def test_domestic_beats_live_nhl(self):
+        from app import sportiq_pro_hub as ph
+        now = time.time()
+        today = datetime.fromtimestamp(now, ph.KST).strftime("%Y-%m-%d")
+        nhl = [{"league": "NHL", "state": "in", "match_date": today, "updated_at": now - 60, "home_team": f"h{i}"} for i in range(3)]
+        kbl = {"league": "KBL", "state": "pre", "match_date": today, "updated_at": now - 60, "home_team": "kbl"}
+        self.assertIn(kbl, ph.select_bowling_pin_top3(nhl + [kbl]))
+
+    def test_standings_index_groups_domestic_first(self):
+        from app import sportiq_seo as seo
+        html = seo.build_standings_index_html()
+        self.assertLess(html.index("/standings/kleague"), html.index("/standings/epl"))
+        self.assertIn("<h2>국내</h2>", html)
+
+
 if __name__ == "__main__":
     unittest.main()
