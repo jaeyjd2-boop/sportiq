@@ -1528,5 +1528,22 @@ class SecondTierSoccerNamesTests(unittest.TestCase):
         self.assertNotIn("red star", SOCCER_KO)
 
 
+class AnalysisDuplicateResultsTests(unittest.TestCase):
+    """12-11: 광주 FC recent games stored twice a day apart; the copy updated last (the right date) stays."""
+
+    def test_keeps_one_row_per_game(self):
+        from app.details import dedupe_results
+        g = 153447
+        rows = [
+            {"id": 248270, "start_time": "2026-12-06T05:00:00+00:00", "updated_at": "2026-12-06T00:12:37+00:00", "home_team_id": 8, "away_team_id": g, "home_score": 1, "away_score": 0},
+            {"id": 207627, "start_time": "2026-12-05T05:00:00+00:00", "updated_at": "2026-12-07T14:22:26+00:00", "home_team_id": 8, "away_team_id": g, "home_score": 1, "away_score": 0},
+            {"id": 144980, "start_time": "2026-11-29T07:30:00+00:00", "updated_at": "2026-11-29T01:03:31+00:00", "home_team_id": 7, "away_team_id": g, "home_score": 2, "away_score": 4},
+            {"id": 118637, "start_time": "2026-11-28T07:30:00+00:00", "updated_at": "2026-11-30T13:38:01+00:00", "home_team_id": 7, "away_team_id": g, "home_score": 2, "away_score": 4},
+            {"id": 99, "start_time": "2026-11-21T05:00:00+00:00", "updated_at": None, "home_team_id": 8, "away_team_id": g, "home_score": 1, "away_score": 0},
+        ]
+        self.assertEqual([r["id"] for r in dedupe_results(rows)], [207627, 118637, 99])
+        self.assertEqual([r["id"] for r in dedupe_results(rows, 2)], [207627, 118637])
+
+
 if __name__ == "__main__":
     unittest.main()

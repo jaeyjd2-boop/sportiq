@@ -6,15 +6,51 @@ from app.match_status import SOURCE_SQL, with_stale_flag
 
 router = APIRouter(prefix="/v1/matches", tags=["analysis"])
 
+DUP_WINDOW_SEC = 48 * 3600
+
+
+def dedupe_results(rows, limit=None):
+    """One row per game. The feed sometimes stores a finished game twice, the copy a day late
+    (2026-12-11: 광주 FC had 'FC 안양 1-0' on 12-05 and 12-06, '포항 2-4' on 11-28 and 11-29; the K League
+    schedule has 12-05 and 11-28). Same home, away and score within 48 h is one game; the row
+    updated last wins (the late copies were written before their own kickoff time)."""
+    groups = []
+    for r in rows:
+        t = _as_datetime(r["start_time"]).timestamp() if r.get("start_time") else None
+        key = (r.get("home_team_id"), r.get("away_team_id"), r.get("home_score"), r.get("away_score"))
+        for g in groups:
+            o = g[0]
+            same = (o.get("home_team_id"), o.get("away_team_id"), o.get("home_score"), o.get("away_score")) == key
+            if same and t is not None and o.get("start_time") \
+                    and abs(_as_datetime(o["start_time"]).timestamp() - t) <= DUP_WINDOW_SEC:
+                g.append(r)
+                break
+        else:
+            groups.append([r])
+
+    def updated(r):
+        u = r.get("updated_at")
+        return _as_datetime(u).timestamp() if u else 0.0
+    kept = {id(max(g, key=updated)) for g in groups}
+    out = [r for r in rows if id(r) in kept]
+    return out[:limit] if limit else out
+
+
 @router.get("/{match_id}/analysis")
 def analysis(match_id: int):
     with engine.connect() as c:
         m = c.execute(text("""SELECT m.id,s.code AS sport,m.home_team_id,m.away_team_id,m.start_time,m.status,m.status_detail,m.home_score,m.away_score,m.updated_at,""" + SOURCE_SQL + """ AS source,l.name AS league,l.logo_url AS league_logo_url,ht.name AS home_team,ht.logo_url AS home_team_logo_url,at.name AS away_team,at.logo_url AS away_team_logo_url FROM matches m JOIN sports s ON s.id=m.sport_id LEFT JOIN leagues l ON l.id=m.league_id LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE m.id=:id"""),{"id":match_id}).mappings().first()
         if not m: raise HTTPException(404,"match not found")
-        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id=:team OR m.away_team_id=:team) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 5""")
-        home = c.execute(recent_sql,{"team":m["home_team_id"],"id":match_id}).mappings().all() if m["home_team_id"] else []
-        away = c.execute(recent_sql,{"team":m["away_team_id"],"id":match_id}).mappings().all() if m["away_team_id"] else []
-        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id=:h AND m.away_team_id=:a) OR (m.home_team_id=:a AND m.away_team_id=:h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 10"""),{"h":m["home_team_id"],"a":m["away_team_id"],"id":match_id}).mappings().all() if m["home_team_id"] and m["away_team_id"] else []
+        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id=:team OR m.away_team_id=:team) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 10""")
+
+        def _recent(team):
+            rows = [dict(x) for x in c.execute(recent_sql, {"team": team, "id": match_id}).mappings().all()]
+            return [{k: v for k, v in r.items() if k != "updated_at"} for r in dedupe_results(rows, 5)]
+        home = _recent(m["home_team_id"]) if m["home_team_id"] else []
+        away = _recent(m["away_team_id"]) if m["away_team_id"] else []
+        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id=:h AND m.away_team_id=:a) OR (m.home_team_id=:a AND m.away_team_id=:h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 20"""),{"h":m["home_team_id"],"a":m["away_team_id"],"id":match_id}).mappings().all() if m["home_team_id"] and m["away_team_id"] else []
+        h2h = [{k: v for k, v in r.items() if k not in ("updated_at", "home_team_id", "away_team_id")}
+               for r in dedupe_results([dict(x) for x in h2h], 10)]
         stats = c.execute(text("SELECT t.name AS team,ts.statistics,ts.updated_at FROM match_team_stats ts JOIN teams t ON t.id=ts.team_id WHERE ts.match_id=:id"),{"id":match_id}).mappings().all()
         events = c.execute(text("SELECT event_type,event_time,player_name,detail FROM match_events WHERE match_id=:id ORDER BY id LIMIT 100"),{"id":match_id}).mappings().all()
     def form(rows, team):
@@ -29,7 +65,7 @@ def analysis(match_id: int):
             else: l+=1
         played=w+d+l
         return {"played":played,"wins":w,"draws":d,"losses":l,"goals_for":gf,"goals_against":ga,"points_per_game":round((3*w+d)/played,2) if played else None}
-    return {"match":with_stale_flag(m),"home":{"recent":[dict(x) for x in home],"form":form(home,m["home_team_id"])},"away":{"recent":[dict(x) for x in away],"form":form(away,m["away_team_id"])},"head_to_head":[dict(x) for x in h2h],"live_statistics":[dict(x) for x in stats],"events":[dict(x) for x in events],"statistics_available":bool(stats),"note":"Only stored data is shown; unavailable statistics are not estimated."}
+    return {"match":with_stale_flag(m),"home":{"recent":[dict(x) for x in home],"form":form(home,m["home_team_id"])},"away":{"recent":[dict(x) for x in away],"form":form(away,m["away_team_id"])},"head_to_head":h2h,"live_statistics":[dict(x) for x in stats],"events":[dict(x) for x in events],"statistics_available":bool(stats),"note":"Only stored data is shown; unavailable statistics are not estimated."}
 
 
 # Football Poisson model, v0.2 (2026-11-29). v0.1 had no home advantage and used only five matches, so on
@@ -71,7 +107,7 @@ def forecast(match_id: int):
         if not match["home_team_id"] or not match["away_team_id"]:
             raise HTTPException(422, "team identifiers unavailable")
         rows = c.execute(text("""
-            SELECT home_team_id, away_team_id, home_score, away_score, start_time
+            SELECT home_team_id, away_team_id, home_score, away_score, start_time, updated_at
             FROM matches
             WHERE start_time < :kickoff AND id <> :id
               AND status IN ('FT','AET','PEN')
@@ -80,6 +116,7 @@ def forecast(match_id: int):
             ORDER BY start_time DESC LIMIT 500
         """), {"id":match_id,"kickoff":match["start_time"],
                "home":match["home_team_id"],"away":match["away_team_id"]}).mappings().all()
+    rows = dedupe_results([dict(r) for r in rows])
     def recent(team):
         return [r for r in rows if r["home_team_id"] == team or r["away_team_id"] == team][:POISSON_WINDOW]
     h = recent(match["home_team_id"])
