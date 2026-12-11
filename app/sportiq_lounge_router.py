@@ -7326,7 +7326,8 @@ _FRONTEND_V22_JS = r'''
       var u = typeof input === "string" ? input : (input && input.url ? input.url : "");
       if (u.indexOf("/api/leaderboard/sync-me") !== -1) {
         var nowSyncMs = Date.now();
-        if (window.__sqLastSyncMeTsV4652 && (nowSyncMs - window.__sqLastSyncMeTsV4652) < 120000) {
+        var nickChange = !!(init && init.headers && init.headers["X-SQ-Nick-Change"] === "1");
+        if (!nickChange && window.__sqLastSyncMeTsV4652 && (nowSyncMs - window.__sqLastSyncMeTsV4652) < 120000) {
           return Promise.resolve(new Response(JSON.stringify({ ok: true, throttled: true }), { status: 200, headers: { "Content-Type": "application/json" } }));
         }
         window.__sqLastSyncMeTsV4652 = nowSyncMs;
@@ -34984,11 +34985,21 @@ def _shield_route_list_v4652(route_iter: Any) -> int:
             _orig_app = _rt.app
 
             async def _safe_sync_me_asgi_v4652(scope, receive, send, __orig=_orig_app):
-                client_host = (scope.get("client") or ("anon", 0))[0]
+                # Key on the visitor, not the socket: on Render the socket address is the load
+                # balancer, the same for everyone, so one visitor's sync used to swallow every
+                # other visitor's for 90 seconds. A nickname save (X-SQ-Nick-Change) always goes through.
+                try:
+                    from starlette.requests import Request as _SqReqV4652
+                    from app.sportiq_client_ip import client_ip as _sq_client_ip
+                    client_host = _sq_client_ip(_SqReqV4652(scope))
+                except Exception:
+                    client_host = (scope.get("client") or ("anon", 0))[0]
+                _hdrs = dict(scope.get("headers") or [])
+                force_sync = _hdrs.get(b"x-sq-nick-change") == b"1"
                 now_m = time.monotonic()
                 with _SYNC_ME_SHIELD_LOCK_V4652:
                     prev = _SYNC_ME_LAST_BY_KEY_V4652.get(client_host)
-                    if prev and (now_m - prev[0]) < 90.0:
+                    if prev and (now_m - prev[0]) < 90.0 and not force_sync:
                         await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
                         await send({"type": "http.response.body", "body": prev[1]})
                         return

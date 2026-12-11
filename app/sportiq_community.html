@@ -3311,11 +3311,11 @@ function saveMyNickname() {
   if (!sqValidNick(val)) { showToast('닉네임은 2~20자로, 꺾쇠(<, >)와 기본 이름(스포츠팬 등)은 쓸 수 없어요.'); return; }
   window.__sqSafeLS.set('sportiq_nickname', val);
   showToast(`닉네임이 '${val}'(으)로 반영되었습니다!`);
-  syncMemberLeaderboard();
+  syncMemberLeaderboard(true);
 }
 var _syncingLb = false;
-async function syncMemberLeaderboard() {
-  if (_syncingLb) return;
+async function syncMemberLeaderboard(nickChange) {
+  if (_syncingLb && !nickChange) return;
   _syncingLb = true;
   try {
     const pts = (typeof state === 'object' && typeof state.points === 'number') ? state.points : Number(window.__sqSafeLS.get('sportiq_pts') || 0);
@@ -3324,7 +3324,8 @@ async function syncMemberLeaderboard() {
     const votedCount = Object.keys(getVotedIssuesMap()).length;
     await fetch('/api/leaderboard/sync-me', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // A nickname save skips the "once per 2 minutes" sync limit, or the new name would be dropped.
+      headers: nickChange ? { 'Content-Type': 'application/json', 'X-SQ-Nick-Change': '1' } : { 'Content-Type': 'application/json' },
       body: JSON.stringify({ actor_key: getSportiqActorKey(), nickname: nick, role_badge: badge, points: pts, predictions_count: votedCount })
     });
     await loadMemberLeaderboard();
