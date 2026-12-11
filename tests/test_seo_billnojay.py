@@ -138,7 +138,11 @@ class PublicPagesTests(unittest.TestCase):
         self.assertIn('<link rel="canonical" href="https://billnojay.com/livescore" />', t)
         self.assertIn("<h1>오늘 라이브스코어", t)
         self.assertIn("워싱턴 위저즈", t)
-        self.assertIn("61 : 86", t)
+        self.assertIn("<b>61</b>", t)
+        self.assertIn("<b>86</b>", t)
+        self.assertIn('class="ls-tm l"', t)                                    # trailing side greyed
+        self.assertIn('aria-current="page">라이브스코어</a>', t)
+        self.assertIn('class="ls-jump"', t)
         self.assertLess(t.index("워싱턴 위저즈"), t.index("올랜도 매직"))   # live first
         self.assertNotIn("예시 FC", t)                                       # samples skipped
         self.assertIn("진행 중 1개", t)
