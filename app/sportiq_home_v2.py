@@ -73,7 +73,11 @@ _CSS = """
 #sqSb .cr{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f4f6fa;color:#0f1b2d;font:800 14px/1 sans-serif;overflow:hidden;flex:0 0 auto}
 #sqSb .cr img{width:27px;height:27px;object-fit:contain}
 #sqSb .sb-clock{font-family:"Barlow Condensed","Bahnschrift","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif;font-stretch:condensed;font-size:36px;line-height:1;font-weight:700;color:#f2f5f9;white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums}
-#sqSb .sb-clock.live{color:#ffc53d;text-shadow:0 0 12px rgba(255,197,61,.3)}
+#sqSb .sb-clock.live{color:#f2f5f9}
+/* 앞서는 쪽 점수만 밝게: 진행 중이면 노란색, 끝났으면 흰색. 뒤진 쪽은 흐리게, 동점은 둘 다 흰색. */
+#sqSb .sb-clock .w{color:#ffc53d;text-shadow:0 0 12px rgba(255,197,61,.35)}
+#sqSb .sb-clock.done .w{color:#f2f5f9;text-shadow:none}
+#sqSb .sb-clock .l{color:#6c7d96}
 #sqSb .sb-clock.pre{font-size:24px;color:#c3cfdf;font-weight:600}
 #sqSb .sb-clock.done{color:#8fa3bf}
 #sqSb .sb-clock small{display:block;margin-top:5px;font:700 11.5px/1 sans-serif;color:#8fa3bf}
@@ -271,13 +275,17 @@ _JS = r"""
     if (!u) return '<span class="cr">' + i + '</span>';
     return '<span class="cr"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent=\'' + i + '\'"></span>';
   }
+  function sbScore(hs, as){
+    var c = function (a, b) { return a > b ? ' class="w"' : (a < b ? ' class="l"' : ''); };
+    return '<span' + c(hs, as) + '>' + hs + '</span>:<span' + c(as, hs) + '>' + as + '</span>';
+  }
   function sbHhmm(m){ var r = String(m.match_dt_kst || '').match(/(\d{1,2}:\d{2})\s*$/); return r ? r[1] : ''; }
   function sbCard(e, i){
     var m = e.it, st = m.state, hs = Number(m.home_score) || 0, as = Number(m.away_score) || 0;
     var lg = (m.league_full && m.league_full !== '글로벌 축구') ? m.league_full : m.league;
     var clock;
-    if (st === 'in') clock = '<div class="sb-clock live">' + hs + ':' + as + '<small>● ' + esc(String(m.status_badge || '진행 중').replace(/^LIVE\s*/, '')) + '</small></div>';
-    else if (st === 'post') clock = '<div class="sb-clock done">' + hs + ':' + as + '<small>종료</small></div>';
+    if (st === 'in') clock = '<div class="sb-clock live">' + sbScore(hs, as) + '<small>● ' + esc(String(m.status_badge || '진행 중').replace(/^LIVE\s*/, '')) + '</small></div>';
+    else if (st === 'post') clock = '<div class="sb-clock done">' + sbScore(hs, as) + '<small>종료</small></div>';
     else clock = '<div class="sb-clock pre">' + esc(sbHhmm(m) || '예정') + '<small>경기 전</small></div>';
     var ps = String(m.period_scores || '').trim();
     return '<div class="sb' + (st === 'in' ? ' live' : (st === 'post' ? ' done' : '')) + '" data-sb-idx="' + i + '">'

@@ -1307,5 +1307,25 @@ class FinalLatchTests(unittest.TestCase):
         self.assertEqual(g["state"], "in")
 
 
+class ScoreLeaderHighlightTests(unittest.TestCase):
+    """Scores show who is ahead: leader bright, trailer dim, tie plain (not fixed home-green / away-red)."""
+
+    def test_pc_cards_split_score_by_leader(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("function sbScore(hs, as)", src)
+        self.assertIn("'<div class=\"sb-clock live\">' + sbScore(hs, as)", src)
+        self.assertIn("#sqSb .sb-clock .l{", src)
+
+    def test_mobile_rows_and_board_mark_leader(self):
+        src = _read("sportiq_community.html")
+        self.assertIn('(live && mine > theirs ? " lead" : "")', src)
+        self.assertIn("#sqMobileBoard .mb-tm.lead b", src)
+
+    def test_ticker_no_fixed_home_green_away_red(self):
+        src = _read("sportiq_community.html")
+        self.assertIn("function proScoreCls(mine, theirs)", src)
+        self.assertNotIn('<b class="text-rose-400">\' + (it.away_score', src)
+
+
 if __name__ == "__main__":
     unittest.main()
