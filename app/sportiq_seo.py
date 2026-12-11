@@ -901,6 +901,14 @@ def standings_has_data(slug: str) -> bool:
     """True when /standings/<slug> shows a real table (same test as the page)."""
     if slug not in STANDINGS_LEAGUES:
         return False
+    if STANDINGS_LEAGUES[slug][0] in _DOMESTIC_STANDINGS:
+        # Ask the cached page itself: the feed is live, so a separate fetch could disagree with what the
+        # page (cached for a minute) shows.
+        try:
+            page = _cached(f"standings:{slug}", lambda: build_standings_league_html(slug) or "")
+        except Exception:
+            return False
+        return bool(page) and f'content="{NOINDEX}"' not in page
     try:
         res = _standings(STANDINGS_LEAGUES[slug][0])
     except Exception:
