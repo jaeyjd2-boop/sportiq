@@ -171,8 +171,10 @@ def build_sub_mobile_nav_html(current_path: str) -> str:
         active = "/leaderboard"
     elif p.startswith("/tools"):
         active = "/tools"
-    else:
+    elif p in ("/", ""):
         active = "/"
+    else:
+        active = ""  # /livescore, /standings ...: none of the five tabs, so none lit (was 홈)
     tabs = (
         ("/", "🏠", "홈"),
         ("/matches", "🏟️", "매치"),
@@ -203,14 +205,16 @@ _CSS = (
     ".num{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#aeb8c7;font-size:.88rem}"
     ".live{color:#ff4d5e;font-weight:700}.note{background:#22262e;padding:12px;border-radius:8px}"
     "ul.grid{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}"
-    "ul.grid a{display:block;padding:8px 12px;background:#22262e;border-radius:8px}"
+    "ul.grid a{display:block;padding:9px 14px;background:#22262e;border:1px solid #2c3038;border-radius:10px;color:#e6ecf5;text-decoration:none;font-weight:600}ul.grid a:hover{border-color:#539bf5;color:#fff}"
+    ".st-tbl td:last-child,.st-tbl th:last-child{font-weight:800;color:#fff}"
+    "@media(max-width:600px){.st-tbl table{min-width:0}.st-tbl th,.st-tbl td{padding:6px 3px;font-size:.82rem}}"
     "@media(max-width:600px){th,td{padding:5px 4px;font-size:.85rem}}.tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:8px}.tbl-scroll table{min-width:520px;margin:0}@media(max-width:768px){input,select,textarea{font-size:16px!important}}"
     + _SUB_MOBILE_NAV_CSS
 )
 
 
 _HEADER_LINKS = (("/", "SportIQ 홈"), ("/livescore", "라이브스코어"), ("/standings", "리그 순위표"), ("/matches", "매치 허브"),
-                 ("/picks", "3줄 퀵 픽"), ("/leaderboard", "리더보드"), ("/tools", "예측 도구"), ("/", "승부예측 투표·커뮤니티"))
+                 ("/picks", "3줄 퀵 픽"), ("/leaderboard", "리더보드"), ("/tools", "예측 도구"))
 
 
 def _header_nav_html(path: str) -> str:
@@ -525,7 +529,7 @@ def _table_html(rows: List[Dict[str, Any]], sport: str, links: Optional[Dict[str
         if href:
             team_cell = f'<a href="{_e(href)}">{team_cell}</a>'
         trs.append(f'<tr><td>{_e(r.get("rank"))}</td><td>{team_cell}</td>{tds}</tr>')
-    return f"<div class='tbl-scroll'><table><thead><tr>{head}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
+    return f"<div class='tbl-scroll st-tbl'><table><thead><tr>{head}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
 
 
 # 경기판 league watch guides (official broadcasters, checked each season); other leagues use its index.
@@ -755,14 +759,23 @@ def build_standings_league_html(slug: str) -> Optional[str]:
 
 
 def build_standings_index_html() -> str:
-    items = "".join(f'<li><a href="/standings/{s}">{_e(n)} 순위표</a></li>' for s, (_c, n) in STANDINGS_LEAGUES.items())
+    def items(slugs: Tuple[str, ...]) -> str:
+        return "".join(f'<li><a href="/standings/{s}">{_e(STANDINGS_LEAGUES[s][1])}</a></li>' for s in slugs if s in STANDINGS_LEAGUES)
+
+    # Domestic first for Korean fans, then European football, then the US leagues.
+    groups = (
+        ("국내", ("kleague",)),
+        ("해외 축구", ("epl", "laliga", "bundesliga", "seriea", "ligue1", "ucl", "jleague", "mls")),
+        ("미국 프로리그", ("nba", "wnba", "mlb", "nhl", "nfl")),
+    )
+    listed = "".join(f'<h2>{t}</h2><ul class="grid">{items(sl)}</ul>' for t, sl in groups)
     return _page(
         "/standings",
         "리그 순위표 · EPL·K리그·NBA·MLB 실시간 순위 | SportIQ",
         "프리미어리그, 라리가, 분데스리가, K리그, 챔피언스리그, NBA, MLB, NHL, NFL 등 주요 리그의 현재 순위표를 한곳에서 보세요.",
         "리그 순위표",
         '<p class="muted">리그를 고르면 현재 순위표를 볼 수 있습니다.</p>'
-        f'<h2>축구·농구·야구·하키·미식축구</h2><ul class="grid">{items}</ul>' + _sister_note(),
+        + listed + _sister_note(),
         ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": "리그 순위표 · EPL·K리그·NBA·MLB 실시간 순위 | SportIQ", "url": f"{SITE}/standings", "inLanguage": "ko-KR"},
     )
 

@@ -495,7 +495,10 @@ _BOWLING_PIN_WEIGHTS: List[Tuple[Tuple[str, ...], int]] = [
     (("nba",), 94),
     (("ucl", "챔피언스리그", "champions league"), 90),
     (("라리가", "laliga", "분데스리가", "bundesliga", "세리에", "serie a"), 84),
-    (("kbl", "wkbl", "kovo", "v-리그", "kbo", "mlb", "nfl", "nhl"), 80),
+    # Domestic leagues sit just under K리그1: a scheduled KBL/V-리그 evening game should outrank a live
+    # NHL game for Korean fans (pre 20 + 98 > live 30 + 80), while a live NBA game still comes first.
+    (("kbl", "wkbl", "kovo", "v-리그", "kbo"), 98),
+    (("mlb", "nfl", "nhl"), 80),
 ]
 
 
@@ -621,6 +624,16 @@ _LAST_HARVEST_BY_DB: Dict[str, float] = {}
 _HARVEST_COOLDOWN_SEC = 45.0
 
 
+def _ko_pair(home: str, away: str, sport: str, league: str) -> Tuple[str, str]:
+    """Korean team names for the hub (the feed sends NFL games as 'Patriots vs Vikings')."""
+    try:
+        from app import sportiq_lounge_router as lr
+        return (lr._localize_team_ko_v37(home, sport, league) or home,
+                lr._localize_team_ko_v37(away, sport, league) or away)
+    except Exception:
+        return home, away
+
+
 def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
     today_s = datetime.now(KST).strftime("%Y-%m-%d")
     db_key = _db_path()
@@ -644,6 +657,7 @@ def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
                 continue
             lg = str(r.get("league") or r.get("league_full") or "SPORT").strip()
             mk = str(r.get("id") or f"{today_s}:{lg}:{home}:{away}:{idx}")
+            home, away = _ko_pair(home, away, str(r.get("sport") or ""), lg)
             prepared.append(
                 {
                     "match_key": mk,
@@ -880,6 +894,15 @@ def _is_stale_hub_match(m: Dict[str, Any], now: Optional[float] = None) -> bool:
     return st == "in" and upd > 0 and now - upd > 6 * 3600
 
 
+def _votes_label(n: Any) -> str:
+    """'0표' on every row made the hub look empty; a game nobody voted on yet says so instead."""
+    try:
+        v = int(n or 0)
+    except (TypeError, ValueError):
+        v = 0
+    return f"{v}표" if v > 0 else "투표 전"
+
+
 def select_bowling_pin_top3(matches: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     pool = matches if matches is not None else harvest_live_matches()
     pool = [m for m in (pool or []) if not _is_stale_hub_match(m)]
@@ -1080,7 +1103,7 @@ def page_tools_index(request: Request) -> HTMLResponse:
     body = (
         _TOOL_CARD_STYLE
         + metrics_banner
-        + '<p class="muted">첫 화면에 흩어져 있던 승부예측 계산 도구와 라인업 보드를 독립 페이지로 분리했습니다. 모든 도구는 금전·사행성 요소 없이 순수 경기 지표와 기대승률만 다룹니다.</p>'
+        + '<p class="muted">팀 기록으로 기대승률을 계산하고 라인업을 그려 볼 수 있습니다. 돈이 걸리는 요소 없이 경기 기록과 기대승률만 다룹니다.</p>'
         + '<div class="ph-cards">'
         + '<section class="ph-card"><h2>피타고리안 기대승률(WE) 계산기</h2>'
         + '<p class="muted">축구·농구·야구 팀 평균 득점과 실점을 바탕으로 시즌 기대승률과 중립 매치업 우세 확률을 계산합니다.</p>'
@@ -1843,7 +1866,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                 f'<section class="ph-card mh-live-card" data-mkey="{_e(mk_s)}" data-state="{_e(str(m.get("state") or "pre").lower())}">'
                 f'<p class="muted">{_e(m["league"])} · <span data-mh-status="1">{_e(m["status_text"])}</span></p>'
                 f'<h2><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} <span data-mh-score="1">{sc}</span> {_e(m["away_team"])}</a></h2>'
-                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 실측 투표 <span data-mh-votes="1">{int(m["total_votes"])}표</span><span data-mh-picks-card="1">{_e(pk_txt)}</span></p>'
+                f'<p class="muted">시간: {_e(m["kickoff_kst"])} · 투표 <span data-mh-votes="1">{_votes_label(m["total_votes"])}</span><span data-mh-picks-card="1">{_e(pk_txt)}</span></p>'
                 f'<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
                 f'<a class="ph-btn" href="{_e(m["canonical_path"])}" style="min-height:32px">매치 허브 열기</a>'
                 f'<button type="button" class="ph-btn sec ph-watch-btn" data-watch-mkey="{_e(mk_s)}" data-watch-label="{_e(m_lbl)}" '
@@ -1892,7 +1915,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
                 f'<tr class="mh-row" data-mkey="{_e(mk_s)}" data-state="{_e(st)}" data-sport="{_e(sp_grp)}" data-q="{_e(q_blob)}">'
                 f'<td>{_e(m["kickoff_kst"])}</td><td>{_e(m["league"])}</td>'
                 f'<td><a href="{_e(m["canonical_path"])}">{_e(m["home_team"])} vs {_e(m["away_team"])}</a>{pk_pill}{watch_row_btn}{pre_pick_link}</td>'
-                f'<td class="num" data-mh-score="1">{sc}</td><td class="num" data-mh-votes="1">{int(m["total_votes"])}표</td></tr>'
+                f'<td class="num" data-mh-score="1">{sc}</td><td class="num" data-mh-votes="1">{_votes_label(m["total_votes"])}</td></tr>'
             )
         filter_bar = (
             '<div id="mhFilterBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0">'
@@ -1945,7 +1968,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             "var sc=(it.home_score!==''&&it.away_score!=='')?(it.home_score+' : '+it.away_score):'vs';"
             "var scEl=el.querySelector('[data-mh-score]');if(scEl&&scEl.textContent!==sc)scEl.textContent=sc;"
             "var stEl=el.querySelector('[data-mh-status]');if(stEl&&it.status_text&&stEl.textContent!==it.status_text)stEl.textContent=it.status_text;"
-            "var vTxt=String(it.votes_total||0)+'표';var vEl=el.querySelector('[data-mh-votes]');if(vEl&&vEl.textContent!==vTxt)vEl.textContent=vTxt;"
+            "var vTxt=Number(it.votes_total||0)>0?(String(it.votes_total)+'표'):'투표 전';var vEl=el.querySelector('[data-mh-votes]');if(vEl&&vEl.textContent!==vTxt)vEl.textContent=vTxt;"
             "var pCnt=Number(it.picks_count||0);"
             "var pkRow=el.querySelector('[data-mh-picks]');if(pkRow){pkRow.textContent=pCnt>0?('🎯 픽 '+pCnt):'';pkRow.style.display=pCnt>0?'inline-block':'none';}"
             "var pkCard=el.querySelector('[data-mh-picks-card]');if(pkCard){pkCard.textContent=pCnt>0?(' · 🎯 픽 '+pCnt+'건'):'';}"
@@ -1960,7 +1983,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
             "<h2>전체 경기 정규 매치 허브</h2>"
             + filter_bar
             + "<div class='tbl-scroll'><table><thead><tr><th>시간(KST)</th><th>리그</th><th>매치업</th>"
-            "<th class='num'>스코어</th><th class='num'>실측 투표</th></tr></thead>"
+            "<th class='num'>스코어</th><th class='num'>투표</th></tr></thead>"
             f"<tbody>{''.join(trs)}</tbody></table></div>"
             + filter_js
         )
@@ -1972,7 +1995,7 @@ def page_matches_hub(request: Request) -> HTMLResponse:
         "정규 매치 허브 · 오늘의 빅매치 승부예측 투표 | SportIQ",
         "K리그1, EPL, NBA 등 주요 경기의 실시간 스코어, 실측 승부예측 투표, 3줄 퀵 픽을 경기별 고유 주소에서 확인하세요.",
         "오늘의 핵심 빅매치 3선 · 정규 매치 허브",
-        _TOOL_CARD_STYLE + '<p class="muted">모달에 갇히지 않는 경기별 고유 주소에서 승부예측 투표와 3줄 퀵 픽을 한곳에 모았습니다.</p>' + pin_html + tbl_html,
+        _TOOL_CARD_STYLE + '<p class="muted">경기마다 승부예측 투표와 3줄 퀵 픽을 한곳에서 볼 수 있습니다.</p>' + pin_html + tbl_html,
         ld={
             "@context": "https://schema.org",
             "@type": "CollectionPage",
