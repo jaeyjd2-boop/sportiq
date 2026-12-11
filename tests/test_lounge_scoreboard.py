@@ -26,11 +26,20 @@ def nfl_items():
 
 
 class AiLabelTests(unittest.TestCase):
-    def test_name_hash_numbers_are_marked_sample(self):
+    def test_no_odds_means_no_numbers(self):
         for sport in ("soccer", "basketball"):
             ai = lr._ai_probs_with_real_odds_v4616("A", "B", sport)
             self.assertTrue(ai["is_sample"])
-            self.assertEqual(ai["basis"], "name_hash")
+            self.assertEqual(ai["basis"], "none")
+            self.assertNotIn("home_pct", ai)
+            self.assertNotIn("odds", ai)
+
+    def test_datacenter_ai_has_no_random_numbers(self):
+        from app import sportiq_datacenter as dc
+        ai = dc._calc_ai_probs("123", "soccer")
+        self.assertNotIn("home_pct", ai)
+        self.assertNotIn("odds", ai)
+        self.assertTrue(ai["is_sample"])
 
     def test_bookmaker_odds_are_not_sample(self):
         ai = lr._ai_probs_with_real_odds_v4616("A", "B", "soccer", (2.1, 3.3, 3.6))
