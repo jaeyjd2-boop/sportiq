@@ -1230,5 +1230,16 @@ class ScoreAlertSpamTests(unittest.TestCase):
         self.assertIn("' 외 '+(changed.length-1)+'경기'", js)
 
 
+class BriefVoteNoInventedCountTests(unittest.TestCase):
+    """Briefing vote box: no votes means zero, not a made-up 10-person split."""
+
+    def test_no_invented_fallback(self):
+        js = _read("sportiq_datacenter_ui.js")
+        self.assertNotIn("var ag=Math.round(10*basePct/100)", js)
+        self.assertIn("return {agree:0,oppose:0,total:0,agree_pct:0,oppose_pct:0};}", js)
+        self.assertIn("아직 투표가 없어요 · 첫 의견 +5P", js)
+        self.assertIn("if(!none)syncCardGauge(card,st.agree_pct);", js)
+
+
 if __name__ == "__main__":
     unittest.main()
