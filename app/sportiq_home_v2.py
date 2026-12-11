@@ -135,6 +135,20 @@ _JS = r"""
   var LEAGUES = ['KBO','K리그1','K리그2','KBL','WKBL','V-리그 남자부','V-리그 여자부','UCL','EPL','라리가','분데스리가','세리에 A','프랑스 리그 1','NBA','MLB','NHL','NFL'];
   var EPL_KO = {'Arsenal':'아스널','Man City':'맨체스터 시티','Manchester City':'맨체스터 시티','Liverpool':'리버풀','Brighton':'브라이턴','Leeds':'리즈','Chelsea':'첼시','Tottenham':'토트넘','Man United':'맨체스터 유나이티드','Manchester United':'맨체스터 유나이티드','Newcastle':'뉴캐슬','Aston Villa':'애스턴 빌라','Brentford':'브렌트퍼드','Fulham':'풀럼','Crystal Palace':'크리스털 팰리스','Everton':'에버턴','Bournemouth':'본머스','Nottm Forest':'노팅엄 포리스트','Nottingham Forest':'노팅엄 포리스트','West Ham':'웨스트햄','Wolves':'울버햄프턴','Burnley':'번리','Sunderland':'선덜랜드'};
   function rank(lg){ var i = LEAGUES.indexOf(lg); return i < 0 ? 99 : i; }
+  // ESPN clock "1:17 - 4th" -> "4Q 1:17" (hockey "3P"), "Halftime" -> "하프타임", "End of 3rd" -> "3Q 종료".
+  function koClock(raw, sport) {
+    var s = String(raw || "").replace(/^LIVE\s*/, "").trim();
+    if (!s) return "진행 중";
+    var P = { "1st": "1", "2nd": "2", "3rd": "3", "4th": "4", "OT": "OT", "2OT": "2OT" };
+    var unit = sport === "hockey" ? "P" : "Q";
+    var per = function (p) { var v = P[p]; return v ? (v.indexOf("OT") >= 0 ? (v === "OT" ? "연장" : v.replace("OT", "차 연장")) : v + unit) : ""; };
+    var m = s.match(/^(.+?)\s+-\s+(\S+)$/);
+    if (m && per(m[2])) return per(m[2]) + " " + m[1];
+    if (/^halftime$/i.test(s)) return "하프타임";
+    m = s.match(/^end of (?:the )?(\S+)/i);
+    if (m && per(m[1])) return per(m[1]) + " 종료";
+    return s;
+  }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function getJson(u){ return fetch(u, {credentials:'same-origin'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
   function box(id, inner){ var b = document.getElementById(id); if (!b) return; var head = b.querySelector('.h2head'); b.innerHTML = ''; if (head) b.appendChild(head); b.insertAdjacentHTML('beforeend', inner); }
@@ -295,7 +309,7 @@ _JS = r"""
     var m = e.it, st = m.state, hs = Number(m.home_score) || 0, as = Number(m.away_score) || 0;
     var lg = (m.league_full && m.league_full !== '글로벌 축구') ? m.league_full : m.league;
     var clock;
-    if (st === 'in') clock = '<div class="sb-clock live">' + sbScore(hs, as) + '<small>● ' + esc(String(m.status_badge || '진행 중').replace(/^LIVE\s*/, '')) + '</small></div>';
+    if (st === 'in') clock = '<div class="sb-clock live">' + sbScore(hs, as) + '<small>● ' + esc(koClock(m.status_badge, m.sport)) + '</small></div>';
     else if (st === 'post') clock = '<div class="sb-clock done">' + sbScore(hs, as) + '<small>종료</small></div>';
     else clock = '<div class="sb-clock pre">' + esc(sbHhmm(m) || '예정') + '<small>경기 전</small></div>';
     var ps = String(m.period_scores || '').trim();

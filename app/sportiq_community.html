@@ -220,6 +220,20 @@
     var RANK = ["KLEAGUE", "KLEAGUE2", "KBO", "UCL", "EPL", "KBL", "VLEAGUE_M", "VLEAGUE_W", "WKBL", "LALIGA",
       "SERIEA", "BUNDESLIGA", "LIGUE1", "UEL", "NBA", "MLB", "NFL", "NHL", "JLEAGUE"];
     function rank(it) { var i = RANK.indexOf(String(it.league_code || "")); return i < 0 ? 99 : i; }
+    // ESPN clock "1:17 - 4th" -> "4Q 1:17" (hockey "3P"), "Halftime" -> "하프타임", "End of 3rd" -> "3Q 종료".
+    function koClock(raw, sport) {
+      var s = String(raw || "").replace(/^LIVE\s*/, "").trim();
+      if (!s) return "진행 중";
+      var P = { "1st": "1", "2nd": "2", "3rd": "3", "4th": "4", "OT": "OT", "2OT": "2OT" };
+      var unit = sport === "hockey" ? "P" : "Q";
+      var per = function (p) { var v = P[p]; return v ? (v.indexOf("OT") >= 0 ? (v === "OT" ? "연장" : v.replace("OT", "차 연장")) : v + unit) : ""; };
+      var m = s.match(/^(.+?)\s+-\s+(\S+)$/);
+      if (m && per(m[2])) return per(m[2]) + " " + m[1];
+      if (/^halftime$/i.test(s)) return "하프타임";
+      m = s.match(/^end of (?:the )?(\S+)/i);
+      if (m && per(m[1])) return per(m[1]) + " 종료";
+      return s;
+    }
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
     function hhmm(it) { var m = String(it.match_dt_kst || "").match(/(\d{1,2}:\d{2})\s*$/); return m ? m[1] : ""; }
     function crest(url, name, big) {
@@ -237,7 +251,7 @@
     function row(it) {
       var st = it.state, hs = Number(it.home_score) || 0, as = Number(it.away_score) || 0;
       var t = st === "pre" ? '<div class="mb-t">' + esc(hhmm(it)) + "</div>"
-        : st === "in" ? '<div class="mb-t live">' + esc(String(it.status_badge || "진행 중").replace(/^LIVE\s*/, "")) + "</div>"
+        : st === "in" ? '<div class="mb-t live">' + esc(koClock(it.status_badge, it.sport)) + "</div>"
         : '<div class="mb-t done">종료</div>';
       function side(name, logo, mine, theirs) {
         var lost = st === "post" && mine < theirs;
@@ -267,7 +281,7 @@
         ? '<div class="mb-clock live mb-num">' + (function (h, a) {
             var c = function (x, y) { return x > y ? ' class="w"' : (x < y ? ' class="l"' : ""); };
             return "<span" + c(h, a) + ">" + h + "</span>:<span" + c(a, h) + ">" + a + "</span>";
-          })(Number(it.home_score) || 0, Number(it.away_score) || 0) + "<small>" + esc(String(it.status_badge || "진행 중").replace(/^LIVE\s*/, "")) + "</small></div>"
+          })(Number(it.home_score) || 0, Number(it.away_score) || 0) + "<small>" + esc(koClock(it.status_badge, it.sport)) + "</small></div>"
         : '<div class="mb-clock mb-num">' + esc(hhmm(it)) + "</div>";
       return '<section class="mb-board" aria-label="오늘의 빅매치"><div class="mb-round">' + esc(leagueName(it)) + (it.venue ? " · " + esc(it.venue) : "") + "</div>" +
         '<div class="mb-face"><div class="mb-side">' + crest(it.home_logo, it.home, true) + esc(it.home) + "</div>" + clock +

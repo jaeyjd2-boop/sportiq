@@ -1454,5 +1454,20 @@ class StandingsMobileWidthTests(unittest.TestCase):
         self.assertNotIn("{.st-tbl table{min-width:0}", src)
 
 
+class HomeLiveClockKoTests(unittest.TestCase):
+    """Home scoreboard: ESPN clocks in Korean ('4Q 1:17', '하프타임'), like /livescore."""
+
+    def test_home_and_mobile_use_ko_clock(self):
+        home = _read("sportiq_home_v2.py")
+        self.assertIn("function koClock(raw, sport)", home)
+        self.assertIn("esc(koClock(m.status_badge, m.sport))", home)
+        comm = _read("sportiq_community.html")
+        self.assertIn("function koClock(raw, sport)", comm)
+        self.assertEqual(comm.count("esc(koClock(it.status_badge, it.sport))"), 2)
+        for src in (home, comm):
+            self.assertIn('"하프타임"', src)
+            self.assertNotIn(".replace(/^LIVE\\s*/, \"\")) + \"</small>", src)
+
+
 if __name__ == "__main__":
     unittest.main()
