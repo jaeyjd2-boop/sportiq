@@ -58,6 +58,20 @@ SOCCER_KO: Dict[str, str] = {
     "adelaide united": "애들레이드 유나이티드",
     "macarthur": "맥아더 FC",
     "macarthur fc": "맥아더 FC",
+    # 12-11: "Newcastle" alone is the EPL club in the older tables, so Newcastle Jets showed as
+    # 뉴캐슬 유나이티드; the full names win (see _espn_side_name_v4666).
+    "newcastle jets": "뉴캐슬 제츠",
+    "newcastle jets fc": "뉴캐슬 제츠",
+    "sydney fc": "시드니 FC",
+    "western sydney wanderers": "웨스턴 시드니 원더러스",
+    "western sydney wanderers fc": "웨스턴 시드니 원더러스",
+    "western sydney": "웨스턴 시드니 원더러스",
+    "central coast mariners": "센트럴코스트 매리너스",
+    "brisbane roar": "브리즈번 로어",
+    "brisbane roar fc": "브리즈번 로어",
+    "perth glory": "퍼스 글로리",
+    "wellington phoenix": "웰링턴 피닉스",
+    "auckland fc": "오클랜드 FC",
     # Vietnam / Southeast Asia
     "the cong-viettel": "비엣텔 FC",
     "the cong viettel": "비엣텔 FC",
