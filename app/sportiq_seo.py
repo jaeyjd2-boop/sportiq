@@ -193,7 +193,11 @@ def build_sub_mobile_nav_html(current_path: str) -> str:
 _CSS = (
     "body{margin:0;background:#1a1d23;color:#f6f8fb;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:450;letter-spacing:-0.014em;line-height:1.65;word-break:keep-all;font-synthesis:none}@media (-webkit-min-device-pixel-ratio:2),(min-resolution:192dpi){body{-webkit-font-smoothing:antialiased}}"
     "a{color:#6cb2ff}a:hover{color:#539bf5}header,main,footer{max-width:960px;margin:0 auto;padding:16px}"
-    "nav a{margin-right:14px;font-weight:600}h1{font-size:1.6rem;margin:.4em 0}"
+    "header{border-bottom:1px solid #2c3038}header nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}header nav::-webkit-scrollbar{display:none}"
+    "header nav a{flex:0 0 auto;padding:7px 12px;border-radius:999px;color:#c3cfdf;text-decoration:none;font-weight:600;font-size:.9rem}"
+    "header nav a:hover{background:#22262e;color:#fff}header nav a[aria-current=page]{background:rgba(83,155,245,.16);color:#8ec0ff}"
+    "header nav a:first-child{color:#fff;font-weight:800;padding-left:0;margin-right:6px}header nav a:first-child:hover{background:none}"
+    "main h1{font-size:1.6rem;margin:.4em 0;letter-spacing:-.02em}"
     "h2{font-size:1.15rem;margin:1.4em 0 .4em;color:#ffd166}table{width:100%;border-collapse:collapse;font-size:.92rem}"
     "th,td{padding:6px 8px;border-bottom:1px solid #2c3038;text-align:left;font-variant-numeric:tabular-nums}th{color:#d2dae6;font-weight:600}"
     ".num{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#aeb8c7;font-size:.88rem}"
@@ -203,6 +207,20 @@ _CSS = (
     "@media(max-width:600px){th,td{padding:5px 4px;font-size:.85rem}}.tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:8px}.tbl-scroll table{min-width:520px;margin:0}@media(max-width:768px){input,select,textarea{font-size:16px!important}}"
     + _SUB_MOBILE_NAV_CSS
 )
+
+
+_HEADER_LINKS = (("/", "SportIQ 홈"), ("/livescore", "라이브스코어"), ("/standings", "리그 순위표"), ("/matches", "매치 허브"),
+                 ("/picks", "3줄 퀵 픽"), ("/leaderboard", "리더보드"), ("/tools", "예측 도구"), ("/", "승부예측 투표·커뮤니티"))
+
+
+def _header_nav_html(path: str) -> str:
+    seg = "/" + ((path or "/").split("?", 1)[0].strip("/").split("/")[0])
+    seg = "/matches" if seg == "/match" else seg
+    links = "".join(
+        f'<a href="{href}"' + (' aria-current="page"' if href != "/" and href == seg else "") + f">{label}</a>"
+        for href, label in _HEADER_LINKS
+    )
+    return f"<header><nav>{links}</nav></header>\n"
 
 
 def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dict[str, Any]] = None, og_image: str = "") -> str:
@@ -251,9 +269,8 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
         '<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />\n'
         '<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />\n'
         f"<style>{_CSS}</style>\n{ld_html}\n</head>\n<body>\n"
-        '<header><nav><a href="/">SportIQ 홈</a><a href="/livescore">라이브스코어</a>'
-        '<a href="/standings">리그 순위표</a><a href="/matches">매치 허브</a><a href="/picks">3줄 퀵 픽</a><a href="/leaderboard">리더보드</a><a href="/tools">예측 도구</a><a href="/">승부예측 투표·커뮤니티</a></nav></header>\n'
-        f"<main>\n<h1>{_e(h1)}</h1>\n{body}\n</main>\n"
+        + _header_nav_html(path)
+        + f"<main>\n<h1>{_e(h1)}</h1>\n{body}\n</main>\n"
         '<footer class="muted"><p>데이터: ESPN 등 공개 경기 정보. 실시간 화면과 승부예측 투표, 응원톡은 '
         '<a href="/">SportIQ 홈</a>에서 이용할 수 있습니다.</p><p><a href="/about">SportIQ 소개</a> · <a href="/privacy">개인정보처리방침</a></p></footer>\n'
         + build_sub_mobile_nav_html(path)
@@ -292,6 +309,115 @@ def _live_matches() -> Tuple[List[Dict[str, Any]], str]:
     return rows, str(res.get("server_now_kst") or "")
 
 
+_LS_LEAGUE_ORDER = ["KBO", "K리그1", "K리그2", "KBL", "WKBL", "V-리그 남자부", "V-리그 여자부", "UCL", "EPL", "라리가", "분데스리가", "세리에 A", "프랑스 리그 1", "UEL", "NBA", "MLB", "NHL", "NFL"]
+
+# /livescore look: the same scoreboard as the home page (night navy, amber for the side that leads,
+# condensed numerals), one card per league, one row per game. Scoped to .ls so other pages keep _CSS.
+_LS_CSS = (
+    ".ls{--n:#0f1b2d;--b:#0a1422;--ln:#233854;--lt:#f2f5f9;--st:#8fa3bf;--am:#ffc53d;--lv:#ff5a5f;--dim:#6c7d96;"
+    "--num:'Barlow Condensed','Bahnschrift','DIN Condensed','Roboto Condensed','Arial Narrow',sans-serif}"
+    ".ls-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:0 0 12px;color:var(--st);font-size:.88rem}"
+    ".ls-top b{color:var(--lt);font-weight:700}.ls-top .lv b{color:var(--lv)}"
+    ".ls-jump{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;margin:0 0 6px;scrollbar-width:none}"
+    ".ls-jump::-webkit-scrollbar{display:none}"
+    ".ls-jump a{flex:0 0 auto;padding:6px 11px;border:1px solid var(--ln);border-radius:999px;color:#c3cfdf;text-decoration:none;font-size:.82rem;font-weight:600;background:var(--b)}"
+    ".ls-jump a:hover{border-color:#4c8dff;color:var(--lt)}.ls-jump a i{font-style:normal;color:var(--lv);margin-left:4px}"
+    ".ls-lg{background:var(--b);border:1px solid var(--ln);border-radius:10px;margin:0 0 14px;overflow:hidden;scroll-margin-top:12px}"
+    ".ls-lg h2{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;font-size:.98rem;color:var(--lt);background:#13233a;border-bottom:1px solid var(--ln)}"
+    ".ls-lg h2 small{color:var(--st);font-weight:600;font-size:.78rem}.ls-lg h2 .lvn{color:var(--lv);font-size:.76rem;font-weight:800}"
+    ".ls-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;column-gap:12px;padding:9px 14px;border-top:1px solid #16263b;color:var(--lt);text-decoration:none}"
+    ".ls-rows .ls-row:first-child{border-top:0}.ls-row:hover{background:#0f1f33;color:var(--lt)}"
+    ".ls-t{font-family:var(--num);font-stretch:condensed;font-size:1.05rem;font-weight:600;color:#c3cfdf;line-height:1.2}"
+    ".ls-t{text-align:center}.ls-t.in{font-family:inherit;font-size:.74rem;font-weight:800;color:var(--lv);line-height:1.3}.ls-t.in small{display:block;font-size:.7rem;font-weight:700;font-variant-numeric:tabular-nums}.ls-t.post{font-family:inherit;font-size:.78rem;color:var(--st)}"
+    ".ls-tm{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;column-gap:9px;min-height:28px}"
+    ".ls-tm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.93rem;font-weight:600}"
+    ".ls-tm b{font-family:var(--num);font-stretch:condensed;font-size:1.25rem;font-weight:700;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}"
+    ".ls-tm.w b{color:var(--lt)}.ls-in .ls-tm.w b{color:var(--am)}.ls-tm.l b,.ls-tm.l span{color:var(--dim)}"
+    ".ls-cr{width:22px;height:22px;border-radius:50%;background:#f4f6fa;display:grid;place-items:center;overflow:hidden;color:#0f1b2d;font-size:.7rem;font-weight:800}"
+    ".ls-cr img{width:18px;height:18px;object-fit:contain}"
+    ".ls-desc{margin:16px 0 0;color:var(--st);font-size:.85rem}.ls-past{margin:8px 0 0;font-size:.85rem;color:var(--st)}.ls-past a{color:#c3cfdf}"
+    ".ls-rows{display:grid;grid-template-columns:1fr}"
+    "@media(min-width:820px){.ls-rows{grid-template-columns:1fr 1fr}.ls-rows .ls-row:nth-child(even){border-left:1px solid #16263b}.ls-rows .ls-row:nth-child(2){border-top:0}}"
+    "@media(max-width:600px){.ls-row{grid-template-columns:50px minmax(0,1fr);padding:9px 12px;column-gap:10px}.ls-tm span{font-size:.9rem}main h1{font-size:1.25rem}}"
+)
+
+
+_LS_SHORT = {"V-리그 남자부": "V리그 남자", "V-리그 여자부": "V리그 여자", "NCAA 여자축구": "NCAA 여자축구", "ATP": "테니스 ATP"}
+
+
+def _ls_crest(url: Any, name: Any) -> str:
+    initial = _e(str(name or "?").strip()[:1])
+    if url:
+        return (f'<span class="ls-cr"><img src="{_e(url)}" alt="" loading="lazy" width="18" height="18" '
+                f'referrerpolicy="no-referrer" onerror="this.parentNode.textContent=\'{initial}\'"></span>')
+    return f'<span class="ls-cr">{initial}</span>'
+
+
+def _ls_match_href(m: Dict[str, Any]) -> str:
+    try:
+        from datetime import datetime as _dt_ls
+        from app import sportiq_pro_hub as _ph_ls
+        d = _dt_ls.now(_ph_ls.KST).strftime("%Y-%m-%d")
+        mk = str(m.get("id") or f"{d}:{m.get('league','')}:{m.get('home','')}:{m.get('away','')}")
+        return "/match/" + _ph_ls.build_canonical_match_slug(d, str(m.get("league") or "lg"), str(m.get("home") or ""), str(m.get("away") or ""), mk)
+    except Exception:
+        return ""
+
+
+_LS_PERIOD = {"1st": "1", "2nd": "2", "3rd": "3", "4th": "4", "OT": "OT"}
+
+
+def _ls_live_label(m: Dict[str, Any]) -> str:
+    """"6:50 - 4th" -> "4Q" over "6:50" (hockey: "3P"); anything else (후반 47', Halftime) stays one line."""
+    raw = str(m.get("status_badge") or "").replace("LIVE", "").strip() or "진행 중"
+    if " - " in raw:
+        clock, per = [x.strip() for x in raw.split(" - ", 1)]
+        unit = "P" if m.get("sport") == "hockey" else "Q"
+        p = _LS_PERIOD.get(per)
+        if p:
+            p = p if p == "OT" else p + unit
+            return f"{_e(p)}<small>{_e(clock)}</small>"
+    if raw.lower() == "halftime":
+        return "하프타임"
+    if raw.lower().startswith("end of "):
+        p = _LS_PERIOD.get(raw[7:].strip())
+        if p:
+            return f"{_e(p if p == 'OT' else p + ('P' if m.get('sport') == 'hockey' else 'Q'))}<small>종료</small>"
+    return _e(raw)
+
+
+def _ls_row(m: Dict[str, Any]) -> str:
+    st = str(m.get("state") or "")
+    hhmm = str(m.get("match_dt_kst") or "").split(" ")[-1]
+    if st == "in":
+        t = f'<span class="ls-t in">{_ls_live_label(m)}</span>'
+    elif st == "post":
+        t = '<span class="ls-t post">종료</span>'
+    else:
+        t = f'<span class="ls-t">{_e(hhmm or "예정")}</span>'
+    scored = st in ("in", "post")
+    try:
+        hs, as_ = float(m.get("home_score")), float(m.get("away_score"))
+    except (TypeError, ValueError):
+        hs = as_ = None
+        scored = False
+
+    def side(name: Any, logo: Any, mine: Any, a: Optional[float], b: Optional[float]) -> str:
+        cls = ""
+        if scored and a is not None and b is not None and a != b:
+            cls = " w" if a > b else " l"
+        sc = f"<b>{_e(mine)}</b>" if scored else "<b></b>"
+        return f'<div class="ls-tm{cls}">{_ls_crest(logo, name)}<span>{_e(name)}</span>{sc}</div>'
+
+    href = _ls_match_href(m)
+    tag_open = f'<a class="ls-row{" ls-in" if st == "in" else ""}" href="{_e(href)}">' if href else f'<div class="ls-row{" ls-in" if st == "in" else ""}">'
+    tag_close = "</a>" if href else "</div>"
+    return (tag_open + t + "<div>"
+            + side(m.get("home"), m.get("home_logo"), m.get("home_score"), hs, as_)
+            + side(m.get("away"), m.get("away_logo"), m.get("away_score"), as_, hs)
+            + "</div>" + tag_close)
+
+
 def build_livescore_html() -> str:
     try:
         matches, now_kst = _live_matches()
@@ -300,54 +426,53 @@ def build_livescore_html() -> str:
     order = {"in": 0, "pre": 1, "post": 2}
     groups: Dict[str, List[Dict[str, Any]]] = {}
     for m in matches:
-        sport = SPORT_KO.get(str(m.get("sport") or ""), str(m.get("sport") or "기타"))
-        lg = str(m.get("league_full") or m.get("league") or "")
-        groups.setdefault(f"{sport} · {lg}", []).append(m)
+        groups.setdefault(str(m.get("league") or "기타"), []).append(m)
     live_n = sum(1 for m in matches if m.get("state") == "in")
+    pre_n = sum(1 for m in matches if m.get("state") == "pre")
+    post_n = sum(1 for m in matches if m.get("state") == "post")
 
-    blocks: List[str] = []
+    def lg_key(code: str) -> Tuple[int, int, str]:
+        has_live = any(x.get("state") == "in" for x in groups[code])
+        pri = _LS_LEAGUE_ORDER.index(code) if code in _LS_LEAGUE_ORDER else 50
+        return (0 if has_live else 1, pri, code)
+
+    codes = sorted(groups, key=lg_key)
+    jump, blocks = [], []
+    for i, code in enumerate(codes):
+        rows = sorted(groups[code], key=lambda m: (order.get(m.get("state"), 3), str(m.get("match_dt_full_kst") or "")))
+        first = rows[0]
+        sport = SPORT_KO.get(str(first.get("sport") or ""), "")
+        name = str(first.get("league_full") or code)
+        n_live = sum(1 for m in rows if m.get("state") == "in")
+        aid = f"lg{i}"
+        jump.append(f'<a href="#{aid}">{_e(_LS_SHORT.get(code, code))}{f"<i>● {n_live}</i>" if n_live else ""}</a>')
+        blocks.append(
+            f'<section class="ls-lg" id="{aid}"><h2>{_e(name)} <small>{_e(sport)} · {len(rows)}경기</small>'
+            + (f'<span class="lvn">● LIVE {n_live}</span>' if n_live else "")
+            + "</h2><div class=\"ls-rows\">" + "".join(_ls_row(m) for m in rows) + "</div></section>"
+        )
     if not matches:
         blocks.append('<p class="note">지금 불러온 오늘 경기가 없습니다. 잠시 후 다시 확인해 주세요.</p>')
-    for name in sorted(groups, key=lambda g: (min(order.get(m.get("state"), 3) for m in groups[g]), g)):
-        rows = sorted(groups[name], key=lambda m: (order.get(m.get("state"), 3), str(m.get("match_dt_full_kst") or "")))
-        trs = []
-        for m in rows:
-            st = str(m.get("state") or "")
-            score = f'{_e(m.get("home_score"))} : {_e(m.get("away_score"))}' if st in ("in", "post") else "vs"
-            try:
-                from datetime import datetime as _dt_ls
-                from app import sportiq_pro_hub as _ph_ls
-                _m_date = _dt_ls.now(_ph_ls.KST).strftime("%Y-%m-%d")
-                _mk = str(m.get("id") or f"{_m_date}:{m.get('league','')}:{m.get('home','')}:{m.get('away','')}")
-                _slug = _ph_ls.build_canonical_match_slug(_m_date, str(m.get("league") or "lg"), str(m.get("home") or ""), str(m.get("away") or ""), _mk)
-                score_cell = f'<a href="/match/{_e(_slug)}">{score}</a>'
-            except Exception:
-                score_cell = score
-            badge = _e(m.get("status_badge") or STATE_KO.get(st, ""))
-            cls = ' class="live"' if st == "in" else ""
-            trs.append(
-                f"<tr><td>{_e(m.get('match_dt_kst'))}</td><td>{_e(m.get('home'))}</td>"
-                f'<td class="num">{score_cell}</td><td>{_e(m.get("away"))}</td><td{cls}>{badge}</td></tr>'
-            )
-        blocks.append(
-            f"<h2>{_e(name)}</h2><div class='tbl-scroll'><table><thead><tr><th>시간(KST)</th><th>홈</th><th class=\"num\">스코어</th>"
-            f"<th>원정</th><th>상태</th></tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
-        )
     try:
         from app import sportiq_results_pages as rp
-        past = f'<p>지난 경기 결과: {rp.recent_links_html(7)}</p>'
+        past = f'<p class="ls-past">지난 경기 결과: {rp.recent_links_html(7)}</p>'
     except Exception:
         past = ""
-    intro = past + (
-        f'<p class="muted">{_e(now_kst)} 기준 · 오늘 경기 {len(matches)}개, 진행 중 {live_n}개. '
-        "축구·농구·야구·배구·하키·테니스 실시간 스코어를 리그별로 모았습니다.</p>"
+    top = (
+        f'<p class="ls-top"><span>{_e(now_kst)} 기준</span><span>오늘 경기 <b>{len(matches)}</b></span>'
+        f'<span class="lv">진행 중 <b>{live_n}</b></span><span>예정 <b>{pre_n}</b></span><span>종료 <b>{post_n}</b></span></p>'
     )
+    desc = (f'<p class="ls-desc">오늘 경기 {len(matches)}개, 진행 중 {live_n}개. 축구·농구·야구·배구·하키·테니스 실시간 스코어를 리그별로 모았습니다. '
+            "진행 중인 경기가 있는 리그부터, 국내 리그를 먼저 보여 줍니다. 경기를 누르면 자세한 기록을 볼 수 있습니다.</p>")
+    body = (f"<style>{_LS_CSS}</style><div class=\"ls\">" + top
+            + (f'<nav class="ls-jump" aria-label="리그 바로가기">{"".join(jump)}</nav>' if jump else "")
+            + "".join(blocks) + desc + past + "</div>")
     return _page(
         "/livescore",
         "라이브스코어 · 오늘 실시간 스포츠 스코어 | SportIQ",
         "오늘 축구·농구·야구·배구·하키·테니스 경기의 실시간 스코어와 경기 상태를 리그별로 확인하세요. 진행 중인 경기를 먼저 보여 줍니다.",
         "오늘 라이브스코어 · 실시간 스포츠 스코어",
-        intro + "".join(blocks) + _sister_note(),
+        body + _sister_note(),
         ld={"@context": "https://schema.org", "@type": "CollectionPage", "name": "라이브스코어 · 오늘 실시간 스포츠 스코어 | SportIQ", "url": f"{SITE}/livescore", "inLanguage": "ko-KR"},
     )
 
