@@ -197,6 +197,9 @@
     #sqMobileBoard .mb-tm b { font-family: var(--mb-num); font-stretch: condensed; font-size: 20px; font-weight: 700; min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
     #sqMobileBoard .mb-tm.lost span { color: var(--mb-stand); font-weight: 500; }
     #sqMobileBoard .mb-tm.lost b { color: #6c7d96; font-weight: 600; }
+    /* 진행 중: 앞서는 팀 점수는 노란색, 뒤진 팀 점수는 흐리게(동점이면 둘 다 흰색). */
+    #sqMobileBoard .mb-tm.lead b, #sqMobileBoard .mb-clock .w { color: var(--mb-amber); }
+    #sqMobileBoard .mb-tm.trail b, #sqMobileBoard .mb-clock .l { color: #6c7d96; }
     #sqMobileBoard .mb-empty { margin: 6px 18px 0; font-size: 13.5px; color: var(--mb-stand); }
     #sqMobileBoard .mb-all { display: flex; align-items: center; justify-content: center; margin: 18px 12px 6px; min-height: 46px; width: calc(100% - 24px); border-radius: 6px; border: 1px solid rgba(76,141,255,.5); background: transparent; color: var(--mb-blue); font-weight: 700; font-size: 14px; cursor: pointer; }
     #sqMobileBoard :focus-visible { outline: 2px solid var(--mb-blue); outline-offset: 2px; }
@@ -238,8 +241,9 @@
         : '<div class="mb-t done">종료</div>';
       function side(name, logo, mine, theirs) {
         var lost = st === "post" && mine < theirs;
+        var live = st === "in" && it.score_available !== false;
         var score = st === "pre" || it.score_available === false ? "" : '<b class="mb-num">' + mine + "</b>";
-        return '<div class="mb-tm' + (lost ? " lost" : "") + '">' + crest(logo, name) + "<span>" + esc(name) + "</span>" + score + "</div>";
+        return '<div class="mb-tm' + (lost ? " lost" : "") + (live && mine > theirs ? " lead" : "") + (live && mine < theirs ? " trail" : "") + '">' + crest(logo, name) + "<span>" + esc(name) + "</span>" + score + "</div>";
       }
       return '<div class="mb-row">' + t + '<div class="mb-teams">' + side(it.home, it.home_logo, hs, as) + side(it.away, it.away_logo, as, hs) + "</div></div>";
     }
@@ -260,7 +264,10 @@
       var clock = live && it.score_available === false
         ? '<div class="mb-clock live mb-num">–<small>점수 미제공</small></div>'
         : live
-        ? '<div class="mb-clock live mb-num">' + (Number(it.home_score) || 0) + ":" + (Number(it.away_score) || 0) + "<small>" + esc(String(it.status_badge || "진행 중").replace(/^LIVE\s*/, "")) + "</small></div>"
+        ? '<div class="mb-clock live mb-num">' + (function (h, a) {
+            var c = function (x, y) { return x > y ? ' class="w"' : (x < y ? ' class="l"' : ""); };
+            return "<span" + c(h, a) + ">" + h + "</span>:<span" + c(a, h) + ">" + a + "</span>";
+          })(Number(it.home_score) || 0, Number(it.away_score) || 0) + "<small>" + esc(String(it.status_badge || "진행 중").replace(/^LIVE\s*/, "")) + "</small></div>"
         : '<div class="mb-clock mb-num">' + esc(hhmm(it)) + "</div>";
       return '<section class="mb-board" aria-label="오늘의 빅매치"><div class="mb-round">' + esc(leagueName(it)) + (it.venue ? " · " + esc(it.venue) : "") + "</div>" +
         '<div class="mb-face"><div class="mb-side">' + crest(it.home_logo, it.home, true) + esc(it.home) + "</div>" + clock +
@@ -3443,6 +3450,14 @@ function toggleFavMatch(key) {
   if (typeof window.renderMatches === 'function') window.renderMatches();
 }
 
+// 앞서는 쪽 점수는 초록, 뒤진 쪽은 회색, 동점·점수 없음은 흰색. (예전엔 홈 초록·원정 빨강 고정이라 누가 이기는지 안 보였다.)
+function proScoreCls(mine, theirs) {
+  if (mine == null || theirs == null || mine === '' || theirs === '') return 'text-white';
+  var a = Number(mine), b = Number(theirs);
+  if (isNaN(a) || isNaN(b) || a === b) return 'text-white';
+  return a > b ? 'text-emerald-400' : 'text-slate-500';
+}
+
 function loadProLiveTicker() {
   fetch('/api/pro-lab/live-ticker').then(function(r){ return r.json(); }).then(function(data) {
     proTickerItems = data.items || [];
@@ -3457,7 +3472,7 @@ function loadProLiveTicker() {
       var h = Math.round(it.ai_home_pct || 40), d = Math.round(it.ai_draw_pct || 20), a = Math.max(0, 100 - h - d);
       return '<div onmouseenter="showProQuickStat(' + idx + ', event)" onmouseleave="hideProQuickStat()" onclick="showProQuickStat(' + idx + ', event)" class="shrink-0 cursor-pointer rounded-xl border border-slate-800 bg-slate-900/90 hover:border-emerald-500/50 px-2.5 py-1.5 min-w-[205px] space-y-1">' +
         '<div class="flex items-center justify-between gap-2 text-[10px]"><span class="text-cyan-300 font-bold">' + escHtml(it.league || '') + '</span>' + liveTag + '</div>' + dtBadge +
-        '<div class="flex items-center justify-between text-xs font-bold text-white"><span>' + escHtml(it.home || '') + ' <b class="text-emerald-400">' + (it.home_score != null ? escHtml(String(it.home_score)) : '-') + '</b></span><span class="text-slate-500 mx-1">:</span><span><b class="text-rose-400">' + (it.away_score != null ? escHtml(String(it.away_score)) : '-') + '</b> ' + escHtml(it.away || '') + '</span></div>' +
+        '<div class="flex items-center justify-between text-xs font-bold text-white"><span>' + escHtml(it.home || '') + ' <b class="' + proScoreCls(it.home_score, it.away_score) + '">' + (it.home_score != null ? escHtml(String(it.home_score)) : '-') + '</b></span><span class="text-slate-500 mx-1">:</span><span><b class="' + proScoreCls(it.away_score, it.home_score) + '">' + (it.away_score != null ? escHtml(String(it.away_score)) : '-') + '</b> ' + escHtml(it.away || '') + '</span></div>' +
         (it.is_sample ? '' : '<div class="h-1 w-full rounded-full overflow-hidden flex bg-slate-800"><div style="width:' + h + '%" class="bg-emerald-500"></div><div style="width:' + d + '%" class="bg-slate-500"></div><div style="width:' + a + '%" class="bg-rose-500"></div></div>') +
         (it.is_sample ? '</div>' : '<div class="text-[10px] text-slate-400 flex justify-between"><span>AI ' + h + '/' + d + '/' + a + '%</span>' + badge + '</div></div>');
     }).join('');
