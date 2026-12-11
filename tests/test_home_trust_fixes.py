@@ -1496,5 +1496,24 @@ class PicksDomesticFirstTests(unittest.TestCase):
         self.assertNotIn("구글 토론 포럼", _read("sportiq_quick_picks.py"))
 
 
+class ALeagueNamesTests(unittest.TestCase):
+    """A-League Newcastle Jets is not the EPL club; Sydney clubs in Korean."""
+
+    def test_newcastle_jets_full_name_wins(self):
+        side = {"team": {"shortDisplayName": "Newcastle", "displayName": "Newcastle Jets", "name": "Newcastle Jets", "location": "Newcastle"}}
+        raw = lr._espn_side_name_v4666(side, "soccer")
+        self.assertEqual(raw, "Newcastle Jets")
+        self.assertEqual(lr._localize_team_ko_v37(raw, "soccer", ""), "뉴캐슬 제츠")
+
+    def test_epl_newcastle_unchanged(self):
+        side = {"team": {"shortDisplayName": "Newcastle", "displayName": "Newcastle United", "name": "Newcastle", "location": "Newcastle"}}
+        raw = lr._espn_side_name_v4666(side, "soccer")
+        self.assertEqual(lr._localize_team_ko_v37(raw, "soccer", "EPL"), "뉴캐슬 유나이티드")
+
+    def test_sydney_clubs(self):
+        self.assertEqual(lr._localize_team_ko_v37("Sydney FC", "soccer", ""), "시드니 FC")
+        self.assertEqual(lr._localize_team_ko_v37("Western Sydney Wanderers", "soccer", ""), "웨스턴 시드니 원더러스")
+
+
 if __name__ == "__main__":
     unittest.main()

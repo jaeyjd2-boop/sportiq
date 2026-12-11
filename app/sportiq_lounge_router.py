@@ -24868,7 +24868,16 @@ def _espn_side_name_v4666(side: Dict[str, Any], sport: str = "") -> str:
     ath = side.get("athlete") or {}
     short_nm = str(tm.get("shortDisplayName") or "").strip()
     full_nm = str(tm.get("displayName") or "").strip()
-    if short_nm and full_nm and short_nm.lower() in _KO_AMBIGUOUS_SHORT_NAMES_V4668:
+    full_exact = False
+    if sport == "soccer" and full_nm:
+        # A full name with its own exact Korean entry beats the short one: ESPN's "Newcastle" for
+        # Newcastle Jets would otherwise hit the EPL club (12-11).
+        try:
+            from app.sportiq_team_names_ko import SOCCER_KO as _SK
+            full_exact = full_nm.lower() in _SK
+        except Exception:
+            full_exact = False
+    if short_nm and full_nm and (full_exact or short_nm.lower() in _KO_AMBIGUOUS_SHORT_NAMES_V4668):
         cands = [full_nm, short_nm, tm.get("name"), tm.get("location"), ath.get("shortName"), ath.get("displayName")]
     else:
         cands = [short_nm, full_nm, tm.get("name"), tm.get("location"), ath.get("shortName"), ath.get("displayName")]
