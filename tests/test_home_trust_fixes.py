@@ -1545,5 +1545,28 @@ class AnalysisDuplicateResultsTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in dedupe_results(rows, 2)], [207627, 118637])
 
 
+class KrScoreboardLateCopyTests(unittest.TestCase):
+    """The next day's scoreboard repeated finished K League games under its own date (11-28..12-06)."""
+
+    def _item(self, day, hs=2, as_=4):
+        return {"league_code": "KLEAGUE", "home": "포항 스틸러스", "away": "광주 FC", "state": "post",
+                "home_score": hs, "away_score": as_, "match_dt_full_kst": f"{day} (토) 16:30 KST"}
+
+    def test_late_copy_dropped_real_rematch_kept(self):
+        from app.providers import kr_scoreboard as kr
+        real = kr.normalize(self._item("2026.11.28"))[1]
+        copy = kr.normalize(self._item("2026.11.29"))[1]
+        other = kr.normalize(self._item("2026.11.29", 1, 1))[1]
+        self.assertNotEqual(real["fixture"]["id"], copy["fixture"]["id"])
+        kept = kr.drop_late_copies([copy, real, other])
+        self.assertEqual([f["fixture"]["id"] for f in kept], [real["fixture"]["id"], other["fixture"]["id"]])
+
+    def test_scheduled_games_untouched(self):
+        from app.providers import kr_scoreboard as kr
+        a = kr.normalize(dict(self._item("2026.12.12"), state="pre"))[1]
+        b = kr.normalize(dict(self._item("2026.12.13"), state="pre"))[1]
+        self.assertEqual(len(kr.drop_late_copies([a, b])), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
