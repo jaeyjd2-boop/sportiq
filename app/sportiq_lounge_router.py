@@ -22779,7 +22779,12 @@ def _latch_key_v4717(x: Dict[str, Any]) -> str:
     return "|".join(str(x.get(k) or "") for k in ("league_code", "home", "away", "match_dt_kst"))
 
 
+_STATE_RANK_V4717 = {"pre": 0, "in": 1, "post": 2}
+
+
 def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float] = None) -> int:
+    """Never step a game backwards (종료 -> LIVE, LIVE -> 예정) while its score is unchanged.
+    Latch value: (seen_at, score, state, status_badge)."""
     now_m = time.monotonic() if now_m is None else now_m
     held = 0
     with _FINAL_LATCH_LOCK_V4717:
@@ -22789,19 +22794,22 @@ def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float]
             if not isinstance(it, dict):
                 continue
             st = str(it.get("state") or "")
+            rank = _STATE_RANK_V4717.get(st)
+            if rank is None:
+                continue
             key = _latch_key_v4717(it)
             score = f"{it.get('home_score')}:{it.get('away_score')}"
-            if st == "post":
-                prev = _FINAL_LATCH_V4717.get(key)
-                _FINAL_LATCH_V4717[key] = (prev[0] if prev and prev[1] == score else now_m, score, str(it.get("status_badge") or "종료"))
-            elif st == "in":
-                prev = _FINAL_LATCH_V4717.get(key)
-                if prev and prev[1] == score:
-                    it["state"] = "post"
-                    it["status_badge"] = prev[2] or "종료"
-                    held += 1
-                elif prev:
-                    _FINAL_LATCH_V4717.pop(key, None)
+            prev = _FINAL_LATCH_V4717.get(key)
+            if prev and prev[1] == score and _STATE_RANK_V4717.get(prev[2], 0) > rank:
+                it["state"] = prev[2]
+                it["status_badge"] = prev[3] or ("종료" if prev[2] == "post" else it.get("status_badge"))
+                held += 1
+                continue
+            if rank >= 1:
+                keep_ts = prev and prev[1] == score and prev[2] == st
+                _FINAL_LATCH_V4717[key] = (prev[0] if keep_ts else now_m, score, st, str(it.get("status_badge") or ""))
+            elif prev:
+                _FINAL_LATCH_V4717.pop(key, None)
     return held
 
 
@@ -33883,6 +33891,9 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         deduped = _with_espn_supplement_v50(deduped, off_i)
         now_k_fin = datetime.now(KST)
         _reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)
+        if off_i == 0:
+            # Last step before the cached response: the ESPN re-probe above can step a game back too.
+            _apply_final_latch_v4717(deduped)
         _attach_kr_team_logos_v116(deduped)
         _relabel_international_kbl_games_v121(deduped)
         deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st_v53))
