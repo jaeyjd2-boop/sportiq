@@ -1515,5 +1515,18 @@ class ALeagueNamesTests(unittest.TestCase):
         self.assertEqual(lr._localize_team_ko_v37("Western Sydney Wanderers", "soccer", ""), "웨스턴 시드니 원더러스")
 
 
+class SecondTierSoccerNamesTests(unittest.TestCase):
+    """12-11 scoreboard: 2. Bundesliga, Ligue 2, Eerste Divisie, Saudi clubs in Korean; Al Ahli stays English."""
+
+    def test_names(self):
+        cases = {"Bielefeld": "아르미니아 빌레펠트", "Hertha": "헤르타 베를린", "Guingamp": "갱강", "NAC Breda": "NAC 브레다",
+                 "St. Étienne": "생테티엔", "Al Hilal": "알힐랄", "CC Mariners": "센트럴코스트 매리너스", "Colo Colo": "콜로콜로"}
+        for en, ko in cases.items():
+            self.assertEqual(lr._localize_team_ko_v37(en, "soccer", ""), ko, en)
+        from app.sportiq_team_names_ko import SOCCER_KO
+        self.assertNotIn("al ahli", SOCCER_KO)
+        self.assertNotIn("red star", SOCCER_KO)
+
+
 if __name__ == "__main__":
     unittest.main()
