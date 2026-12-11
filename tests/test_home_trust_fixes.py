@@ -1469,5 +1469,32 @@ class HomeLiveClockKoTests(unittest.TestCase):
             self.assertNotIn(".replace(/^LIVE\\s*/, \"\")) + \"</small>", src)
 
 
+class PicksDomesticFirstTests(unittest.TestCase):
+    """/picks: tonight's KBL·WKBL·V-리그 cards and chips before A-League/Czech games; WKBL says WKBL."""
+
+    def test_priority_order(self):
+        from app import sportiq_quick_picks as qp
+        self.assertEqual([qp._pick_priority(x) for x in ("KBL", "VLEAGUE", "NBA", None)], [0, 0, 1, 2])
+
+    def test_cards_sorted_and_wkbl_label(self):
+        from unittest import mock
+        from app import sportiq_quick_picks as qp
+        from app import sportiq_sister_links as sl
+        overseas = [{"sport": "football", "league": "해외축구", "home": f"H{i}", "away": f"A{i}", "kickoff": "", "pick_league": None,
+                     "match_label": f"H{i} vs A{i}", "links": {}} for i in range(8)]
+        wkbl = {"sport": "basketball", "league": "WKBL", "home": "삼성생명", "away": "KB스타즈", "kickoff": "", "pick_league": "KBL",
+                "match_label": "삼성생명 vs KB스타즈", "links": {}}
+        with mock.patch.object(sl, "upcoming_match_cards", return_value=[]), \
+             mock.patch.object(sl, "supplement_upcoming_match_cards", return_value=overseas + [wkbl]), \
+             mock.patch.object(qp, "_active_pick_counts_for_cards", return_value=[]):
+            html = qp._match_cards_html(hub_pool=[])
+        self.assertIn("삼성생명", html)
+        self.assertIn("<span>WKBL</span>", html)
+        self.assertLess(html.index("삼성생명"), html.index(">H0 <"))
+        src = _read("sportiq_sister_links.py")
+        self.assertIn('lg_disp = "WKBL"', src)
+        self.assertNotIn("구글 토론 포럼", _read("sportiq_quick_picks.py"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -183,7 +183,8 @@ class PageTests(unittest.TestCase):
         ]}
         with patch.object(sl, "upcoming_match_cards", return_value=cards),              patch("app.sportiq_datacenter.get_live_scores", return_value=live):
             chips = qp._today_match_chips()
-        self.assertEqual(chips, [("LALIGA", "레알 베티스 vs 라요 바예카노"), ("VLEAGUE", "흥국생명 vs 현대건설")])
+        # Domestic games first (12-11), then the rest in source order.
+        self.assertEqual(chips, [("VLEAGUE", "흥국생명 vs 현대건설"), ("LALIGA", "레알 베티스 vs 라요 바예카노")])
 
     def test_chips_fall_back_when_nothing_is_found(self):
         with patch.object(sl, "upcoming_match_cards", side_effect=RuntimeError("x")),              patch("app.sportiq_datacenter.get_live_scores", side_effect=RuntimeError("y")):

@@ -499,6 +499,8 @@ def supplement_upcoming_match_cards(
         seen.add((pk[1], pk[0]))
         sp_db = "football" if (sport or "").lower() == "soccer" else (sport or "football").lower()
         lg_disp = _LEAGUE_KO.get(pick_lg or "", "") or league_ko(sp_db, lg_raw) or (lg_raw or "스포츠")
+        if (lg_raw or "").strip().upper() == "WKBL":
+            lg_disp = "WKBL"  # /picks files WKBL under KBL, but the card must say which league it is
         cards.append({
             "id": None,
             "match_key": match_key,
