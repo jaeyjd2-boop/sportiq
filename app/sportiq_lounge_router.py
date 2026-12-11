@@ -22560,8 +22560,30 @@ def _parse_kovo_game_schedule_v4710(payload: Any) -> Dict[str, List[Dict[str, An
         out[cu].append({
             "date": ymd, "time": str(it.get("gstime") or "")[:5], "home": home, "away": away,
             "hs": hs, "as": as_, "venue": str(it.get("place") or "").strip(),
+            "home_full": str(it.get("hname") or "").strip(), "away_full": str(it.get("aname") or "").strip(),
+            "tv": _kovo_tv_labels_v4710(it.get("gtv")),
         })
     return out
+
+
+# KOVO's gtv field ("NAVER,SOOP,KBSN Sports") names each match's official channels. Unknown names pass through.
+_KOVO_TV_NAMES_V4710 = {
+    "NAVER": "네이버 스포츠", "SOOP": "SOOP", "KBSN SPORTS": "KBS N SPORTS", "SBS SPORTS": "SBS Sports",
+    "KBS": "KBS", "MBC SPORTS+": "MBC SPORTS+", "SPOTV": "SPOTV", "TVING": "티빙",
+}
+
+
+def _kovo_tv_labels_v4710(raw: Any) -> List[str]:
+    out: List[str] = []
+    for part in str(raw or "").split(","):
+        name = part.strip()
+        if not name:
+            continue
+        label = _KOVO_TV_NAMES_V4710.get(name.upper(), name)
+        if label not in out:
+            out.append(label)
+    # TV channels first, then the online ones every match has.
+    return sorted(out, key=lambda x: x in ("네이버 스포츠", "SOOP"))
 
 
 def _fetch_kovo_official_schedule_v4710() -> Dict[str, List[Dict[str, Any]]]:
@@ -22712,6 +22734,27 @@ def _fetch_official_kr_schedule_v4710(cu: str) -> Tuple[Optional[List[Dict[str, 
             return [dict(x) for x in both[cu]], src_map[cu]
     _KR_SCHED_FAIL_AT_V4710[fam] = now_m
     return None, ""
+
+
+@router.get("/v1/broadcasts/vleague")
+def vleague_broadcasts_v4710(date: str = "") -> Dict[str, Any]:
+    """Official per-match channels for V-League games on one KST date (YYYY-MM-DD), from KOVO's schedule.
+    Used by gyeonggipan.com match pages. Empty list when KOVO can't be reached."""
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date or ""):
+        return {"date": date, "games": [], "source": ""}
+    games: List[Dict[str, Any]] = []
+    src = ""
+    for cu in ("VLEAGUE_M", "VLEAGUE_W"):
+        rows, src_cu = _fetch_official_kr_schedule_v4710(cu)
+        src = src or src_cu
+        for g in rows or []:
+            if g.get("date") != date:
+                continue
+            games.append({
+                "league": cu, "time": g.get("time") or "", "home": g.get("home_full") or g.get("home") or "",
+                "away": g.get("away_full") or g.get("away") or "", "venue": g.get("venue") or "", "tv": list(g.get("tv") or []),
+            })
+    return {"date": date, "games": games, "source": src}
 
 
 def _build_domestic_bball_standings_v341(code: str, home_q: str = "", away_q: str = "") -> Dict[str, Any]:
