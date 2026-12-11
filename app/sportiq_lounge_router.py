@@ -22757,6 +22757,25 @@ def vleague_broadcasts_v4710(date: str = "") -> Dict[str, Any]:
     return {"date": date, "games": games, "source": src}
 
 
+# Scoreboard order: state, kickoff, then fixed tie-breakers. Without them, games with the same
+# kickoff (four domestic games at 19:00) swapped places on every refresh, depending on which
+# source answered first.
+_SB_LEAGUE_ORDER_V4717 = {"KLEAGUE": 0, "KLEAGUE2": 1, "KBO": 2, "KBL": 3, "WKBL": 4, "VLEAGUE_M": 5, "VLEAGUE_W": 6}
+
+
+def _sb_sort_key_v4717(x: Dict[str, Any], state_order: Optional[Dict[str, int]] = None) -> Tuple[Any, ...]:
+    so = state_order or {"in": 0, "pre": 1, "post": 2}
+    lg = str(x.get("league_code") or x.get("league") or "").upper()
+    return (
+        so.get(str(x.get("state") or ""), 3),
+        str(x.get("match_dt_kst") or ""),
+        _SB_LEAGUE_ORDER_V4717.get(lg, 50),
+        lg,
+        str(x.get("home") or ""),
+        str(x.get("id") or ""),
+    )
+
+
 def _build_domestic_bball_standings_v341(code: str, home_q: str = "", away_q: str = "") -> Dict[str, Any]:
     cu = _normalize_dom_lg_code_v4624(code)
     is_vb = cu in ("VLEAGUE_M", "VLEAGUE_W")
@@ -23622,7 +23641,7 @@ def api_member_scoreboard_v30(date_offset: int = 0):
     if callable(_rec_dom_fn):
         raw_items = _rec_dom_fn(raw_items, target_k)
     _ord_sb = {"in": 0, "pre": 1, "post": 2}
-    raw_items.sort(key=lambda x: (_ord_sb.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+    raw_items.sort(key=lambda x: _sb_sort_key_v4717(x, _ord_sb))
 
     return {
         "ok": True,
@@ -32659,7 +32678,7 @@ def _collect_realtime_all_sports_v4616(target_k: datetime, date_offset: int) -> 
         _LAST_SOURCE_DIAG_V4617["vleague_live_upgraded"] = upgraded_vb
         if upgraded_vb > 0:
             ord_st = {"in": 0, "pre": 1, "post": 2}
-            deduped.sort(key=lambda x: (ord_st.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+            deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st))
     with _RT_V4616_LOCK:
         _RT_V4616_CACHE[ck] = (time.monotonic(), [dict(x) for x in deduped])
     return deduped
@@ -32765,7 +32784,7 @@ def _merge_and_filter_official_matches_v4616(
 
     out = [by_canon[k] for k in order_keys]
     ord_st = {"in": 0, "pre": 1, "post": 2}
-    out.sort(key=lambda x: (ord_st.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+    out.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st))
     return out
 
 
@@ -33813,7 +33832,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         except Exception:
             pass
         ord_st_v53 = {"in": 0, "pre": 1, "post": 2}
-        deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+        deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st_v53))
         for _d_clean in deduped:
             _d_clean["_localized_ko_v53"] = True
         # ESPN sports this collector lacks (NFL/MLB/UFC/tennis/F1), same source as /api/datacenter/live-scores.
@@ -33822,7 +33841,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         _reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)
         _attach_kr_team_logos_v116(deduped)
         _relabel_international_kbl_games_v121(deduped)
-        deduped.sort(key=lambda x: (ord_st_v53.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+        deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st_v53))
 
         wd_fin = ["월", "화", "수", "목", "금", "토", "일"]
         sb_payload_fin = {
@@ -33921,7 +33940,7 @@ def _fast_api_member_scoreboard_v4648(date_offset: int = 0) -> Dict[str, Any]:
             target_k,
         )
         ord_sb = {"in": 0, "pre": 1, "post": 2}
-        raw_items.sort(key=lambda x: (ord_sb.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+        raw_items.sort(key=lambda x: _sb_sort_key_v4717(x, ord_sb))
     return {
         "ok": True,
         "date_offset": off_i,
@@ -34197,7 +34216,7 @@ def _with_espn_supplement_v50(items: List[Dict[str, Any]], off_i: int) -> List[D
         it["_localized_ko_v53"] = True
         out.append(it)
     ord_sb = {"in": 0, "pre": 1, "post": 2}
-    out.sort(key=lambda x: (ord_sb.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+    out.sort(key=lambda x: _sb_sort_key_v4717(x, ord_sb))
     return out
 
 
@@ -34810,7 +34829,7 @@ def _try_ram_fast_scoreboard_v4652(off_i: int) -> Optional[Dict[str, Any]]:
         target_k,
     )
     ord_sb = {"in": 0, "pre": 1, "post": 2}
-    raw_items.sort(key=lambda x: (ord_sb.get(str(x.get("state") or ""), 3), str(x.get("match_dt_kst") or "")))
+    raw_items.sort(key=lambda x: _sb_sort_key_v4717(x, ord_sb))
     return {
         "ok": True,
         "date_offset": off_i,

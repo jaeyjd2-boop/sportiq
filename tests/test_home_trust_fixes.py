@@ -1241,5 +1241,27 @@ class BriefVoteNoInventedCountTests(unittest.TestCase):
         self.assertIn("if(!none)syncCardGauge(card,st.agree_pct);", js)
 
 
+class ScoreboardStableOrderTests(unittest.TestCase):
+    """Games with the same state and kickoff keep one order, whatever order the sources answer in."""
+
+    def test_same_kickoff_order_is_fixed(self):
+        base = {"state": "pre", "match_dt_kst": "12.11 (금) 19:00"}
+        games = [
+            dict(base, id="w", league_code="WKBL", home="삼성생명"),
+            dict(base, id="v", league_code="VLEAGUE_M", home="KB손해보험"),
+            dict(base, id="k", league_code="KBL", home="서울 SK"),
+            dict(base, id="f", league_code="VLEAGUE_W", home="흥국생명"),
+            {"state": "in", "match_dt_kst": "12.11 (금) 09:00", "id": "n", "league_code": "NBA", "home": "샬럿"},
+        ]
+        a = sorted(games, key=lr._sb_sort_key_v4717)
+        b = sorted(list(reversed(games)), key=lr._sb_sort_key_v4717)
+        self.assertEqual([g["id"] for g in a], [g["id"] for g in b])
+        self.assertEqual([g["id"] for g in a], ["n", "k", "w", "v", "f"])
+
+    def test_no_unstable_sort_left(self):
+        src = _read("sportiq_lounge_router.py")
+        self.assertNotIn('3), str(x.get("match_dt_kst") or "")))', src)
+
+
 if __name__ == "__main__":
     unittest.main()
