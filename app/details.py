@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from app.db import engine
 from app import team_elo
 from app.match_status import SOURCE_SQL, with_stale_flag
@@ -41,16 +41,32 @@ def analysis(match_id: int):
     with engine.connect() as c:
         m = c.execute(text("""SELECT m.id,s.code AS sport,m.home_team_id,m.away_team_id,m.start_time,m.status,m.status_detail,m.home_score,m.away_score,m.updated_at,""" + SOURCE_SQL + """ AS source,l.name AS league,l.logo_url AS league_logo_url,ht.name AS home_team,ht.logo_url AS home_team_logo_url,at.name AS away_team,at.logo_url AS away_team_logo_url FROM matches m JOIN sports s ON s.id=m.sport_id LEFT JOIN leagues l ON l.id=m.league_id LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE m.id=:id"""),{"id":match_id}).mappings().first()
         if not m: raise HTTPException(404,"match not found")
-        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id=:team OR m.away_team_id=:team) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 10""")
+        # A Korean club gets one team row per league code ("kr:KLEAGUE2:..." and "kr:KLEAGUE:..."), so
+        # 서울 이랜드 in the 12-09 promotion playoff (filed under K League 1) had none of its K League 2 games.
+        # Korean rows with the same name in the same sport are one club; their ids read as the match's id.
+        alias_sql = text("""SELECT t2.id FROM teams t1 JOIN teams t2 ON t2.sport_id=t1.sport_id AND t2.name=t1.name WHERE t1.id=:team AND t1.provider_team_id LIKE 'kr:%' AND t2.provider_team_id LIKE 'kr:%'""")
 
-        def _recent(team):
-            rows = [dict(x) for x in c.execute(recent_sql, {"team": team, "id": match_id}).mappings().all()]
+        def _ids(team):
+            return sorted({team, *(r[0] for r in c.execute(alias_sql, {"team": team}).all())})
+        home_ids = _ids(m["home_team_id"]) if m["home_team_id"] else []
+        away_ids = _ids(m["away_team_id"]) if m["away_team_id"] else []
+
+        def _as_match_ids(r):
+            if r.get("home_team_id") in home_ids: r["home_team_id"] = m["home_team_id"]
+            elif r.get("home_team_id") in away_ids: r["home_team_id"] = m["away_team_id"]
+            if r.get("away_team_id") in home_ids: r["away_team_id"] = m["home_team_id"]
+            elif r.get("away_team_id") in away_ids: r["away_team_id"] = m["away_team_id"]
+            return r
+        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id IN :teams OR m.away_team_id IN :teams) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 10""").bindparams(bindparam("teams", expanding=True))
+
+        def _recent(ids):
+            rows = [_as_match_ids(dict(x)) for x in c.execute(recent_sql, {"teams": ids, "id": match_id}).mappings().all()]
             return [{k: v for k, v in r.items() if k != "updated_at"} for r in dedupe_results(rows, 5)]
-        home = _recent(m["home_team_id"]) if m["home_team_id"] else []
-        away = _recent(m["away_team_id"]) if m["away_team_id"] else []
-        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id=:h AND m.away_team_id=:a) OR (m.home_team_id=:a AND m.away_team_id=:h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 20"""),{"h":m["home_team_id"],"a":m["away_team_id"],"id":match_id}).mappings().all() if m["home_team_id"] and m["away_team_id"] else []
+        home = _recent(home_ids) if home_ids else []
+        away = _recent(away_ids) if away_ids else []
+        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id IN :h AND m.away_team_id IN :a) OR (m.home_team_id IN :a AND m.away_team_id IN :h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 20""").bindparams(bindparam("h", expanding=True), bindparam("a", expanding=True)),{"h":home_ids,"a":away_ids,"id":match_id}).mappings().all() if home_ids and away_ids else []
         h2h = [{k: v for k, v in r.items() if k not in ("updated_at", "home_team_id", "away_team_id")}
-               for r in dedupe_results([dict(x) for x in h2h], 10)]
+               for r in dedupe_results([_as_match_ids(dict(x)) for x in h2h], 10)]
         stats = c.execute(text("SELECT t.name AS team,ts.statistics,ts.updated_at FROM match_team_stats ts JOIN teams t ON t.id=ts.team_id WHERE ts.match_id=:id"),{"id":match_id}).mappings().all()
         events = c.execute(text("SELECT event_type,event_time,player_name,detail FROM match_events WHERE match_id=:id ORDER BY id LIMIT 100"),{"id":match_id}).mappings().all()
     def form(rows, team):

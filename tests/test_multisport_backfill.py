@@ -185,6 +185,53 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(len(an["head_to_head"]), 2)
 
 
+    def test_korean_club_with_two_league_rows_is_one_team(self):
+        # 2026-12-11: 서울 이랜드 played K League 2 as "kr:KLEAGUE2:..." and the promotion playoff (filed
+        # under K League 1) as "kr:KLEAGUE:...", so the playoff page showed one game instead of all of them.
+        def kr(i, code, league, when, home, away, hs=None, as_=None, status="FT"):
+            return {"fixture": {"id": f"kr:{i}", "date": when, "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": f"kr:{code}", "name": league}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": f"kr:{code}:{home}", "name": home}, "away": {"id": f"kr:{code}:{away}", "name": away}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([
+            kr(1, "KLEAGUE2", "K League 2", "2026-11-28T05:00:00Z", "경남 FC", "서울 이랜드", 0, 2),
+            kr(2, "KLEAGUE2", "K League 2", "2026-12-05T07:30:00Z", "서울 이랜드", "대구 FC", 0, 2),
+            kr(3, "KLEAGUE", "K League 1", "2026-12-05T05:00:00Z", "FC 안양", "광주 FC", 1, 0),
+            kr(4, "KLEAGUE", "K League 1", "2026-12-09T10:00:00Z", "서울 이랜드", "광주 FC", 1, 1),
+            kr(5, "KLEAGUE", "K League 1", "2026-12-12T05:00:00Z", "광주 FC", "서울 이랜드", status="NS"),
+        ])
+        with self.eng.connect() as c:
+            mid = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:5'")).scalar()
+        app = FastAPI()
+        app.include_router(details.router)
+        an = TestClient(app).get(f"/v1/matches/{mid}/analysis").json()
+        away_id = an["match"]["away_team_id"]
+        rec = an["away"]["recent"]
+        self.assertEqual([str(r["start_time"])[:10] for r in rec], ["2026-12-09", "2026-12-05", "2026-11-28"])
+        self.assertTrue(all(away_id in (r["home_team_id"], r["away_team_id"]) for r in rec))  # read as one id
+        self.assertEqual(an["away"]["form"], {"played": 3, "wins": 1, "draws": 1, "losses": 1,
+                                              "goals_for": 3, "goals_against": 3, "points_per_game": 1.33})
+        self.assertEqual(len(an["home"]["recent"]), 2)
+        self.assertEqual(len(an["head_to_head"]), 1)
+
+    def test_same_name_outside_korea_stays_apart(self):
+        def fd(i, when, home, away, hs=None, as_=None, status="FT"):
+            return {"fixture": {"id": f"fd:{i}", "date": when, "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": f"fd:{i}", "name": "L"}, "country": {"name": "X"},
+                    "teams": {"home": {"id": f"fd:{home}{i}", "name": home}, "away": {"id": f"fd:{away}", "name": away}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([fd(1, "2026-11-01T15:00:00Z", "Nacional", "B", 1, 0),
+                                  fd(2, "2026-11-30T15:00:00Z", "Nacional", "B", status="NS")])
+        with self.eng.connect() as c:
+            mid = c.execute(text("SELECT id FROM matches WHERE provider_match_id='fd:2'")).scalar()
+        app = FastAPI()
+        app.include_router(details.router)
+        an = TestClient(app).get(f"/v1/matches/{mid}/analysis").json()
+        self.assertEqual(an["home"]["recent"], [])  # another club's "Nacional" row is not merged
+
+
 class WorkerTests(unittest.TestCase):
     def test_backfill_job_registered(self):
         from app import worker
