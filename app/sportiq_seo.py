@@ -211,7 +211,7 @@ _CSS = (
     "ul.grid{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}"
     "ul.grid a{display:block;padding:9px 14px;background:#22262e;border:1px solid #2c3038;border-radius:10px;color:#e6ecf5;text-decoration:none;font-weight:600}ul.grid a:hover{border-color:#539bf5;color:#fff}"
     ".st-tbl td:last-child,.st-tbl th:last-child{font-weight:800;color:#fff}"
-    "@media(max-width:600px){.st-tbl table{min-width:0}.st-tbl th,.st-tbl td{padding:6px 3px;font-size:.82rem}}"
+    "@media(max-width:600px){.tbl-scroll.st-tbl table{min-width:0}.tbl-scroll.st-tbl th,.tbl-scroll.st-tbl td{padding:6px 3px;font-size:.82rem}}"
     "@media(max-width:600px){th,td{padding:5px 4px;font-size:.85rem}}.tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px 0;border-radius:8px}.tbl-scroll table{min-width:520px;margin:0}@media(max-width:768px){input,select,textarea{font-size:16px!important}}"
     + _SUB_MOBILE_NAV_CSS
 )

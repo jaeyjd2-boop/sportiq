@@ -1445,5 +1445,14 @@ class DomesticStandingsPagesTests(unittest.TestCase):
             self.assertIn(f'href="/standings/{slug}"', html)
 
 
+class StandingsMobileWidthTests(unittest.TestCase):
+    """The mobile rule must beat '.tbl-scroll table{min-width:520px}' (same specificity, later in the CSS)."""
+
+    def test_mobile_rule_is_more_specific(self):
+        src = _read("sportiq_seo.py")
+        self.assertIn(".tbl-scroll.st-tbl table{min-width:0}", src)
+        self.assertNotIn("{.st-tbl table{min-width:0}", src)
+
+
 if __name__ == "__main__":
     unittest.main()
