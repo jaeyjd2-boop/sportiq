@@ -1327,5 +1327,19 @@ class ScoreLeaderHighlightTests(unittest.TestCase):
         self.assertNotIn('<b class="text-rose-400">\' + (it.away_score', src)
 
 
+class HomeResultsByLeagueTests(unittest.TestCase):
+    """Home 결과 box: every league gets its own heading (no '다른 리그' lump); draws are not shown as losses."""
+
+    def test_no_other_league_lump(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertNotIn("다른 리그</div>", src)
+        self.assertIn("resultLeagueName(rows[0])", src)
+
+    def test_draw_and_score_split(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("x > y ? 'w' : (x < y ? 'l' : 'd')", src)
+        self.assertIn('<span class="h2s"><i class="', src)
+
+
 if __name__ == "__main__":
     unittest.main()
