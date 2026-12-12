@@ -202,6 +202,36 @@ def late_copy_ids(conn, rows):
                     and timedelta(0) < t - _as_datetime(o["start_time"]) <= timedelta(hours=48)):
                 out[r["id"]] = o["id"]
                 break
+    out.update(ghost_ids(conn, rows))
+    return out
+
+
+def ghost_ids(conn, rows):
+    """{ghost id: real id} for games still 'not started' 6 h after kick-off while a finished game with one of
+    the same teams has the same kick-off: a team plays one game at a time, so the unplayed row is a
+    mis-named copy. 260398 (12-09) was the 서울 이랜드–광주 승강 PO 1st leg stored as 'FC 서울 vs 광주 FC'
+    and never updated; ZYNK listed it as a game that had not been played."""
+    from datetime import datetime, timedelta, timezone
+    from app.details import _as_datetime
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=6)
+    stale = [r for r in rows if r["status"] not in FINAL and r["_hid"] and r["_aid"]
+             and _as_datetime(r["start_time"]) < cutoff]
+    if not stale:
+        return {}
+    teams = sorted({r["_hid"] for r in stale} | {r["_aid"] for r in stale})
+    starts = [_as_datetime(r["start_time"]) for r in stale]
+    cands = conn.execute(text(
+        "SELECT id, home_team_id, away_team_id, start_time FROM matches WHERE status IN :final "
+        "AND (home_team_id IN :teams OR away_team_id IN :teams) AND start_time >= :lo AND start_time <= :hi"
+    ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
+        {"teams": teams, "final": list(FINAL), "lo": min(starts), "hi": max(starts)}).mappings().all()
+    out = {}
+    for r, t in zip(stale, starts):
+        for o in cands:
+            if (o["id"] != r["id"] and _as_datetime(o["start_time"]) == t
+                    and {o["home_team_id"], o["away_team_id"]} & {r["_hid"], r["_aid"]}):
+                out[r["id"]] = o["id"]
+                break
     return out
 
 
