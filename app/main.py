@@ -8,7 +8,7 @@ from app.sportiq_autonomous_sec import router as autonomous_router
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from app.config import settings
 from app.db import engine
 from app.details import POISSON_MODEL, router as details_router
@@ -173,6 +173,38 @@ def league_countries(sport: str = "football"):
     return {"items": [dict(r) for r in rows], "total": len(rows)}
 
 
+FINAL = ("FT", "AET", "PEN")
+
+
+def late_copy_ids(conn, rows):
+    """Ids of finished rows that repeat a game stored up to 48 h earlier (same teams and score).
+
+    The Korean scoreboard stored 15 K League results twice, the copy a day late (11-28..12-06),
+    and ZYNK listed both from here. #195 stops new copies; this hides the stored ones. The
+    copies are kept in the table; /v1/matches/{id} still answers for them."""
+    done = [r for r in rows if r["status"] in FINAL and r["_hid"] and r["_aid"] and r["home_score"] is not None]
+    if not done:
+        return set()
+    from datetime import timedelta
+    from app.details import _as_datetime
+    starts = [_as_datetime(r["start_time"]) for r in done]
+    teams = sorted({r["_hid"] for r in done})
+    cands = conn.execute(text(
+        "SELECT id, home_team_id, away_team_id, home_score, away_score, start_time FROM matches "
+        "WHERE home_team_id IN :teams AND status IN :final AND start_time >= :lo AND start_time < :hi"
+    ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
+        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(hours=48), "hi": max(starts)}).mappings().all()
+    out = set()
+    for r, t in zip(done, starts):
+        for o in cands:
+            if (o["id"] != r["id"] and (o["home_team_id"], o["away_team_id"], o["home_score"], o["away_score"])
+                    == (r["_hid"], r["_aid"], r["home_score"], r["away_score"])
+                    and timedelta(0) < t - _as_datetime(o["start_time"]) <= timedelta(hours=48)):
+                out.add(r["id"])
+                break
+    return out
+
+
 @app.get("/v1/matches")
 def matches(
     sport: str = "football",
@@ -210,7 +242,8 @@ def matches(
         "l.name AS league, l.country AS country, l.logo_url AS league_logo_url, "
         "ht.name AS home_team, ht.logo_url AS home_team_logo_url, at.name AS away_team, at.logo_url AS away_team_logo_url, "
         "m.start_time, m.status, m.status_detail, "
-        "m.home_score, m.away_score, m.updated_at, " + SOURCE_SQL + " AS source "
+        "m.home_score, m.away_score, m.updated_at, " + SOURCE_SQL + " AS source, "
+        "m.home_team_id AS _hid, m.away_team_id AS _aid "
     )
     with engine.connect() as c:
         total = c.execute(
@@ -226,8 +259,12 @@ def matches(
             ),
             params,
         ).mappings().all()
+        late = late_copy_ids(c, rows)
+    items = [with_stale_flag({k: v for k, v in row.items() if k not in ("_hid", "_aid")})
+             for row in rows if row["id"] not in late]
+    total -= len(late)
     return {
-        "items": [with_stale_flag(row) for row in rows],
+        "items": items,
         "total": total,
         "page": page,
         "limit": limit,
