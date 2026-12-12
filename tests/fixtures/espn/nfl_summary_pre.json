@@ -1,0 +1,552 @@
+{
+ "header": {
+  "week": 14,
+  "season": {
+   "year": 2026,
+   "type": 2
+  },
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "pre",
+      "name": "STATUS_SCHEDULED"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "team": {
+       "abbreviation": "JAX",
+       "displayName": "Jacksonville Jaguars"
+      },
+      "linescores": []
+     },
+     {
+      "homeAway": "away",
+      "team": {
+       "abbreviation": "PIT",
+       "displayName": "Pittsburgh Steelers"
+      },
+      "linescores": []
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "PIT"
+    },
+    "statistics": [
+     {
+      "name": "totalPointsPerGame",
+      "displayValue": "21.2"
+     },
+     {
+      "name": "yardsPerGame",
+      "displayValue": "330.8"
+     },
+     {
+      "name": "passingYardsPerGame",
+      "displayValue": "222.6"
+     },
+     {
+      "name": "rushingYardsPerGame",
+      "displayValue": "108.3"
+     },
+     {
+      "name": "totalPointsPerGameAllowed",
+      "displayValue": "18.0"
+     },
+     {
+      "name": "yardsPerGameAllowed",
+      "displayValue": "322.0"
+     },
+     {
+      "name": "passingYardsPerGameAllowed",
+      "displayValue": "241.1"
+     },
+     {
+      "name": "rushingYardsPerGameAllowed",
+      "displayValue": "80.9"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "JAX"
+    },
+    "statistics": [
+     {
+      "name": "totalPointsPerGame",
+      "displayValue": "27.8"
+     },
+     {
+      "name": "yardsPerGame",
+      "displayValue": "361.9"
+     },
+     {
+      "name": "passingYardsPerGame",
+      "displayValue": "250.0"
+     },
+     {
+      "name": "rushingYardsPerGame",
+      "displayValue": "111.9"
+     },
+     {
+      "name": "totalPointsPerGameAllowed",
+      "displayValue": "17.8"
+     },
+     {
+      "name": "yardsPerGameAllowed",
+      "displayValue": "325.4"
+     },
+     {
+      "name": "passingYardsPerGameAllowed",
+      "displayValue": "233.2"
+     },
+     {
+      "name": "rushingYardsPerGameAllowed",
+      "displayValue": "92.3"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "JAX"
+   },
+   "leaders": [
+    {
+     "name": "passingYards",
+     "leaders": [
+      {
+       "displayValue": "239/375, 2,992 YDS, 22 TD, 10 INT",
+       "athlete": {
+        "displayName": "Trevor Lawrence"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rushingYards",
+     "leaders": [
+      {
+       "displayValue": "158 CAR, 642 YDS, 5 TD",
+       "athlete": {
+        "displayName": "Bhayshul Tuten"
+       }
+      }
+     ]
+    },
+    {
+     "name": "receivingYards",
+     "leaders": [
+      {
+       "displayValue": "44 REC, 748 YDS, 6 TD",
+       "athlete": {
+        "displayName": "Parker Washington"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sacks",
+     "leaders": [
+      {
+       "displayValue": "4.5",
+       "athlete": {
+        "displayName": "Josh Hines-Allen"
+       }
+      }
+     ]
+    },
+    {
+     "name": "totalTackles",
+     "leaders": [
+      {
+       "displayValue": "91",
+       "athlete": {
+        "displayName": "Foyesade Oluokun"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "PIT"
+   },
+   "leaders": [
+    {
+     "name": "passingYards",
+     "leaders": [
+      {
+       "displayValue": "220/361, 2,241 YDS, 16 TD, 6 INT",
+       "athlete": {
+        "displayName": "Aaron Rodgers"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rushingYards",
+     "leaders": [
+      {
+       "displayValue": "173 CAR, 856 YDS, 2 TD",
+       "athlete": {
+        "displayName": "Jaylen Warren"
+       }
+      }
+     ]
+    },
+    {
+     "name": "receivingYards",
+     "leaders": [
+      {
+       "displayValue": "43 REC, 529 YDS, 3 TD",
+       "athlete": {
+        "displayName": "DK Metcalf"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sacks",
+     "leaders": [
+      {
+       "displayValue": "8.5",
+       "athlete": {
+        "displayName": "T.J. Watt"
+       }
+      }
+     ]
+    },
+    {
+     "name": "totalTackles",
+     "leaders": [
+      {
+       "displayValue": "111",
+       "athlete": {
+        "displayName": "Payton Wilson"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026 AFC North Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "Pittsburgh",
+       "link": "https://www.espn.com/nfl/team/_/name/pit/pittsburgh-steelers",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "4"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "216"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "254"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".667"
+        },
+        {
+         "name": "wins",
+         "displayValue": "8"
+        },
+        {
+         "name": "overall",
+         "displayValue": "8-4"
+        }
+       ]
+      },
+      {
+       "team": "Cincinnati",
+       "link": "https://www.espn.com/nfl/team/_/name/cin/cincinnati-bengals",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "4"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "251"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "327"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".667"
+        },
+        {
+         "name": "wins",
+         "displayValue": "8"
+        },
+        {
+         "name": "overall",
+         "displayValue": "8-4"
+        }
+       ]
+      },
+      {
+       "team": "Cleveland",
+       "link": "https://www.espn.com/nfl/team/_/name/cle/cleveland-browns",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "5"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "246"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "228"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".583"
+        },
+        {
+         "name": "wins",
+         "displayValue": "7"
+        },
+        {
+         "name": "overall",
+         "displayValue": "7-5"
+        }
+       ]
+      },
+      {
+       "team": "Baltimore",
+       "link": "https://www.espn.com/nfl/team/_/name/bal/baltimore-ravens",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "320"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "265"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".333"
+        },
+        {
+         "name": "wins",
+         "displayValue": "4"
+        },
+        {
+         "name": "overall",
+         "displayValue": "4-8"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "header": "2026 AFC South Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "Jacksonville",
+       "link": "https://www.espn.com/nfl/team/_/name/jax/jacksonville-jaguars",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "4"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "214"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "333"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".667"
+        },
+        {
+         "name": "wins",
+         "displayValue": "8"
+        },
+        {
+         "name": "overall",
+         "displayValue": "8-4"
+        }
+       ]
+      },
+      {
+       "team": "Houston",
+       "link": "https://www.espn.com/nfl/team/_/name/hou/houston-texans",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "7"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "258"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "295"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".417"
+        },
+        {
+         "name": "wins",
+         "displayValue": "5"
+        },
+        {
+         "name": "overall",
+         "displayValue": "5-7"
+        }
+       ]
+      },
+      {
+       "team": "Indianapolis",
+       "link": "https://www.espn.com/nfl/team/_/name/ind/indianapolis-colts",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "9"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "331"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "241"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".250"
+        },
+        {
+         "name": "wins",
+         "displayValue": "3"
+        },
+        {
+         "name": "overall",
+         "displayValue": "3-9"
+        }
+       ]
+      },
+      {
+       "team": "Tennessee",
+       "link": "https://www.espn.com/nfl/team/_/name/ten/tennessee-titans",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "10"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "347"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "244"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".167"
+        },
+        {
+         "name": "wins",
+         "displayValue": "2"
+        },
+        {
+         "name": "overall",
+         "displayValue": "2-10"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "SEA -3.5"
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -3.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "60"
+  }
+ }
+}
