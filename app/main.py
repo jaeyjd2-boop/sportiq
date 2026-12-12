@@ -184,7 +184,7 @@ def late_copy_ids(conn, rows):
     copies are kept in the table; /v1/matches/{id} still answers for them."""
     done = [r for r in rows if r["status"] in FINAL and r["_hid"] and r["_aid"] and r["home_score"] is not None]
     if not done:
-        return {}
+        return ghost_ids(conn, rows)
     from datetime import timedelta
     from app.details import _as_datetime
     starts = [_as_datetime(r["start_time"]) for r in done]
@@ -200,6 +200,39 @@ def late_copy_ids(conn, rows):
             if (o["id"] != r["id"] and (o["home_team_id"], o["away_team_id"], o["home_score"], o["away_score"])
                     == (r["_hid"], r["_aid"], r["home_score"], r["away_score"])
                     and timedelta(0) < t - _as_datetime(o["start_time"]) <= timedelta(hours=48)):
+                out[r["id"]] = o["id"]
+                break
+    out.update(ghost_ids(conn, rows))
+    return out
+
+
+def ghost_ids(conn, rows):
+    """{ghost id: real id} for games still 'not started' 6 h after kick-off while a finished game with one of
+    the same teams has the same kick-off: a team plays one game at a time, so the unplayed row is a
+    mis-named copy. 260398 (12-09) was the 서울 이랜드–광주 승강 PO 1st leg stored as 'FC 서울 vs 광주 FC'
+    and never updated; ZYNK listed it as a game that had not been played."""
+    from datetime import datetime, timedelta, timezone
+    from app.details import _as_datetime
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=6)
+    stale = [r for r in rows if r["status"] not in FINAL and r["_hid"] and r["_aid"]
+             and _as_datetime(r["start_time"]) < cutoff]
+    if not stale:
+        return {}
+    teams = sorted({r["_hid"] for r in stale} | {r["_aid"] for r in stale})
+    starts = [_as_datetime(r["start_time"]) for r in stale]
+    cands = conn.execute(text(
+        "SELECT id, home_team_id, away_team_id, start_time FROM matches WHERE status IN :final "
+        "AND (home_team_id IN :teams OR away_team_id IN :teams) AND start_time >= :lo AND start_time <= :hi"
+    ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
+        # a day either side: stored times may be text in another format ("T" vs " "), so a tight range
+        # can miss the row; the exact kick-off is compared below
+        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(days=1),
+         "hi": max(starts) + timedelta(days=1)}).mappings().all()
+    out = {}
+    for r, t in zip(stale, starts):
+        for o in cands:
+            if (o["id"] != r["id"] and _as_datetime(o["start_time"]) == t
+                    and {o["home_team_id"], o["away_team_id"]} & {r["_hid"], r["_aid"]}):
                 out[r["id"]] = o["id"]
                 break
     return out

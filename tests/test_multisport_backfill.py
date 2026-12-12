@@ -267,6 +267,29 @@ class BackfillTests(unittest.TestCase):
         self.assertNotIn("duplicate_of", real)
         self.assertNotIn("_hid", copy)
 
+    def test_unplayed_misnamed_copy_is_hidden(self):
+        # 12-09: the 승강 PO 1st leg was also stored as 'FC 서울 vs 광주 FC', never updated from NS.
+        from app import main
+        def kr(i, home, hs, as_, status):
+            return {"fixture": {"id": f"kr:{i}", "date": "2026-12-09T10:00:00Z", "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "kr:KLEAGUE", "name": "K League 1"}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": f"kr:KLEAGUE:{home}", "name": home},
+                              "away": {"id": "kr:KLEAGUE:gwangju", "name": "광주 FC"}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([kr(1, "FC 서울", None, None, "NS"), kr(2, "서울 이랜드", 1, 1, "FT")])
+        app = FastAPI()
+        app.get("/v1/matches")(main.matches)
+        app.get("/v1/matches/{match_id}")(main.match_detail)
+        with patch.object(main, "engine", self.eng):
+            cl = TestClient(app)
+            day = cl.get("/v1/matches", params={"date": "2026-12-09"}).json()
+            with self.eng.connect() as c:
+                ghost = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:1'")).scalar()
+            detail = cl.get(f"/v1/matches/{ghost}").json()
+        self.assertEqual([i["home_team"] for i in day["items"]], ["서울 이랜드"])
+        self.assertEqual(detail["duplicate_of"], day["items"][0]["id"])
+
 
 class WorkerTests(unittest.TestCase):
     def test_backfill_job_registered(self):
