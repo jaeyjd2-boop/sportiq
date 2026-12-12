@@ -133,6 +133,10 @@ class WomensSoccerLabelTests(unittest.TestCase):
         self.assertEqual(slr._womens_soccer_league_ko("2026-27-spanish-laliga", "LaLiga"), "")
         self.assertEqual(slr._womens_soccer_league_ko("2026-27-english-womens-super-league"), "잉글랜드 WSL (여자)")
         self.assertEqual(slr._womens_soccer_league_ko("", "Primera División Femenina"), "여자 축구")
+        # 12-12: Women's FA Cup and Première Ligue events say only "third-round" / "regular-season".
+        self.assertEqual(slr._womens_soccer_league_ko("third-round", league_id="20226"), "잉글랜드 여자 FA컵")
+        self.assertEqual(slr._womens_soccer_league_ko("regular-season", league_id="20955"), "프랑스 프리미에르 리그 (여자)")
+        self.assertEqual(slr._womens_soccer_league_ko("regular-season", league_id="700"), "")  # Premier League stays men's
         payload = {"events": [self._game("2026-ncaa-division-i-women", "Michigan State", "Kansas")]}
         parsed = slr._parse_espn_scoreboard_payload_v4616(
             payload, "soccer", "해외축구", "SOCCER_ALL", "글로벌 축구", "12.09", False)

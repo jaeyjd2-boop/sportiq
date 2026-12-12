@@ -28673,8 +28673,21 @@ def _relabel_international_kbl_games_v121(items: List[Dict[str, Any]]) -> None:
             it["period_scores"] = "점수 미제공 · EASL 공식 사이트에서 확인"
 
 
-def _womens_soccer_league_ko(*labels: str) -> str:
+# Women's competitions whose soccer/all events carry no women's marker at all (season slug "third-round",
+# "regular-season", "final"), known by the ESPN league id in the event uid ("~l:20226"). Checked 12-12
+# against each league's own scoreboard: their clubs share the men's names (뉴캐슬 유나이티드, 몽펠리에).
+_WOMENS_SOCCER_LEAGUE_IDS = {
+    "20226": "잉글랜드 여자 FA컵",          # eng.w.fa, English Women's FA Cup
+    "20955": "프랑스 프리미에르 리그 (여자)",  # fra.w.1, French Première Ligue
+    "23633": "미국 USL 슈퍼리그 (여자)",     # usa.w.usl.1, USL Super League
+    "24081": "여자 축구",                  # AS FAR v Naegohyang (women's clubs) cup round
+}
+
+
+def _womens_soccer_league_ko(*labels: str, league_id: str = "") -> str:
     """Korean league label for a women's soccer league, or "" for anything else."""
+    if league_id in _WOMENS_SOCCER_LEAGUE_IDS:
+        return _WOMENS_SOCCER_LEAGUE_IDS[league_id]
     text = " ".join(str(x or "") for x in labels).lower()
     for key, ko in _WOMENS_SOCCER_KO:
         if key in text:
@@ -28829,7 +28842,7 @@ def _parse_espn_scoreboard_payload_v4616(
                     _, lg_short, lg_code, lg_full = _classify_league_meta_v4616(ab, "soccer")
                     if lg_full == ab and nm:
                         lg_full = nm
-            womens_lg = _womens_soccer_league_ko(season_slug_ev, lg_name_ev, slug_cand) if lg_code == "SOCCER_ALL" else ""
+            womens_lg = _womens_soccer_league_ko(season_slug_ev, lg_name_ev, slug_cand, league_id=uid_m.group(1) if uid_m else "") if lg_code == "SOCCER_ALL" else ""
             if womens_lg:
                 lg_short, lg_full = "여자축구", womens_lg
 
