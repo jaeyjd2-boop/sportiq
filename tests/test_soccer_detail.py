@@ -78,7 +78,7 @@ class EndpointTests(unittest.TestCase):
         collector.store_fixtures([{
             "fixture": {"id": pid, "date": "2026-12-06T14:00:00Z", "status": {"short": "FT", "long": "Final"},
                         "venue": {"name": None}, "referee": None},
-            "league": {"id": f"fd:{league}", "name": league}, "country": {"name": country},
+            "league": {"id": f"fd:{league}:{country}", "name": league}, "country": {"name": country},
             "teams": {"home": {"id": f"fd:{home}", "name": home}, "away": {"id": f"fd:{away}", "name": away}},
             "goals": {"home": 2, "away": 2}}], sport_code=sport)
         with self.eng.connect() as c:
@@ -101,6 +101,8 @@ class EndpointTests(unittest.TestCase):
     def test_uncovered_or_unmatched_is_404(self):
         other = self.store("fd:9", "Some League", "A FC", "B FC")
         self.assertEqual(self.cl.get(f"/v1/matches/{other}/soccer").status_code, 404)
+        armenia = self.store("as:9", "Premier League", "Everton FC", "Fulham FC", country="Armenia")
+        self.assertEqual(self.cl.get(f"/v1/matches/{armenia}/soccer").status_code, 404)   # same name, other country
         nomatch = self.store("fd:10", "Premier League", "Chelsea FC", "Liverpool FC")
         with patch.object(soccer_detail, "_get", side_effect=self.fake_get):
             self.assertEqual(self.cl.get(f"/v1/matches/{nomatch}/soccer").status_code, 404)

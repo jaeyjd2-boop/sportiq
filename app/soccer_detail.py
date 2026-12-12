@@ -24,21 +24,23 @@ router = APIRouter(prefix="/v1/matches", tags=["soccer"])
 BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 TIMEOUT = 8.0
 
-# billnojay league name -> ESPN league slug. Only leagues whose name is unambiguous here.
+# (billnojay league name, country) -> ESPN league slug. Names repeat across countries ("Premier League" is
+# also Armenia, Egypt ...; "Bundesliga" also Austria), so the country is part of the key.
 LEAGUES = {
-    "Premier League": "eng.1",
-    "Championship": "eng.2",
-    "Primera Division": "esp.1",
-    "Bundesliga": "ger.1",
-    "Ligue 1": "fra.1",
-    "Eredivisie": "ned.1",
-    "Primeira Liga": "por.1",
-    "UEFA Champions League": "uefa.champions",
-    "UEFA Europa League": "uefa.europa",
-    "UEFA Europa Conference League": "uefa.europa.conf",
+    ("Premier League", "England"): "eng.1",
+    ("Championship", "England"): "eng.2",
+    ("Primera Division", "Spain"): "esp.1",
+    ("Serie A", "Italy"): "ita.1",
+    ("Serie A", "Brazil"): "bra.1",
+    ("Bundesliga", "Germany"): "ger.1",
+    ("Ligue 1", "France"): "fra.1",
+    ("Eredivisie", "Netherlands"): "ned.1",
+    ("Primeira Liga", "Portugal"): "por.1",
+    ("UEFA Champions League", "Europe"): "uefa.champions",
+    ("UEFA Champions League", "World"): "uefa.champions",
+    ("UEFA Europa League", "World"): "uefa.europa",
+    ("UEFA Europa Conference League", "World"): "uefa.europa.conf",
 }
-# Serie A is ambiguous (Italy / Brazil): use the country to tell.
-SERIE_A = {"Italy": "ita.1", "Brazil": "bra.1"}
 
 STATS = [
     ("possessionPct", "점유율(%)"),
@@ -171,9 +173,7 @@ def _get(url: str, **params):
 
 
 def _slug(league: str, country: str) -> str | None:
-    if league == "Serie A":
-        return SERIE_A.get(country or "")
-    return LEAGUES.get(league or "")
+    return LEAGUES.get((league or "", country or ""))
 
 
 @router.get("/{match_id}/soccer")
