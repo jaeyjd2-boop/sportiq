@@ -232,6 +232,31 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(an["home"]["recent"], [])  # another club's "Nacional" row is not merged
 
 
+    def test_match_list_hides_a_day_late_copy(self):
+        from app import main
+        def kr(i, when, hs=2, as_=4, status="FT"):
+            return {"fixture": {"id": f"kr:{i}", "date": when, "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "kr:KLEAGUE", "name": "K League 1"}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": "kr:KLEAGUE:pohang", "name": "포항 스틸러스"},
+                              "away": {"id": "kr:KLEAGUE:gwangju", "name": "광주 FC"}},
+                    "goals": {"home": hs if status == "FT" else None, "away": as_ if status == "FT" else None}}
+        collector.store_fixtures([kr(1, "2026-11-28T07:30:00Z"), kr(2, "2026-11-29T07:30:00Z"),
+                                  kr(3, "2026-12-20T07:30:00Z", status="NS")])
+        app = FastAPI()
+        app.get("/v1/matches")(main.matches)
+        with patch.object(main, "engine", self.eng):
+            cl = TestClient(app)
+            day1 = cl.get("/v1/matches", params={"date": "2026-11-28"}).json()
+            day2 = cl.get("/v1/matches", params={"date": "2026-11-29"}).json()
+            later = cl.get("/v1/matches", params={"date": "2026-12-20"}).json()
+        self.assertEqual(len(day1["items"]), 1)                 # the real game stays
+        self.assertEqual(day2["items"], [])                     # its copy a day later is hidden
+        self.assertEqual(day2["total"], 0)
+        self.assertEqual(len(later["items"]), 1)                # scheduled games are never touched
+        self.assertNotIn("_hid", day1["items"][0])
+
+
 class WorkerTests(unittest.TestCase):
     def test_backfill_job_registered(self):
         from app import worker
