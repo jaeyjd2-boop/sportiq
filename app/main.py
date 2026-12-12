@@ -184,7 +184,7 @@ def late_copy_ids(conn, rows):
     copies are kept in the table; /v1/matches/{id} still answers for them."""
     done = [r for r in rows if r["status"] in FINAL and r["_hid"] and r["_aid"] and r["home_score"] is not None]
     if not done:
-        return {}
+        return ghost_ids(conn, rows)
     from datetime import timedelta
     from app.details import _as_datetime
     starts = [_as_datetime(r["start_time"]) for r in done]
@@ -224,9 +224,10 @@ def ghost_ids(conn, rows):
         "SELECT id, home_team_id, away_team_id, start_time FROM matches WHERE status IN :final "
         "AND (home_team_id IN :teams OR away_team_id IN :teams) AND start_time >= :lo AND start_time <= :hi"
     ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
-        # a minute either side: stored and bound times may differ in format; equality is checked below
-        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(minutes=1),
-         "hi": max(starts) + timedelta(minutes=1)}).mappings().all()
+        # a day either side: stored times may be text in another format ("T" vs " "), so a tight range
+        # can miss the row; the exact kick-off is compared below
+        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(days=1),
+         "hi": max(starts) + timedelta(days=1)}).mappings().all()
     out = {}
     for r, t in zip(stale, starts):
         for o in cands:
