@@ -710,6 +710,17 @@ def _standings_today_matches_box_html(slug: str, code: str, name: str) -> str:
         return ""
 
 
+def _leaders_html(slug: str, sport: str) -> str:
+    """Top scorers / assists under a football table (ESPN season statistics, app.soccer_leaders)."""
+    if sport != "soccer":
+        return ""
+    try:
+        from app import soccer_leaders
+        return soccer_leaders.leaders_html(slug, lambda en: _ko_team(en, "soccer"))
+    except Exception:
+        return ""
+
+
 def build_standings_league_html(slug: str) -> Optional[str]:
     if slug not in STANDINGS_LEAGUES:
         return None
@@ -781,7 +792,8 @@ def build_standings_league_html(slug: str) -> Optional[str]:
         title,
         desc,
         f"{name} 순위표",
-        intro + funnel_bar + today_matches_box + body + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
+        intro + funnel_bar + today_matches_box + body + _leaders_html(slug, sport if real else "")
+        + _stream_note(slug, name) + f"<h2>다른 리그 순위표</h2><ul class=\"grid\">{others}</ul>",
         ld,
     )
     # No real table (source failed, example data, or no source at all, as for

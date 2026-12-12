@@ -92,3 +92,35 @@ def soccer_leaders(code: str):
     with _LOCK:
         _CACHE[code] = (now + TTL, d)
     return d
+
+
+def leaders_html(code: str, team_name) -> str:
+    """득점·도움 순위 section for billnojay /standings/<code> pages; '' when not covered or unavailable.
+
+    team_name(espn_name) -> display name (the standings page's own Korean names)."""
+    import html
+
+    if code not in LEAGUES:
+        return ""
+    try:
+        d = soccer_leaders(code)
+    except Exception:
+        return ""
+    e = html.escape
+
+    def table(caption: str, unit: str, rows: list) -> str:
+        if not rows:
+            return ""
+        trs = "".join(
+            f'<tr><td>{r["rank"]}</td><td>{e(r["player"])}</td><td>{e(team_name(r["team"]))}</td>'
+            f'<td class="num">{"" if r.get("appearances") is None else r["appearances"]}</td><td class="num">{r["value"]}</td></tr>'
+            for r in rows)
+        return (f"<h3>{caption}</h3><div class='tbl-scroll st-tbl'><table><thead><tr><th>순위</th><th>선수</th><th>팀</th>"
+                f"<th class=\"num\">경기</th><th class=\"num\">{unit}</th></tr></thead><tbody>{trs}</tbody></table></div>")
+
+    inner = table("득점 순위", "골", d.get("goals") or []) + table("도움 순위", "도움", d.get("assists") or [])
+    if not inner:
+        return ""
+    season = f" ({e(d['season'])})" if d.get("season") else ""
+    return ("<h2>득점·도움 순위</h2>" + inner
+            + f'<p class="note">데이터: ESPN 시즌 기록{season}. 같은 기록은 같은 순위이고, 선수 이름은 영문 표기입니다.</p>')
