@@ -1,0 +1,1376 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "3",
+      "name": "STATUS_FINAL",
+      "state": "post",
+      "completed": true,
+      "description": "Final",
+      "detail": "Final",
+      "shortDetail": "Final"
+     },
+     "featuredAthletes": [
+      {
+       "name": "winningGoalie",
+       "displayName": "Winning Goalie",
+       "playerId": 3042020,
+       "athlete": {
+        "id": "3042020",
+        "uid": "s:70~l:90~a:3042020",
+        "guid": "c441f27e-6aa7-5172-e6df-e18485113f4d",
+        "fullName": "Tristan Jarry",
+        "displayName": "Tristan Jarry",
+        "shortName": "T. Jarry",
+        "links": [
+         {
+          "language": "en-US",
+          "rel": [
+           "playercard",
+           "desktop",
+           "athlete"
+          ],
+          "href": "https://www.espn.com/nhl/player/_/id/3042020",
+          "text": "Player Card",
+          "shortText": "Player Card"
+         }
+        ],
+        "headshot": {
+         "href": "https://a.espncdn.com/i/headshots/nhl/players/full/3042020.png",
+         "alt": "Tristan Jarry"
+        }
+       },
+       "team": {
+        "id": "6",
+        "name": "Oilers",
+        "nickname": "Oilers",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         }
+        ]
+       }
+      },
+      {
+       "name": "losingGoalie",
+       "displayName": "Losing Goalie",
+       "playerId": 4736758,
+       "athlete": {
+        "id": "4736758",
+        "uid": "s:70~l:90~a:4736758",
+        "guid": "18122a0c-6f80-36d5-81c0-581e6d16b8e8",
+        "fullName": "Colten Ellis",
+        "displayName": "Colten Ellis",
+        "shortName": "C. Ellis",
+        "links": [
+         {
+          "language": "en-US",
+          "rel": [
+           "playercard",
+           "desktop",
+           "athlete"
+          ],
+          "href": "https://www.espn.com/nhl/player/_/id/4736758",
+          "text": "Player Card",
+          "shortText": "Player Card"
+         }
+        ],
+        "headshot": {
+         "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4736758.png",
+         "alt": "Colten Ellis"
+        }
+       },
+       "team": {
+        "id": "2",
+        "name": "Sabres",
+        "nickname": "Sabres",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/scoreboard/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         }
+        ]
+       }
+      },
+      {
+       "name": "firstStar",
+       "displayName": "First Star",
+       "playerId": 3895074,
+       "athlete": {
+        "id": "3895074",
+        "uid": "s:70~l:90~a:3895074",
+        "guid": "8e2e22e8-01b6-8acb-8a50-47f4941b52c6",
+        "fullName": "Connor McDavid",
+        "displayName": "Connor McDavid",
+        "shortName": "C. McDavid",
+        "links": [
+         {
+          "language": "en-US",
+          "rel": [
+           "playercard",
+           "desktop",
+           "athlete"
+          ],
+          "href": "https://www.espn.com/nhl/player/_/id/3895074",
+          "text": "Player Card",
+          "shortText": "Player Card"
+         }
+        ],
+        "headshot": {
+         "href": "https://a.espncdn.com/i/headshots/nhl/players/full/3895074.png",
+         "alt": "Connor McDavid"
+        }
+       },
+       "team": {
+        "id": "6",
+        "name": "Oilers",
+        "nickname": "Oilers",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         }
+        ]
+       }
+      },
+      {
+       "name": "secondStar",
+       "displayName": "Second Star",
+       "playerId": 3114727,
+       "athlete": {
+        "id": "3114727",
+        "uid": "s:70~l:90~a:3114727",
+        "guid": "6b2cc7e8-2609-d4e0-5d7e-aef611d2037c",
+        "fullName": "Leon Draisaitl",
+        "displayName": "Leon Draisaitl",
+        "shortName": "L. Draisaitl",
+        "links": [
+         {
+          "language": "en-US",
+          "rel": [
+           "playercard",
+           "desktop",
+           "athlete"
+          ],
+          "href": "https://www.espn.com/nhl/player/_/id/3114727",
+          "text": "Player Card",
+          "shortText": "Player Card"
+         }
+        ],
+        "headshot": {
+         "href": "https://a.espncdn.com/i/headshots/nhl/players/full/3114727.png",
+         "alt": "Leon Draisaitl"
+        }
+       },
+       "team": {
+        "id": "6",
+        "name": "Oilers",
+        "nickname": "Oilers",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/scoreboard/edm.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/primary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/c78600f3-cea1-f6e0-11cf-dfeefe1897ff/logos/secondary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         }
+        ]
+       }
+      },
+      {
+       "name": "thirdStar",
+       "displayName": "Third Star",
+       "playerId": 4736758,
+       "athlete": {
+        "id": "4736758",
+        "uid": "s:70~l:90~a:4736758",
+        "guid": "18122a0c-6f80-36d5-81c0-581e6d16b8e8",
+        "fullName": "Colten Ellis",
+        "displayName": "Colten Ellis",
+        "shortName": "C. Ellis",
+        "links": [
+         {
+          "language": "en-US",
+          "rel": [
+           "playercard",
+           "desktop",
+           "athlete"
+          ],
+          "href": "https://www.espn.com/nhl/player/_/id/4736758",
+          "text": "Player Card",
+          "shortText": "Player Card"
+         }
+        ],
+        "headshot": {
+         "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4736758.png",
+         "alt": "Colten Ellis"
+        }
+       },
+       "team": {
+        "id": "2",
+        "name": "Sabres",
+        "nickname": "Sabres",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500/scoreboard/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard"
+          ],
+          "lastUpdated": "2024-07-02T15:51Z"
+         },
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nhl/500-dark/scoreboard/buf.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "scoreboard",
+           "dark"
+          ],
+          "lastUpdated": "2024-07-02T15:46Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/primary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "primary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_white_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_white_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_black_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_black_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_primary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_primary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_on_secondary_color.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_on_secondary_color"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_black.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_black"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         },
+         {
+          "href": "https://a.espncdn.com/guid/06b99a18-3096-3b1f-d339-adab9ac51614/logos/secondary_logo_white.png",
+          "width": 4096,
+          "height": 4096,
+          "alt": "",
+          "rel": [
+           "full",
+           "secondary_logo_white"
+          ],
+          "lastUpdated": "2026-07-22T20:31Z"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "1",
+      "team": {
+       "abbreviation": "BUF",
+       "displayName": "Buffalo Sabres"
+      },
+      "linescores": [
+       {
+        "displayValue": "0"
+       },
+       {
+        "displayValue": "0"
+       },
+       {
+        "displayValue": "1"
+       }
+      ]
+     },
+     {
+      "homeAway": "away",
+      "score": "3",
+      "team": {
+       "abbreviation": "EDM",
+       "displayName": "Edmonton Oilers"
+      },
+      "linescores": [
+       {
+        "displayValue": "1"
+       },
+       {
+        "displayValue": "1"
+       },
+       {
+        "displayValue": "1"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "season": {
+   "year": 2027,
+   "current": true,
+   "type": 2
+  }
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "EDM"
+    },
+    "statistics": [
+     {
+      "name": "blockedShots",
+      "displayValue": "18"
+     },
+     {
+      "name": "hits",
+      "displayValue": "29"
+     },
+     {
+      "name": "takeaways",
+      "displayValue": "1"
+     },
+     {
+      "name": "shotsTotal",
+      "displayValue": "29"
+     },
+     {
+      "name": "powerPlayGoals",
+      "displayValue": "2"
+     },
+     {
+      "name": "powerPlayOpportunities",
+      "displayValue": "3"
+     },
+     {
+      "name": "powerPlayPct",
+      "displayValue": "66.7"
+     },
+     {
+      "name": "shortHandedGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "shootoutGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "faceoffsWon",
+      "displayValue": "27"
+     },
+     {
+      "name": "faceoffPercent",
+      "displayValue": "50.9"
+     },
+     {
+      "name": "giveaways",
+      "displayValue": "11"
+     },
+     {
+      "name": "penalties",
+      "displayValue": "5"
+     },
+     {
+      "name": "penaltyMinutes",
+      "displayValue": "10"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "BUF"
+    },
+    "statistics": [
+     {
+      "name": "blockedShots",
+      "displayValue": "11"
+     },
+     {
+      "name": "hits",
+      "displayValue": "24"
+     },
+     {
+      "name": "takeaways",
+      "displayValue": "4"
+     },
+     {
+      "name": "shotsTotal",
+      "displayValue": "26"
+     },
+     {
+      "name": "powerPlayGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "powerPlayOpportunities",
+      "displayValue": "4"
+     },
+     {
+      "name": "powerPlayPct",
+      "displayValue": "0.0"
+     },
+     {
+      "name": "shortHandedGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "shootoutGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "faceoffsWon",
+      "displayValue": "26"
+     },
+     {
+      "name": "faceoffPercent",
+      "displayValue": "49.1"
+     },
+     {
+      "name": "giveaways",
+      "displayValue": "13"
+     },
+     {
+      "name": "penalties",
+      "displayValue": "4"
+     },
+     {
+      "name": "penaltyMinutes",
+      "displayValue": "8"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "BUF"
+   },
+   "leaders": [
+    {
+     "name": "goals",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Tage Thompson"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Rasmus Dahlin"
+       }
+      }
+     ]
+    },
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Tage Thompson"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "EDM"
+   },
+   "leaders": [
+    {
+     "name": "goals",
+     "leaders": [
+      {
+       "displayValue": "2",
+       "athlete": {
+        "displayName": "Connor McDavid"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Connor McDavid"
+       }
+      }
+     ]
+    },
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "3",
+       "athlete": {
+        "displayName": "Connor McDavid"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026-27 Atlantic Division",
+    "standings": {
+     "entries": []
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "EDM -1.5",
+   "overUnder": 6.5
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -1.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "52.3"
+  }
+ }
+}
