@@ -46,6 +46,12 @@ class MatchingTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_venue(self):
+        data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
+        self.assertIsNone(soccer_detail.slim_summary(data)["venue"])
+        data["gameInfo"] = {"venue": {"fullName": "Hill Dickinson Stadium", "address": {"city": "Liverpool"}}}
+        self.assertEqual(soccer_detail.slim_summary(data)["venue"], "Hill Dickinson Stadium")
+
     def test_stats_and_timeline(self):
         out = soccer_detail.slim_summary(load("soccer_summary_final"))
         self.assertEqual((out["home"]["name"], out["away"]["name"]), ("Everton", "Fulham"))
