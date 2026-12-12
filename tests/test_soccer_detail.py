@@ -36,6 +36,14 @@ class MatchingTests(unittest.TestCase):
                                                    "Everton FC", "Fulham FC"))                      # wrong time
         self.assertFalse(soccer_detail.same_team("Manchester City FC", "Leicester City"))           # 'City' alone is not a match
 
+    def test_short_and_common_names(self):
+        self.assertTrue(soccer_detail.same_team("Olympique Lyonnais", "Lyon"))
+        self.assertTrue(soccer_detail.same_team("Stade Brestois 29", "Brest"))
+        self.assertTrue(soccer_detail.same_team("Stade Rennais FC 1901", "Stade Rennais"))
+        self.assertTrue(soccer_detail.same_team("Athletic Club", "Athletic Club"))
+        self.assertFalse(soccer_detail.same_team("Stade Rennais FC 1901", "Stade Brestois"))       # 'Stade' alone is not a match
+        self.assertFalse(soccer_detail.same_team("Athletic Club", "Atlético Madrid"))
+
 
 class SummaryTests(unittest.TestCase):
     def test_stats_and_timeline(self):
