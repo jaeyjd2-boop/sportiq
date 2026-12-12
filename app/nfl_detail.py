@@ -1,8 +1,8 @@
-"""NFL and NBA game detail from ESPN's public game summary, slimmed for ZYNK match pages (2026-12-12).
+"""NFL, NBA and NHL game detail from ESPN's public game summary, slimmed for ZYNK match pages (2026-12-12).
 
-GET /v1/matches/{id}/nfl and /v1/matches/{id}/nba: quarter scores, team stats (this game once it has started, season per-game
+GET /v1/matches/{id}/nfl, /nba and /nhl: quarter scores, team stats (this game once it has started, season per-game
 averages before), each team's leaders, the week, and (NFL only) both teams' division tables.
-NBA pages already carry conference standings, so NBA gives no division tables.
+NBA and NHL pages already carry conference standings, so they give no division tables.
 
 Betting is never passed on: ESPN's odds, pickcenter, againstTheSpread, predictor and win probability
 are dropped here, not filtered later. Values are ESPN's own display strings; nothing is computed or
@@ -22,6 +22,7 @@ router = APIRouter(prefix="/v1/matches", tags=["nfl"])
 
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary"
 NBA_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
+NHL_SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary"
 TIMEOUT = 8.0
 
 # (ESPN stat name, Korean label). Only these are passed on, in this order.
@@ -88,6 +89,30 @@ NBA_LEADERS = [
     ("reboundsPerGame", "경기당 리바운드"),
     ("assistsPerGame", "경기당 어시스트"),
 ]
+NHL_GAME_STATS = [
+    ("shotsTotal", "슈팅"),
+    ("powerPlayGoals", "파워플레이 골"),
+    ("powerPlayOpportunities", "파워플레이 기회"),
+    ("faceoffPercent", "페이스오프 승률(%)"),
+    ("hits", "히트"),
+    ("blockedShots", "블록샷"),
+    ("takeaways", "테이크어웨이"),
+    ("giveaways", "기브어웨이"),
+    ("penaltyMinutes", "페널티(분)"),
+]
+NHL_SEASON_STATS = [
+    ("avgGoals", "경기당 득점"),
+    ("avgGoalsAgainst", "경기당 실점"),
+    ("avgShots", "경기당 슈팅"),
+    ("avgShotsAgainst", "경기당 허용 슈팅"),
+    ("powerPlayPct", "파워플레이 성공률(%)"),
+    ("penaltyKillPct", "페널티킬 성공률(%)"),
+]
+NHL_LEADERS = [
+    ("goals", "골"),
+    ("assists", "어시스트"),
+    ("points", "포인트"),
+]
 _DIVISION = {"East": "동부", "West": "서부", "North": "북부", "South": "남부"}
 _CACHE: dict = {}
 _LOCK = threading.Lock()
@@ -113,6 +138,7 @@ def _division_label(header: str) -> str:
 def slim_summary(data: dict, league: str = "NFL") -> dict:
     """The parts of an ESPN NFL/NBA summary a match page shows; raises ValueError on an unexpected shape."""
     nba = league == "NBA"
+    nhl = league == "NHL"
     comp = (data.get("header") or {}).get("competitions", [None])[0]
     if not isinstance(comp, dict):
         raise ValueError("no competition")
@@ -132,7 +158,9 @@ def slim_summary(data: dict, league: str = "NFL") -> dict:
     abbr_side = {v["abbr"]: k for k, v in sides.items()}
 
     game = state != "pre"
-    if nba:
+    if nhl:
+        wanted = NHL_GAME_STATS if game else NHL_SEASON_STATS
+    elif nba:
         wanted = NBA_GAME_STATS if game else NBA_SEASON_STATS
     else:
         wanted = GAME_STATS if game else SEASON_STATS
@@ -153,14 +181,14 @@ def slim_summary(data: dict, league: str = "NFL") -> dict:
         if not side:
             continue
         cats = {c.get("name"): c for c in t.get("leaders") or []}
-        for key, label in (NBA_LEADERS if nba else LEADERS):
+        for key, label in (NHL_LEADERS if nhl else NBA_LEADERS if nba else LEADERS):
             top = ((cats.get(key) or {}).get("leaders") or [None])[0]
             if top and (top.get("athlete") or {}).get("displayName") and top.get("displayValue"):
                 leaders.append({"side": side, "category": label, "player": top["athlete"]["displayName"],
                                 "line": str(top["displayValue"])})
 
     divisions = []
-    for g in [] if nba else (data.get("standings") or {}).get("groups") or []:
+    for g in [] if (nba or nhl) else (data.get("standings") or {}).get("groups") or []:
         label = _division_label(g.get("header") or "")
         rows = []
         for e in (g.get("standings") or {}).get("entries") or []:
@@ -208,10 +236,17 @@ def nba_detail(match_id: int):
     return _detail(match_id, "NBA")
 
 
+@router.get("/{match_id}/nhl")
+def nhl_detail(match_id: int):
+    return _detail(match_id, "NHL")
+
+
 _LEAGUE_SQL = {
     "NFL": "s.code='american_football'",
     "NBA": "s.code='basketball' AND l.name='NBA'",
+    "NHL": "s.code='hockey' AND l.name='NHL'",
 }
+_URL = {"NFL": SUMMARY_URL, "NBA": NBA_SUMMARY_URL, "NHL": NHL_SUMMARY_URL}
 
 
 def _detail(match_id: int, league: str):
@@ -231,7 +266,7 @@ def _detail(match_id: int, league: str):
     if hit and hit[0] > now:
         return hit[1]
     try:
-        out = slim_summary(_fetch(event_id, NBA_SUMMARY_URL if league == "NBA" else SUMMARY_URL), league)
+        out = slim_summary(_fetch(event_id, _URL[league]), league)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as exc:
         if hit:  # an older copy beats an error page
             return hit[1]

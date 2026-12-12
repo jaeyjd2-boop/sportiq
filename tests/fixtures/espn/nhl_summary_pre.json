@@ -1,0 +1,256 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "1",
+      "name": "STATUS_SCHEDULED",
+      "state": "pre",
+      "completed": false,
+      "description": "Scheduled",
+      "detail": "Sun, December 13th at 1:00 PM EST",
+      "shortDetail": "12/13 - 1:00 PM EST"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "team": {
+       "abbreviation": "CAR",
+       "displayName": "Carolina Hurricanes"
+      }
+     },
+     {
+      "homeAway": "away",
+      "team": {
+       "abbreviation": "BOS",
+       "displayName": "Boston Bruins"
+      }
+     }
+    ]
+   }
+  ],
+  "season": {
+   "year": 2027,
+   "current": true,
+   "type": 2
+  }
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "BOS"
+    },
+    "statistics": [
+     {
+      "name": "avgGoalsAgainst",
+      "displayValue": "2.93"
+     },
+     {
+      "name": "avgShotsAgainst",
+      "displayValue": "28.3"
+     },
+     {
+      "name": "penaltyKillPct",
+      "displayValue": "79.8"
+     },
+     {
+      "name": "powerPlayGoalsAgainst",
+      "displayValue": "21"
+     },
+     {
+      "name": "shortHandedGoalsAgainst",
+      "displayValue": "0"
+     },
+     {
+      "name": "avgGoals",
+      "displayValue": "3.53"
+     },
+     {
+      "name": "avgShots",
+      "displayValue": "27.4"
+     },
+     {
+      "name": "powerPlayGoals",
+      "displayValue": "22"
+     },
+     {
+      "name": "powerPlayPct",
+      "displayValue": "23.2"
+     },
+     {
+      "name": "shortHandedGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyMinutes",
+      "displayValue": "407"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "CAR"
+    },
+    "statistics": [
+     {
+      "name": "avgGoalsAgainst",
+      "displayValue": "2.10"
+     },
+     {
+      "name": "avgShotsAgainst",
+      "displayValue": "22.4"
+     },
+     {
+      "name": "penaltyKillPct",
+      "displayValue": "83.1"
+     },
+     {
+      "name": "powerPlayGoalsAgainst",
+      "displayValue": "15"
+     },
+     {
+      "name": "shortHandedGoalsAgainst",
+      "displayValue": "0"
+     },
+     {
+      "name": "avgGoals",
+      "displayValue": "4.10"
+     },
+     {
+      "name": "avgShots",
+      "displayValue": "34.3"
+     },
+     {
+      "name": "powerPlayGoals",
+      "displayValue": "28"
+     },
+     {
+      "name": "powerPlayPct",
+      "displayValue": "26.2"
+     },
+     {
+      "name": "shortHandedGoals",
+      "displayValue": "4"
+     },
+     {
+      "name": "penaltyMinutes",
+      "displayValue": "257"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "CAR"
+   },
+   "leaders": [
+    {
+     "name": "goals",
+     "leaders": [
+      {
+       "displayValue": "17",
+       "athlete": {
+        "displayName": "Sebastian Aho"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "26",
+       "athlete": {
+        "displayName": "Sebastian Aho"
+       }
+      }
+     ]
+    },
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "43",
+       "athlete": {
+        "displayName": "Sebastian Aho"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "BOS"
+   },
+   "leaders": [
+    {
+     "name": "goals",
+     "leaders": [
+      {
+       "displayValue": "11",
+       "athlete": {
+        "displayName": "David Pastrnak"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "22",
+       "athlete": {
+        "displayName": "David Pastrnak"
+       }
+      }
+     ]
+    },
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "33",
+       "athlete": {
+        "displayName": "David Pastrnak"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026-27 Atlantic Division",
+    "standings": {
+     "entries": []
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "EDM -1.5",
+   "overUnder": 6.5
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -1.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "52.3"
+  }
+ }
+}
