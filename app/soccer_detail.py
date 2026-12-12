@@ -55,7 +55,8 @@ STATS = [
 ]
 _GENERIC = {"fc", "afc", "cf", "sc", "ac", "club", "de", "the", "and", "football", "calcio", "cd", "ud", "rc",
             "sv", "vfb", "vfl", "tsg", "fsv", "1", "04", "05", "1899", "1846", "1909", "1913", "ssc", "as", "us",
-            "city", "united", "real", "sporting", "athletic", "hotspur", "albion", "wanderers", "town", "county"}
+            "city", "united", "real", "sporting", "athletic", "hotspur", "albion", "wanderers", "town", "county",
+            "stade", "olympique", "olympic", "racing", "29", "1901"}
 _CACHE: dict = {}
 _LOCK = threading.Lock()
 
@@ -64,15 +65,26 @@ def _ttl(state: str) -> int:
     return {"pre": 3600, "in": 120}.get(state, 6 * 3600)
 
 
-def _tokens(name: str) -> set:
+def _words(name: str) -> set:
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
     s = s.replace("&", " ").replace("-", " ").replace(".", " ").replace("'", "")
-    return {w for w in re.findall(r"[a-z0-9]+", s) if w not in _GENERIC and len(w) > 1}
+    return {w for w in re.findall(r"[a-z0-9]+", s) if len(w) > 1}
+
+
+def _tokens(name: str) -> set:
+    """Distinctive words; when a name is only common words (Athletic Club) all of them are used."""
+    w = _words(name)
+    return (w - _GENERIC) or w
 
 
 def same_team(a: str, b: str) -> bool:
+    """A shared distinctive word, or one a prefix of the other (Lyon / Lyonnais, Brest / Brestois)."""
     ta, tb = _tokens(a), _tokens(b)
-    return bool(ta and tb and (ta & tb))
+    if not ta or not tb:
+        return False
+    if ta & tb:
+        return True
+    return any(len(x) >= 4 and len(y) >= 4 and (x.startswith(y) or y.startswith(x)) for x in ta for y in tb)
 
 
 def find_event(events: list, kickoff: datetime, home: str, away: str):
@@ -149,6 +161,7 @@ def slim_summary(data: dict) -> dict:
         minute = (k.get("clock") or {}).get("displayValue") or ""
         if not kind or not side or not people or not minute:
             continue
+        # side = the team credited with the event; for an own goal that is the team that gains the goal
         events.append({"minute": minute, "kind": kind, "side": side, "player": people[0],
                        "assist": people[1] if kind == "goal" and len(people) > 1 else None})
 
