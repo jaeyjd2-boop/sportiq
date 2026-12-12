@@ -1,0 +1,462 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "3",
+      "name": "STATUS_FINAL",
+      "state": "post",
+      "completed": true,
+      "description": "Final",
+      "detail": "Final",
+      "shortDetail": "Final"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "103",
+      "team": {
+       "abbreviation": "CHA",
+       "displayName": "Charlotte Hornets"
+      },
+      "linescores": [
+       {
+        "displayValue": "34"
+       },
+       {
+        "displayValue": "28"
+       },
+       {
+        "displayValue": "24"
+       },
+       {
+        "displayValue": "17"
+       }
+      ]
+     },
+     {
+      "homeAway": "away",
+      "score": "114",
+      "team": {
+       "abbreviation": "NY",
+       "displayName": "New York Knicks"
+      },
+      "linescores": [
+       {
+        "displayValue": "29"
+       },
+       {
+        "displayValue": "22"
+       },
+       {
+        "displayValue": "27"
+       },
+       {
+        "displayValue": "36"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "season": {
+   "year": 2027,
+   "current": true,
+   "type": 2
+  }
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "NY"
+    },
+    "statistics": [
+     {
+      "name": "fieldGoalsMade-fieldGoalsAttempted",
+      "displayValue": "40-82"
+     },
+     {
+      "name": "fieldGoalPct",
+      "displayValue": "49"
+     },
+     {
+      "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+      "displayValue": "13-35"
+     },
+     {
+      "name": "threePointFieldGoalPct",
+      "displayValue": "37"
+     },
+     {
+      "name": "freeThrowsMade-freeThrowsAttempted",
+      "displayValue": "21-24"
+     },
+     {
+      "name": "freeThrowPct",
+      "displayValue": "88"
+     },
+     {
+      "name": "totalRebounds",
+      "displayValue": "35"
+     },
+     {
+      "name": "offensiveRebounds",
+      "displayValue": "10"
+     },
+     {
+      "name": "defensiveRebounds",
+      "displayValue": "25"
+     },
+     {
+      "name": "assists",
+      "displayValue": "22"
+     },
+     {
+      "name": "steals",
+      "displayValue": "10"
+     },
+     {
+      "name": "blocks",
+      "displayValue": "4"
+     },
+     {
+      "name": "turnovers",
+      "displayValue": "7"
+     },
+     {
+      "name": "teamTurnovers",
+      "displayValue": "2"
+     },
+     {
+      "name": "totalTurnovers",
+      "displayValue": "9"
+     },
+     {
+      "name": "technicalFouls",
+      "displayValue": "2"
+     },
+     {
+      "name": "totalTechnicalFouls",
+      "displayValue": "2"
+     },
+     {
+      "name": "flagrantFouls",
+      "displayValue": "0"
+     },
+     {
+      "name": "turnoverPoints",
+      "displayValue": "14"
+     },
+     {
+      "name": "fastBreakPoints",
+      "displayValue": "12"
+     },
+     {
+      "name": "pointsInPaint",
+      "displayValue": "40"
+     },
+     {
+      "name": "fouls",
+      "displayValue": "22"
+     },
+     {
+      "name": "largestLead",
+      "displayValue": "11"
+     },
+     {
+      "name": "leadChanges",
+      "displayValue": "4"
+     },
+     {
+      "name": "leadPercentage",
+      "displayValue": "22"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "CHA"
+    },
+    "statistics": [
+     {
+      "name": "fieldGoalsMade-fieldGoalsAttempted",
+      "displayValue": "33-73"
+     },
+     {
+      "name": "fieldGoalPct",
+      "displayValue": "45"
+     },
+     {
+      "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+      "displayValue": "17-45"
+     },
+     {
+      "name": "threePointFieldGoalPct",
+      "displayValue": "38"
+     },
+     {
+      "name": "freeThrowsMade-freeThrowsAttempted",
+      "displayValue": "20-27"
+     },
+     {
+      "name": "freeThrowPct",
+      "displayValue": "74"
+     },
+     {
+      "name": "totalRebounds",
+      "displayValue": "38"
+     },
+     {
+      "name": "offensiveRebounds",
+      "displayValue": "11"
+     },
+     {
+      "name": "defensiveRebounds",
+      "displayValue": "27"
+     },
+     {
+      "name": "assists",
+      "displayValue": "23"
+     },
+     {
+      "name": "steals",
+      "displayValue": "3"
+     },
+     {
+      "name": "blocks",
+      "displayValue": "1"
+     },
+     {
+      "name": "turnovers",
+      "displayValue": "17"
+     },
+     {
+      "name": "teamTurnovers",
+      "displayValue": "0"
+     },
+     {
+      "name": "totalTurnovers",
+      "displayValue": "17"
+     },
+     {
+      "name": "technicalFouls",
+      "displayValue": "1"
+     },
+     {
+      "name": "totalTechnicalFouls",
+      "displayValue": "1"
+     },
+     {
+      "name": "flagrantFouls",
+      "displayValue": "1"
+     },
+     {
+      "name": "turnoverPoints",
+      "displayValue": "27"
+     },
+     {
+      "name": "fastBreakPoints",
+      "displayValue": "9"
+     },
+     {
+      "name": "pointsInPaint",
+      "displayValue": "30"
+     },
+     {
+      "name": "fouls",
+      "displayValue": "23"
+     },
+     {
+      "name": "largestLead",
+      "displayValue": "13"
+     },
+     {
+      "name": "leadChanges",
+      "displayValue": "4"
+     },
+     {
+      "name": "leadPercentage",
+      "displayValue": "77"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "CHA"
+   },
+   "leaders": [
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "22",
+       "athlete": {
+        "displayName": "Naz Reid"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "9",
+       "athlete": {
+        "displayName": "Coby White"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rebounds",
+     "leaders": [
+      {
+       "displayValue": "9",
+       "athlete": {
+        "displayName": "Moussa Diabate"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "NY"
+   },
+   "leaders": [
+    {
+     "name": "points",
+     "leaders": [
+      {
+       "displayValue": "33",
+       "athlete": {
+        "displayName": "Karl-Anthony Towns"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assists",
+     "leaders": [
+      {
+       "displayValue": "6",
+       "athlete": {
+        "displayName": "Karl-Anthony Towns"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rebounds",
+     "leaders": [
+      {
+       "displayValue": "10",
+       "athlete": {
+        "displayName": "Karl-Anthony Towns"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026-27 Atlantic Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "Philadelphia",
+       "link": "https://www.espn.com/nba/team/_/name/phi/philadelphia-76ers",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "7"
+        },
+        {
+         "name": "wins",
+         "displayValue": "18"
+        }
+       ]
+      },
+      {
+       "team": "Boston",
+       "link": "https://www.espn.com/nba/team/_/name/bos/boston-celtics",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "wins",
+         "displayValue": "16"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "header": "2026-27 Southeast Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "Miami",
+       "link": "https://www.espn.com/nba/team/_/name/mia/miami-heat",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "wins",
+         "displayValue": "15"
+        }
+       ]
+      },
+      {
+       "team": "Atlanta",
+       "link": "https://www.espn.com/nba/team/_/name/atl/atlanta-hawks",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "9"
+        },
+        {
+         "name": "wins",
+         "displayValue": "14"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "NY -3.5",
+   "overUnder": 221.5
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -3.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "41.2"
+  }
+ }
+}

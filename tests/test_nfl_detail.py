@@ -13,8 +13,8 @@ from tests.test_multisport import make_engine
 FIX = Path(__file__).parent / "fixtures" / "espn"
 
 
-def summary(name):
-    return json.loads((FIX / f"nfl_summary_{name}.json").read_text(encoding="utf-8"))
+def summary(name, league="nfl"):
+    return json.loads((FIX / f"{league}_summary_{name}.json").read_text(encoding="utf-8"))
 
 
 class SlimSummaryTests(unittest.TestCase):
@@ -54,6 +54,35 @@ class SlimSummaryTests(unittest.TestCase):
             nfl_detail.slim_summary({"header": {"competitions": [{"competitors": []}]}})
 
 
+class NbaSummaryTests(unittest.TestCase):
+    def test_finished_nba_game(self):
+        out = nfl_detail.slim_summary(summary("final", "nba"), "NBA")
+        self.assertEqual(out["league"], "NBA")
+        self.assertEqual((out["home"]["abbr"], out["away"]["abbr"]), ("CHA", "NY"))
+        self.assertEqual(out["home"]["quarters"], ["34", "28", "24", "17"])
+        stats = {s["key"]: s for s in out["team_stats"]}
+        self.assertEqual(stats["fieldGoalsMade-fieldGoalsAttempted"]["away"], "40-82")
+        self.assertEqual(stats["totalRebounds"]["label"], "리바운드")
+        lead = [l for l in out["leaders"] if l["side"] == "away" and l["category"] == "득점"][0]
+        self.assertEqual((lead["player"], lead["line"]), ("Karl-Anthony Towns", "33"))
+        self.assertEqual(out["divisions"], [])                 # NBA pages already show conference standings
+        self.assertIsNone(out["week"])
+
+    def test_nba_before_tipoff(self):
+        out = nfl_detail.slim_summary(summary("pre", "nba"), "NBA")
+        self.assertEqual(out["stats_scope"], "season")
+        labels = [s["label"] for s in out["team_stats"]]
+        self.assertEqual(labels[:2], ["경기당 득점", "경기당 실점"])
+        self.assertIn("최근 10경기(승-패)", labels)
+        self.assertTrue(any(l["category"] == "경기당 득점" for l in out["leaders"]))
+
+    def test_no_nba_betting_data(self):
+        for name in ("final", "pre"):
+            text = json.dumps(nfl_detail.slim_summary(summary(name, "nba"), "NBA"), ensure_ascii=False)
+            for word in ("odds", "spread", "pickcenter", "predictor", "-3.5", "221.5", "gameProjection"):
+                self.assertNotIn(word, text)
+
+
 class EndpointTests(unittest.TestCase):
     def setUp(self):
         self.eng = make_engine()
@@ -69,11 +98,11 @@ class EndpointTests(unittest.TestCase):
         for p in reversed(self.patches):
             p.stop()
 
-    def store(self, pid, sport):
+    def store(self, pid, sport, league="NFL"):
         collector.store_fixtures([{
             "fixture": {"id": pid, "date": "2026-12-07T21:25:00Z", "status": {"short": "FT", "long": "Final"},
                         "venue": {"name": None}, "referee": None},
-            "league": {"id": "espn:NFL", "name": "NFL"}, "country": {"name": "USA"},
+            "league": {"id": f"espn:{league}", "name": league}, "country": {"name": "USA"},
             "teams": {"home": {"id": "espn:sea", "name": "Seattle Seahawks"}, "away": {"id": "espn:dal", "name": "Dallas Cowboys"}},
             "goals": {"home": 36, "away": 10}}], sport_code=sport)
         with self.eng.connect() as c:
@@ -83,13 +112,25 @@ class EndpointTests(unittest.TestCase):
     def test_nfl_game_is_cached(self):
         mid = self.store("espn:401873108", "american_football")
         calls = []
-        with patch.object(nfl_detail, "_fetch", side_effect=lambda e: calls.append(e) or summary("final")):
+        with patch.object(nfl_detail, "_fetch", side_effect=lambda e, *a: calls.append(e) or summary("final")):
             a = self.cl.get(f"/v1/matches/{mid}/nfl")
             b = self.cl.get(f"/v1/matches/{mid}/nfl")
         self.assertEqual(a.status_code, 200)
         self.assertEqual(a.json()["home"]["abbr"], "SEA")
         self.assertEqual(b.json(), a.json())
         self.assertEqual(calls, ["401873108"])                 # second answer from the cache
+
+    def test_nba_route(self):
+        mid = self.store("espn:401937107", "basketball", "NBA")
+        urls = []
+        with patch.object(nfl_detail, "_fetch", side_effect=lambda e, url: urls.append(url) or summary("final", "nba")):
+            r = self.cl.get(f"/v1/matches/{mid}/nba")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["league"], "NBA")
+        self.assertIn("basketball/nba", urls[0])
+        self.assertEqual(self.cl.get(f"/v1/matches/{mid}/nfl").status_code, 404)
+        other = self.store("espn:401937999", "basketball", "EuroLeague")
+        self.assertEqual(self.cl.get(f"/v1/matches/{other}/nba").status_code, 404)
 
     def test_other_sports_and_failures(self):
         mid = self.store("espn:999", "football")
