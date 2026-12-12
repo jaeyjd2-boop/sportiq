@@ -1574,5 +1574,17 @@ class KrScoreboardLateCopyTests(unittest.TestCase):
         self.assertEqual(len(kr.drop_late_copies([a, b])), 2)
 
 
+class TopFlightSoccerNamesBatch2Tests(unittest.TestCase):
+    """12-13 scoreboard: Eredivisie, Ligue 1, Süper Lig, Scotland, Portugal clubs in Korean; Fortuna alone stays English."""
+
+    def test_names(self):
+        cases = {"FC Utrecht": "FC 위트레흐트", "Heerenveen": "헤이렌베인", "Montpellier": "몽펠리에", "Goztepe": "괴즈테페",
+                 "Dundee Utd": "던디 유나이티드", "Estoril": "에스토릴", "Standard Liege": "스탕다르 리에주", "Cádiz": "카디스"}
+        for en, ko in cases.items():
+            self.assertEqual(lr._localize_team_ko_v37(en, "soccer", ""), ko, en)
+        from app.sportiq_team_names_ko import SOCCER_KO
+        self.assertNotIn("fortuna", SOCCER_KO)  # Düsseldorf or Sittard
+
+
 if __name__ == "__main__":
     unittest.main()
