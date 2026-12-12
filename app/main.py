@@ -210,7 +210,9 @@ def ghost_ids(conn, rows):
     """{ghost id: real id} for games still 'not started' 6 h after kick-off while a finished game with one of
     the same teams has the same kick-off: a team plays one game at a time, so the unplayed row is a
     mis-named copy. 260398 (12-09) was the 서울 이랜드–광주 승강 PO 1st leg stored as 'FC 서울 vs 광주 FC'
-    and never updated; ZYNK listed it as a game that had not been played."""
+    and never updated; ZYNK listed it as a game that had not been played.
+    Also a game moved to another day: the same two teams finished within 30 h of the stale kick-off
+    (42916, NCAA volleyball Pitt–NC State kept at 11-29 NS; played 11-28, stored as 42904)."""
     from datetime import datetime, timedelta, timezone
     from app.details import _as_datetime
     cutoff = datetime.now(timezone.utc) - timedelta(hours=6)
@@ -226,13 +228,15 @@ def ghost_ids(conn, rows):
     ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
         # a day either side: stored times may be text in another format ("T" vs " "), so a tight range
         # can miss the row; the exact kick-off is compared below
-        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(days=1),
-         "hi": max(starts) + timedelta(days=1)}).mappings().all()
+        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(days=2),
+         "hi": max(starts) + timedelta(days=2)}).mappings().all()
     out = {}
     for r, t in zip(stale, starts):
         for o in cands:
-            if (o["id"] != r["id"] and _as_datetime(o["start_time"]) == t
-                    and {o["home_team_id"], o["away_team_id"]} & {r["_hid"], r["_aid"]}):
+            ot = _as_datetime(o["start_time"])
+            pair, other = {r["_hid"], r["_aid"]}, {o["home_team_id"], o["away_team_id"]}
+            if o["id"] != r["id"] and ((ot == t and pair & other)
+                                       or (pair == other and abs(ot - t) <= timedelta(hours=30))):
                 out[r["id"]] = o["id"]
                 break
     return out
