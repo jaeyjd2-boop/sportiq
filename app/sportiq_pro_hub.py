@@ -2522,6 +2522,8 @@ def api_match_live_single(match_slug: str) -> Dict[str, Any]:
 
 @router.api_route("/match/{match_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
+    from app import hub_match_stats as _hub_stats
+
     m = resolve_match_by_slug(match_slug)
     _e = seo._e
     if not m:
@@ -2676,6 +2678,7 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + _team_and_standings_links_html(home, away, league)
         + match_viral_share
         + '</section>'
+        + _hub_stats.block_html(str(m.get("match_key") or ""), str(m.get("sport") or ""), home, away)
         + '<section class="ph-card" style="margin-top:14px"><h2>실측 승부예측 투표 (0표 출발)</h2>'
         + '<p class="muted">가짜 기본 수치 없이 실제 참여자의 투표만 집계됩니다.</p>'
         + f'<div id="voteWrap" data-mkey="{_e(m["match_key"])}" style="display:flex;flex-wrap:wrap;gap:8px">'
