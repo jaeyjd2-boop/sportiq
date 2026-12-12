@@ -255,6 +255,17 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(day2["total"], 0)
         self.assertEqual(len(later["items"]), 1)                # scheduled games are never touched
         self.assertNotIn("_hid", day1["items"][0])
+        app.get("/v1/matches/{match_id}")(main.match_detail)
+        with patch.object(main, "engine", self.eng):
+            cl = TestClient(app)
+            real_id = day1["items"][0]["id"]
+            with self.eng.connect() as c:
+                copy_id = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:2'")).scalar()
+            copy = cl.get(f"/v1/matches/{copy_id}").json()
+            real = cl.get(f"/v1/matches/{real_id}").json()
+        self.assertEqual(copy["duplicate_of"], real_id)        # the copy names the original
+        self.assertNotIn("duplicate_of", real)
+        self.assertNotIn("_hid", copy)
 
 
 class WorkerTests(unittest.TestCase):
