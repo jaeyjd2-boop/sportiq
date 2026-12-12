@@ -1,0 +1,70 @@
+{
+ "events": [
+  {
+   "id": "401879212",
+   "date": "2026-12-06T14:00Z",
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "displayName": "Everton"
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "displayName": "Fulham"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401878748",
+   "date": "2026-12-06T14:00Z",
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "displayName": "Newcastle United"
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "displayName": "Sunderland"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401879209",
+   "date": "2026-12-06T16:30Z",
+   "competitions": [
+    {
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "displayName": "Tottenham Hotspur"
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "displayName": "Arsenal"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
