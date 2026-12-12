@@ -224,7 +224,9 @@ def ghost_ids(conn, rows):
         "SELECT id, home_team_id, away_team_id, start_time FROM matches WHERE status IN :final "
         "AND (home_team_id IN :teams OR away_team_id IN :teams) AND start_time >= :lo AND start_time <= :hi"
     ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
-        {"teams": teams, "final": list(FINAL), "lo": min(starts), "hi": max(starts)}).mappings().all()
+        # a minute either side: stored and bound times may differ in format; equality is checked below
+        {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(minutes=1),
+         "hi": max(starts) + timedelta(minutes=1)}).mappings().all()
     out = {}
     for r, t in zip(stale, starts):
         for o in cands:
