@@ -1,0 +1,293 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "1",
+      "name": "STATUS_SCHEDULED",
+      "state": "pre",
+      "completed": false,
+      "description": "Scheduled",
+      "detail": "Sun, December 13th at 3:00 PM EST",
+      "shortDetail": "12/13 - 3:00 PM EST"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "team": {
+       "abbreviation": "BKN",
+       "displayName": "Brooklyn Nets"
+      }
+     },
+     {
+      "homeAway": "away",
+      "team": {
+       "abbreviation": "BOS",
+       "displayName": "Boston Celtics"
+      }
+     }
+    ]
+   }
+  ],
+  "season": {
+   "year": 2027,
+   "current": true,
+   "type": 2
+  }
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "BOS"
+    },
+    "statistics": [
+     {
+      "name": "streak",
+      "displayValue": "W4"
+     },
+     {
+      "name": "avgPointsAgainst",
+      "displayValue": "102.7"
+     },
+     {
+      "name": "Last Ten Games",
+      "displayValue": "5-5"
+     },
+     {
+      "name": "avgPoints",
+      "displayValue": "111.3"
+     },
+     {
+      "name": "fieldGoalPct",
+      "displayValue": "45"
+     },
+     {
+      "name": "threePointFieldGoalPct",
+      "displayValue": "36"
+     },
+     {
+      "name": "avgRebounds",
+      "displayValue": "44.6"
+     },
+     {
+      "name": "avgAssists",
+      "displayValue": "26.5"
+     },
+     {
+      "name": "avgBlocks",
+      "displayValue": "4.3"
+     },
+     {
+      "name": "avgSteals",
+      "displayValue": "8.4"
+     },
+     {
+      "name": "avgTeamTurnovers",
+      "displayValue": "1.0"
+     },
+     {
+      "name": "avgTotalTurnovers",
+      "displayValue": "15.0"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "BKN"
+    },
+    "statistics": [
+     {
+      "name": "streak",
+      "displayValue": "W3"
+     },
+     {
+      "name": "avgPointsAgainst",
+      "displayValue": "116.9"
+     },
+     {
+      "name": "Last Ten Games",
+      "displayValue": "5-5"
+     },
+     {
+      "name": "avgPoints",
+      "displayValue": "111.3"
+     },
+     {
+      "name": "fieldGoalPct",
+      "displayValue": "46"
+     },
+     {
+      "name": "threePointFieldGoalPct",
+      "displayValue": "37"
+     },
+     {
+      "name": "avgRebounds",
+      "displayValue": "41.5"
+     },
+     {
+      "name": "avgAssists",
+      "displayValue": "25.2"
+     },
+     {
+      "name": "avgBlocks",
+      "displayValue": "4.4"
+     },
+     {
+      "name": "avgSteals",
+      "displayValue": "8.3"
+     },
+     {
+      "name": "avgTeamTurnovers",
+      "displayValue": "0.9"
+     },
+     {
+      "name": "avgTotalTurnovers",
+      "displayValue": "17.4"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "BKN"
+   },
+   "leaders": [
+    {
+     "name": "pointsPerGame",
+     "leaders": [
+      {
+       "displayValue": "22.4",
+       "athlete": {
+        "displayName": "Julius Randle"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assistsPerGame",
+     "leaders": [
+      {
+       "displayValue": "4.6",
+       "athlete": {
+        "displayName": "Julius Randle"
+       }
+      }
+     ]
+    },
+    {
+     "name": "reboundsPerGame",
+     "leaders": [
+      {
+       "displayValue": "7.7",
+       "athlete": {
+        "displayName": "Day'Ron Sharpe"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "BOS"
+   },
+   "leaders": [
+    {
+     "name": "pointsPerGame",
+     "leaders": [
+      {
+       "displayValue": "26.3",
+       "athlete": {
+        "displayName": "Jayson Tatum"
+       }
+      }
+     ]
+    },
+    {
+     "name": "assistsPerGame",
+     "leaders": [
+      {
+       "displayValue": "6.7",
+       "athlete": {
+        "displayName": "Jayson Tatum"
+       }
+      }
+     ]
+    },
+    {
+     "name": "reboundsPerGame",
+     "leaders": [
+      {
+       "displayValue": "7.3",
+       "athlete": {
+        "displayName": "Neemias Queta"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026-27 Atlantic Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "Philadelphia",
+       "link": "https://www.espn.com/nba/team/_/name/phi/philadelphia-76ers",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "7"
+        },
+        {
+         "name": "wins",
+         "displayValue": "18"
+        }
+       ]
+      },
+      {
+       "team": "Boston",
+       "link": "https://www.espn.com/nba/team/_/name/bos/boston-celtics",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "wins",
+         "displayValue": "16"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "NY -3.5",
+   "overUnder": 221.5
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -3.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "41.2"
+  }
+ }
+}
