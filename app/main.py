@@ -177,14 +177,14 @@ FINAL = ("FT", "AET", "PEN")
 
 
 def late_copy_ids(conn, rows):
-    """Ids of finished rows that repeat a game stored up to 48 h earlier (same teams and score).
+    """{copy id: original id} for finished rows that repeat a game stored up to 48 h earlier (same teams and score).
 
     The Korean scoreboard stored 15 K League results twice, the copy a day late (11-28..12-06),
     and ZYNK listed both from here. #195 stops new copies; this hides the stored ones. The
     copies are kept in the table; /v1/matches/{id} still answers for them."""
     done = [r for r in rows if r["status"] in FINAL and r["_hid"] and r["_aid"] and r["home_score"] is not None]
     if not done:
-        return set()
+        return {}
     from datetime import timedelta
     from app.details import _as_datetime
     starts = [_as_datetime(r["start_time"]) for r in done]
@@ -194,13 +194,13 @@ def late_copy_ids(conn, rows):
         "WHERE home_team_id IN :teams AND status IN :final AND start_time >= :lo AND start_time < :hi"
     ).bindparams(bindparam("teams", expanding=True), bindparam("final", expanding=True)),
         {"teams": teams, "final": list(FINAL), "lo": min(starts) - timedelta(hours=48), "hi": max(starts)}).mappings().all()
-    out = set()
+    out = {}
     for r, t in zip(done, starts):
         for o in cands:
             if (o["id"] != r["id"] and (o["home_team_id"], o["away_team_id"], o["home_score"], o["away_score"])
                     == (r["_hid"], r["_aid"], r["home_score"], r["away_score"])
                     and timedelta(0) < t - _as_datetime(o["start_time"]) <= timedelta(hours=48)):
-                out.add(r["id"])
+                out[r["id"]] = o["id"]
                 break
     return out
 
@@ -281,9 +281,14 @@ def live(sport:str="football"):
 @app.get("/v1/matches/{match_id}")
 def match_detail(match_id:int):
     with engine.connect() as c:
-        row=c.execute(text("SELECT m.id,s.code AS sport,l.name AS league,l.logo_url AS league_logo_url,ht.name AS home_team,ht.logo_url AS home_team_logo_url,at.name AS away_team,at.logo_url AS away_team_logo_url,m.start_time,m.status,m.status_detail,m.home_score,m.away_score,m.venue,m.referee,m.updated_at," + SOURCE_SQL + " AS source FROM matches m JOIN sports s ON s.id=m.sport_id LEFT JOIN leagues l ON l.id=m.league_id LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE m.id=:id"),{"id":match_id}).mappings().first()
+        row=c.execute(text("SELECT m.id,s.code AS sport,l.name AS league,l.logo_url AS league_logo_url,ht.name AS home_team,ht.logo_url AS home_team_logo_url,at.name AS away_team,at.logo_url AS away_team_logo_url,m.start_time,m.status,m.status_detail,m.home_score,m.away_score,m.venue,m.referee,m.updated_at," + SOURCE_SQL + " AS source,m.home_team_id AS _hid,m.away_team_id AS _aid FROM matches m JOIN sports s ON s.id=m.sport_id LEFT JOIN leagues l ON l.id=m.league_id LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE m.id=:id"),{"id":match_id}).mappings().first()
         if not row: raise HTTPException(404,"match not found")
-        return with_stale_flag(row)
+        # A day-late copy names the game it repeats, so pages can move to the original (12-12).
+        original = late_copy_ids(c, [row]).get(row["id"])
+        out = with_stale_flag({k: v for k, v in row.items() if k not in ("_hid", "_aid")})
+        if original:
+            out["duplicate_of"] = original
+        return out
 @app.get("/v1/predictions/{match_id}")
 def prediction(match_id:int):
     with engine.connect() as c:
