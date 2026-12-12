@@ -290,6 +290,27 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual([i["home_team"] for i in day["items"]], ["서울 이랜드"])
         self.assertEqual(detail["duplicate_of"], day["items"][0]["id"])
 
+    def test_game_moved_a_day_earlier_hides_the_unplayed_row(self):
+        # 42916: NCAA volleyball Pitt–NC State kept at 11-29 NS; it was played 11-28 (42904, 3-0).
+        from app import main
+        def ev(i, when, status, hs=None, as_=None):
+            return {"fixture": {"id": f"espn:{i}", "date": when, "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "espn:ncaaw", "name": "NCAA Women's Volleyball"}, "country": {"name": "USA"},
+                    "teams": {"home": {"id": "espn:pitt", "name": "Pittsburgh Panthers"},
+                              "away": {"id": "espn:ncst", "name": "NC State Wolfpack"}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([ev(1, "2026-11-28T18:00:00Z", "FT", 3, 0), ev(2, "2026-11-29T18:00:00Z", "NS"),
+                                  ev(3, "2026-12-01T18:00:00Z", "NS")])
+        app = FastAPI()
+        app.get("/v1/matches")(main.matches)
+        with patch.object(main, "engine", self.eng):
+            cl = TestClient(app)
+            moved = cl.get("/v1/matches", params={"date": "2026-11-29"}).json()
+            later = cl.get("/v1/matches", params={"date": "2026-12-01"}).json()
+        self.assertEqual(moved["items"], [])                    # the unplayed 11-29 row is the moved game
+        self.assertEqual(len(later["items"]), 1)                 # 3 days later is a different game
+
 
 class WorkerTests(unittest.TestCase):
     def test_backfill_job_registered(self):
