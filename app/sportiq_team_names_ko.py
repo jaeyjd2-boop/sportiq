@@ -165,7 +165,7 @@ SOCCER_KO: Dict[str, str] = {
     "vancouver whitecaps": "밴쿠버 화이트캡스",
     "m sundowns": "마멜로디 선다운스",
     "mamelodi sundowns": "마멜로디 선다운스",
-    "as far": "AS FAR",
+    "as far": "AS FAR 라바트",
     # 12-11: second-tier and smaller-league clubs that showed in English on the scoreboard.
     # Germany 2. Bundesliga / 3. Liga
     "arminia bielefeld": "아르미니아 빌레펠트",
