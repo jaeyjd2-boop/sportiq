@@ -1,0 +1,714 @@
+{
+ "header": {
+  "week": 13,
+  "season": {
+   "year": 2026,
+   "type": 2
+  },
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post",
+      "name": "STATUS_FINAL"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "team": {
+       "abbreviation": "SEA",
+       "displayName": "Seattle Seahawks"
+      },
+      "linescores": [
+       {
+        "displayValue": "14"
+       },
+       {
+        "displayValue": "16"
+       },
+       {
+        "displayValue": "0"
+       },
+       {
+        "displayValue": "6"
+       }
+      ]
+     },
+     {
+      "homeAway": "away",
+      "team": {
+       "abbreviation": "DAL",
+       "displayName": "Dallas Cowboys"
+      },
+      "linescores": [
+       {
+        "displayValue": "10"
+       },
+       {
+        "displayValue": "0"
+       },
+       {
+        "displayValue": "0"
+       },
+       {
+        "displayValue": "0"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "homeAway": "away",
+    "team": {
+     "abbreviation": "DAL"
+    },
+    "statistics": [
+     {
+      "name": "firstDowns",
+      "displayValue": "15"
+     },
+     {
+      "name": "firstDownsPassing",
+      "displayValue": "12"
+     },
+     {
+      "name": "firstDownsRushing",
+      "displayValue": "3"
+     },
+     {
+      "name": "firstDownsPenalty",
+      "displayValue": "0"
+     },
+     {
+      "name": "thirdDownEff",
+      "displayValue": "6-13"
+     },
+     {
+      "name": "fourthDownEff",
+      "displayValue": "2-2"
+     },
+     {
+      "name": "totalOffensivePlays",
+      "displayValue": "56"
+     },
+     {
+      "name": "totalYards",
+      "displayValue": "276"
+     },
+     {
+      "name": "yardsPerPlay",
+      "displayValue": "4.9"
+     },
+     {
+      "name": "totalDrives",
+      "displayValue": "8"
+     },
+     {
+      "name": "netPassingYards",
+      "displayValue": "200"
+     },
+     {
+      "name": "completionAttempts",
+      "displayValue": "18/27"
+     },
+     {
+      "name": "yardsPerPass",
+      "displayValue": "6.9"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "2"
+     },
+     {
+      "name": "sacksYardsLost",
+      "displayValue": "2-13"
+     },
+     {
+      "name": "rushingYards",
+      "displayValue": "76"
+     },
+     {
+      "name": "rushingAttempts",
+      "displayValue": "27"
+     },
+     {
+      "name": "yardsPerRushAttempt",
+      "displayValue": "2.8"
+     },
+     {
+      "name": "redZoneAttempts",
+      "displayValue": "0-2"
+     },
+     {
+      "name": "totalPenaltiesYards",
+      "displayValue": "8-30"
+     },
+     {
+      "name": "turnovers",
+      "displayValue": "3"
+     },
+     {
+      "name": "fumblesLost",
+      "displayValue": "1"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "2"
+     },
+     {
+      "name": "defensiveTouchdowns",
+      "displayValue": "0"
+     },
+     {
+      "name": "possessionTime",
+      "displayValue": "28:36"
+     }
+    ]
+   },
+   {
+    "homeAway": "home",
+    "team": {
+     "abbreviation": "SEA"
+    },
+    "statistics": [
+     {
+      "name": "firstDowns",
+      "displayValue": "22"
+     },
+     {
+      "name": "firstDownsPassing",
+      "displayValue": "7"
+     },
+     {
+      "name": "firstDownsRushing",
+      "displayValue": "12"
+     },
+     {
+      "name": "firstDownsPenalty",
+      "displayValue": "3"
+     },
+     {
+      "name": "thirdDownEff",
+      "displayValue": "4-9"
+     },
+     {
+      "name": "fourthDownEff",
+      "displayValue": "1-1"
+     },
+     {
+      "name": "totalOffensivePlays",
+      "displayValue": "56"
+     },
+     {
+      "name": "totalYards",
+      "displayValue": "336"
+     },
+     {
+      "name": "yardsPerPlay",
+      "displayValue": "6.0"
+     },
+     {
+      "name": "totalDrives",
+      "displayValue": "8"
+     },
+     {
+      "name": "netPassingYards",
+      "displayValue": "128"
+     },
+     {
+      "name": "completionAttempts",
+      "displayValue": "10/14"
+     },
+     {
+      "name": "yardsPerPass",
+      "displayValue": "8.5"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "0"
+     },
+     {
+      "name": "sacksYardsLost",
+      "displayValue": "1-9"
+     },
+     {
+      "name": "rushingYards",
+      "displayValue": "208"
+     },
+     {
+      "name": "rushingAttempts",
+      "displayValue": "41"
+     },
+     {
+      "name": "yardsPerRushAttempt",
+      "displayValue": "5.1"
+     },
+     {
+      "name": "redZoneAttempts",
+      "displayValue": "4-6"
+     },
+     {
+      "name": "totalPenaltiesYards",
+      "displayValue": "3-14"
+     },
+     {
+      "name": "turnovers",
+      "displayValue": "0"
+     },
+     {
+      "name": "fumblesLost",
+      "displayValue": "0"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "0"
+     },
+     {
+      "name": "defensiveTouchdowns",
+      "displayValue": "0"
+     },
+     {
+      "name": "possessionTime",
+      "displayValue": "31:24"
+     }
+    ]
+   }
+  ]
+ },
+ "leaders": [
+  {
+   "team": {
+    "abbreviation": "SEA"
+   },
+   "leaders": [
+    {
+     "name": "passingYards",
+     "leaders": [
+      {
+       "displayValue": "10/14, 137 YDS",
+       "athlete": {
+        "displayName": "Sam Darnold"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rushingYards",
+     "leaders": [
+      {
+       "displayValue": "23 CAR, 111 YDS, 2 TD",
+       "athlete": {
+        "displayName": "Zach Charbonnet"
+       }
+      }
+     ]
+    },
+    {
+     "name": "receivingYards",
+     "leaders": [
+      {
+       "displayValue": "1 REC, 34 YDS",
+       "athlete": {
+        "displayName": "AJ Barner"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sacks",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Dante Fowler Jr."
+       }
+      }
+     ]
+    },
+    {
+     "name": "totalTackles",
+     "leaders": [
+      {
+       "displayValue": "7",
+       "athlete": {
+        "displayName": "Ernest Jones IV"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "team": {
+    "abbreviation": "DAL"
+   },
+   "leaders": [
+    {
+     "name": "passingYards",
+     "leaders": [
+      {
+       "displayValue": "16/24, 193 YDS, 1 TD, 2 INT",
+       "athlete": {
+        "displayName": "Dak Prescott"
+       }
+      }
+     ]
+    },
+    {
+     "name": "rushingYards",
+     "leaders": [
+      {
+       "displayValue": "14 CAR, 32 YDS",
+       "athlete": {
+        "displayName": "Javonte Williams"
+       }
+      }
+     ]
+    },
+    {
+     "name": "receivingYards",
+     "leaders": [
+      {
+       "displayValue": "5 REC, 99 YDS, 1 TD",
+       "athlete": {
+        "displayName": "CeeDee Lamb"
+       }
+      }
+     ]
+    },
+    {
+     "name": "sacks",
+     "leaders": [
+      {
+       "displayValue": "1",
+       "athlete": {
+        "displayName": "Elijah Garcia"
+       }
+      }
+     ]
+    },
+    {
+     "name": "totalTackles",
+     "leaders": [
+      {
+       "displayValue": "9",
+       "athlete": {
+        "displayName": "Quinnen Williams"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "standings": {
+  "groups": [
+   {
+    "header": "2026 NFC East Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "New York",
+       "link": "https://www.espn.com/nfl/team/_/name/nyg/new-york-giants",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "4"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "277"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "283"
+        },
+        {
+         "name": "ties",
+         "displayValue": "1"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".625"
+        },
+        {
+         "name": "wins",
+         "displayValue": "7"
+        },
+        {
+         "name": "overall",
+         "displayValue": "7-4-1"
+        }
+       ]
+      },
+      {
+       "team": "Washington",
+       "link": "https://www.espn.com/nfl/team/_/name/wsh/washington-commanders",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "6"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "287"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "265"
+        },
+        {
+         "name": "ties",
+         "displayValue": "1"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".458"
+        },
+        {
+         "name": "wins",
+         "displayValue": "5"
+        },
+        {
+         "name": "overall",
+         "displayValue": "5-6-1"
+        }
+       ]
+      },
+      {
+       "team": "Dallas",
+       "link": "https://www.espn.com/nfl/team/_/name/dal/dallas-cowboys",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "387"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "385"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".385"
+        },
+        {
+         "name": "wins",
+         "displayValue": "5"
+        },
+        {
+         "name": "overall",
+         "displayValue": "5-8"
+        }
+       ]
+      },
+      {
+       "team": "Philadelphia",
+       "link": "https://www.espn.com/nfl/team/_/name/phi/philadelphia-eagles",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "8"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "314"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "244"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".333"
+        },
+        {
+         "name": "wins",
+         "displayValue": "4"
+        },
+        {
+         "name": "overall",
+         "displayValue": "4-8"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "header": "2026 NFC West Standings",
+    "standings": {
+     "entries": [
+      {
+       "team": "San Francisco",
+       "link": "https://www.espn.com/nfl/team/_/name/sf/san-francisco-49ers",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "1"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "246"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "369"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".917"
+        },
+        {
+         "name": "wins",
+         "displayValue": "11"
+        },
+        {
+         "name": "overall",
+         "displayValue": "11-1"
+        }
+       ]
+      },
+      {
+       "team": "Seattle",
+       "link": "https://www.espn.com/nfl/team/_/name/sea/seattle-seahawks",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "5"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "205"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "276"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".583"
+        },
+        {
+         "name": "wins",
+         "displayValue": "7"
+        },
+        {
+         "name": "overall",
+         "displayValue": "7-5"
+        }
+       ]
+      },
+      {
+       "team": "Los Angeles",
+       "link": "https://www.espn.com/nfl/team/_/name/lar/los-angeles-rams",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "5"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "217"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "284"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".583"
+        },
+        {
+         "name": "wins",
+         "displayValue": "7"
+        },
+        {
+         "name": "overall",
+         "displayValue": "7-5"
+        }
+       ]
+      },
+      {
+       "team": "Arizona",
+       "link": "https://www.espn.com/nfl/team/_/name/ari/arizona-cardinals",
+       "stats": [
+        {
+         "name": "losses",
+         "displayValue": "9"
+        },
+        {
+         "name": "pointsAgainst",
+         "displayValue": "388"
+        },
+        {
+         "name": "pointsFor",
+         "displayValue": "247"
+        },
+        {
+         "name": "ties",
+         "displayValue": "0"
+        },
+        {
+         "name": "winPercent",
+         "displayValue": ".308"
+        },
+        {
+         "name": "wins",
+         "displayValue": "4"
+        },
+        {
+         "name": "overall",
+         "displayValue": "4-9"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "odds": [
+  {
+   "details": "SEA -3.5"
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -3.5
+  }
+ ],
+ "predictor": {
+  "homeTeam": {
+   "gameProjection": "60"
+  }
+ }
+}
