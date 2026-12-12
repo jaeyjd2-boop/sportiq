@@ -1,0 +1,700 @@
+{
+ "season": {
+  "year": 2026,
+  "displayName": "2026-27 English Premier League",
+  "type": 14308,
+  "name": "2026-27 English Premier League"
+ },
+ "league": {
+  "name": "English Premier League"
+ },
+ "stats": [
+  {
+   "name": "goalsLeaders",
+   "displayName": "Goals",
+   "leaders": [
+    {
+     "displayValue": "Matches: 14, Goals: 12",
+     "value": 12,
+     "athlete": {
+      "displayName": "Erling Haaland",
+      "team": {
+       "displayName": "Manchester City",
+       "abbreviation": "MNC"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 12,
+        "displayValue": "12"
+       },
+       {
+        "name": "goalAssists",
+        "value": 0,
+        "displayValue": "0"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 7",
+     "value": 7,
+     "athlete": {
+      "displayName": "Dominic Calvert-Lewin",
+      "team": {
+       "displayName": "Leeds United",
+       "abbreviation": "LEE"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 7,
+        "displayValue": "7"
+       },
+       {
+        "name": "goalAssists",
+        "value": 2,
+        "displayValue": "2"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 7",
+     "value": 7,
+     "athlete": {
+      "displayName": "Thierno Barry",
+      "team": {
+       "displayName": "Everton",
+       "abbreviation": "EVE"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 7,
+        "displayValue": "7"
+       },
+       {
+        "name": "goalAssists",
+        "value": 2,
+        "displayValue": "2"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Goals: 7",
+     "value": 7,
+     "athlete": {
+      "displayName": "Alexander Isak",
+      "team": {
+       "displayName": "Liverpool",
+       "abbreviation": "LIV"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 7,
+        "displayValue": "7"
+       },
+       {
+        "name": "goalAssists",
+        "value": 0,
+        "displayValue": "0"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Harvey Barnes",
+      "team": {
+       "displayName": "Newcastle United",
+       "abbreviation": "NEW"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 2,
+        "displayValue": "2"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Evanilson",
+      "team": {
+       "displayName": "AFC Bournemouth",
+       "abbreviation": "BOU"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 5,
+        "displayValue": "5"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Marcus Tavernier",
+      "team": {
+       "displayName": "AFC Bournemouth",
+       "abbreviation": "BOU"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 1,
+        "displayValue": "1"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Goals: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Oliver McBurnie",
+      "team": {
+       "displayName": "Hull City",
+       "abbreviation": "HUL"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 3,
+        "displayValue": "3"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Goals: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Nicolas Jackson",
+      "team": {
+       "displayName": "Aston Villa",
+       "abbreviation": "AVL"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 1,
+        "displayValue": "1"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Goals: 5",
+     "value": 5,
+     "athlete": {
+      "displayName": "Morgan Rogers",
+      "team": {
+       "displayName": "Chelsea",
+       "abbreviation": "CHE"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 5,
+        "displayValue": "5"
+       },
+       {
+        "name": "goalAssists",
+        "value": 2,
+        "displayValue": "2"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Goals: 5",
+     "value": 5,
+     "athlete": {
+      "displayName": "Bruno Fernandes",
+      "team": {
+       "displayName": "Manchester United",
+       "abbreviation": "MAN"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 5,
+        "displayValue": "5"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 11, Goals: 5",
+     "value": 5,
+     "athlete": {
+      "displayName": "Rayan Cherki",
+      "team": {
+       "displayName": "Manchester City",
+       "abbreviation": "MNC"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 11,
+        "displayValue": "11"
+       },
+       {
+        "name": "totalGoals",
+        "value": 5,
+        "displayValue": "5"
+       },
+       {
+        "name": "goalAssists",
+        "value": 2,
+        "displayValue": "2"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "assistsLeaders",
+   "displayName": "Assists",
+   "leaders": [
+    {
+     "displayValue": "Matches: 13, Assists: 6",
+     "value": 6,
+     "athlete": {
+      "displayName": "Declan Rice",
+      "team": {
+       "displayName": "Arsenal",
+       "abbreviation": "ARS"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 0,
+        "displayValue": "0"
+       },
+       {
+        "name": "goalAssists",
+        "value": 6,
+        "displayValue": "6"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Assists: 5",
+     "value": 5,
+     "athlete": {
+      "displayName": "Evanilson",
+      "team": {
+       "displayName": "AFC Bournemouth",
+       "abbreviation": "BOU"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 6,
+        "displayValue": "6"
+       },
+       {
+        "name": "goalAssists",
+        "value": 5,
+        "displayValue": "5"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Assists: 5",
+     "value": 5,
+     "athlete": {
+      "displayName": "Florian Wirtz",
+      "team": {
+       "displayName": "Liverpool",
+       "abbreviation": "LIV"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 3,
+        "displayValue": "3"
+       },
+       {
+        "name": "goalAssists",
+        "value": 5,
+        "displayValue": "5"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Pascal Gross",
+      "team": {
+       "displayName": "Brighton & Hove Albion",
+       "abbreviation": "BHA"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 4,
+        "displayValue": "4"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "John McGinn",
+      "team": {
+       "displayName": "Aston Villa",
+       "abbreviation": "AVL"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 2,
+        "displayValue": "2"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 14, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Josko Gvardiol",
+      "team": {
+       "displayName": "Manchester City",
+       "abbreviation": "MNC"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 14,
+        "displayValue": "14"
+       },
+       {
+        "name": "totalGoals",
+        "value": 1,
+        "displayValue": "1"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Morgan Gibbs-White",
+      "team": {
+       "displayName": "Nottingham Forest",
+       "abbreviation": "NFO"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 3,
+        "displayValue": "3"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Bruno Fernandes",
+      "team": {
+       "displayName": "Manchester United",
+       "abbreviation": "MAN"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 5,
+        "displayValue": "5"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Andy Robertson",
+      "team": {
+       "displayName": "Tottenham Hotspur",
+       "abbreviation": "TOT"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 0,
+        "displayValue": "0"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 13, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Jaidon Anthony",
+      "team": {
+       "displayName": "Brentford",
+       "abbreviation": "BRE"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 13,
+        "displayValue": "13"
+       },
+       {
+        "name": "totalGoals",
+        "value": 1,
+        "displayValue": "1"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 12, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Bradley Barcola",
+      "team": {
+       "displayName": "Liverpool",
+       "abbreviation": "LIV"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 12,
+        "displayValue": "12"
+       },
+       {
+        "name": "totalGoals",
+        "value": 1,
+        "displayValue": "1"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    },
+    {
+     "displayValue": "Matches: 11, Assists: 4",
+     "value": 4,
+     "athlete": {
+      "displayName": "Johan Manzambi",
+      "team": {
+       "displayName": "Aston Villa",
+       "abbreviation": "AVL"
+      },
+      "statistics": [
+       {
+        "name": "appearances",
+        "value": 11,
+        "displayValue": "11"
+       },
+       {
+        "name": "totalGoals",
+        "value": 2,
+        "displayValue": "2"
+       },
+       {
+        "name": "goalAssists",
+        "value": 4,
+        "displayValue": "4"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "odds": {
+  "fake": 1
+ }
+}
