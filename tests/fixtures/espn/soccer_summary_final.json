@@ -1,0 +1,761 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "id": "28",
+      "name": "STATUS_FULL_TIME",
+      "state": "post",
+      "completed": true,
+      "description": "Full Time",
+      "detail": "FT",
+      "shortDetail": "FT"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "2",
+      "team": {
+       "abbreviation": "EVE",
+       "displayName": "Everton"
+      }
+     },
+     {
+      "homeAway": "away",
+      "score": "2",
+      "team": {
+       "abbreviation": "FUL",
+       "displayName": "Fulham"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "team": {
+     "displayName": "Everton"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "displayValue": "5"
+     },
+     {
+      "name": "yellowCards",
+      "displayValue": "1"
+     },
+     {
+      "name": "redCards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "displayValue": "0"
+     },
+     {
+      "name": "wonCorners",
+      "displayValue": "11"
+     },
+     {
+      "name": "saves",
+      "displayValue": "4"
+     },
+     {
+      "name": "possessionPct",
+      "displayValue": "48.8"
+     },
+     {
+      "name": "totalShots",
+      "displayValue": "20"
+     },
+     {
+      "name": "shotsOnTarget",
+      "displayValue": "6"
+     },
+     {
+      "name": "shotPct",
+      "displayValue": "0.3"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "displayValue": "368"
+     },
+     {
+      "name": "totalPasses",
+      "displayValue": "438"
+     },
+     {
+      "name": "passPct",
+      "displayValue": "0.8"
+     },
+     {
+      "name": "accurateCrosses",
+      "displayValue": "8"
+     },
+     {
+      "name": "totalCrosses",
+      "displayValue": "37"
+     },
+     {
+      "name": "crossPct",
+      "displayValue": "0.2"
+     },
+     {
+      "name": "totalLongBalls",
+      "displayValue": "49"
+     },
+     {
+      "name": "accurateLongBalls",
+      "displayValue": "25"
+     },
+     {
+      "name": "longballPct",
+      "displayValue": "0.5"
+     },
+     {
+      "name": "blockedShots",
+      "displayValue": "10"
+     },
+     {
+      "name": "effectiveTackles",
+      "displayValue": "4"
+     },
+     {
+      "name": "totalTackles",
+      "displayValue": "9"
+     },
+     {
+      "name": "tacklePct",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "9"
+     },
+     {
+      "name": "effectiveClearance",
+      "displayValue": "14"
+     },
+     {
+      "name": "totalClearance",
+      "displayValue": "14"
+     }
+    ]
+   },
+   {
+    "team": {
+     "displayName": "Fulham"
+    },
+    "statistics": [
+     {
+      "name": "foulsCommitted",
+      "displayValue": "12"
+     },
+     {
+      "name": "yellowCards",
+      "displayValue": "2"
+     },
+     {
+      "name": "redCards",
+      "displayValue": "0"
+     },
+     {
+      "name": "offsides",
+      "displayValue": "0"
+     },
+     {
+      "name": "wonCorners",
+      "displayValue": "5"
+     },
+     {
+      "name": "saves",
+      "displayValue": "4"
+     },
+     {
+      "name": "possessionPct",
+      "displayValue": "51.2"
+     },
+     {
+      "name": "totalShots",
+      "displayValue": "15"
+     },
+     {
+      "name": "shotsOnTarget",
+      "displayValue": "6"
+     },
+     {
+      "name": "shotPct",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "penaltyKickGoals",
+      "displayValue": "0"
+     },
+     {
+      "name": "penaltyKickShots",
+      "displayValue": "0"
+     },
+     {
+      "name": "accuratePasses",
+      "displayValue": "422"
+     },
+     {
+      "name": "totalPasses",
+      "displayValue": "484"
+     },
+     {
+      "name": "passPct",
+      "displayValue": "0.9"
+     },
+     {
+      "name": "accurateCrosses",
+      "displayValue": "5"
+     },
+     {
+      "name": "totalCrosses",
+      "displayValue": "13"
+     },
+     {
+      "name": "crossPct",
+      "displayValue": "0.4"
+     },
+     {
+      "name": "totalLongBalls",
+      "displayValue": "47"
+     },
+     {
+      "name": "accurateLongBalls",
+      "displayValue": "30"
+     },
+     {
+      "name": "longballPct",
+      "displayValue": "0.6"
+     },
+     {
+      "name": "blockedShots",
+      "displayValue": "5"
+     },
+     {
+      "name": "effectiveTackles",
+      "displayValue": "6"
+     },
+     {
+      "name": "totalTackles",
+      "displayValue": "9"
+     },
+     {
+      "name": "tacklePct",
+      "displayValue": "0.7"
+     },
+     {
+      "name": "interceptions",
+      "displayValue": "11"
+     },
+     {
+      "name": "effectiveClearance",
+      "displayValue": "33"
+     },
+     {
+      "name": "totalClearance",
+      "displayValue": "33"
+     }
+    ]
+   }
+  ]
+ },
+ "keyEvents": [
+  {
+   "type": {
+    "id": "80",
+    "text": "Kickoff",
+    "type": "kickoff"
+   },
+   "clock": {
+    "value": 0,
+    "displayValue": ""
+   },
+   "scoringPlay": false,
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 571,
+    "displayValue": "10'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Calvin Bassey"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 780,
+    "displayValue": "13'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "129",
+    "text": "Start Delay",
+    "type": "start-delay"
+   },
+   "clock": {
+    "value": 780,
+    "displayValue": "13'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 811,
+    "displayValue": "14'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Kevin"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Ryan Sessegnon"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 815,
+    "displayValue": "14'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "130",
+    "text": "End Delay",
+    "type": "end-delay"
+   },
+   "clock": {
+    "value": 815,
+    "displayValue": "14'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 1117,
+    "displayValue": "19'"
+   },
+   "scoringPlay": true,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Thierno Barry"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 1310,
+    "displayValue": "22'"
+   },
+   "scoringPlay": true,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Hugo Larsson"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Rodrigo Muniz"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 1415,
+    "displayValue": "24'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Tyler Dibling"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 1798,
+    "displayValue": "30'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Josh King"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Hugo Larsson"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "81",
+    "text": "Halftime",
+    "type": "halftime"
+   },
+   "clock": {
+    "value": 2700,
+    "displayValue": "45'+3'"
+   },
+   "scoringPlay": false,
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "82",
+    "text": "Start 2nd Half",
+    "type": "start-2nd-half"
+   },
+   "clock": {
+    "value": 2700,
+    "displayValue": "45'"
+   },
+   "scoringPlay": false,
+   "participants": []
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3501,
+    "displayValue": "59'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Tom Cairney"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Josh King"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3508,
+    "displayValue": "59'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Kenny Tete"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Timothy Castagne"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 3514,
+    "displayValue": "59'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Alex Iwobi"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "César Palacios"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "70",
+    "text": "Goal",
+    "type": "goal"
+   },
+   "clock": {
+    "value": 4063,
+    "displayValue": "68'"
+   },
+   "scoringPlay": true,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Kiernan Dewsbury-Hall"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "94",
+    "text": "Yellow Card",
+    "type": "yellow-card"
+   },
+   "clock": {
+    "value": 4343,
+    "displayValue": "73'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Rodrigo Muniz"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "137",
+    "text": "Goal - Header",
+    "type": "goal---header"
+   },
+   "clock": {
+    "value": 4909,
+    "displayValue": "82'"
+   },
+   "scoringPlay": true,
+   "team": {
+    "displayName": "Fulham"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Kenny Tete"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Shea Charles"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 5153,
+    "displayValue": "86'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Harrison Armstrong"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Hayden Hackney"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "76",
+    "text": "Substitution",
+    "type": "substitution"
+   },
+   "clock": {
+    "value": 5159,
+    "displayValue": "86'"
+   },
+   "scoringPlay": false,
+   "team": {
+    "displayName": "Everton"
+   },
+   "participants": [
+    {
+     "athlete": {
+      "displayName": "Tyrique George"
+     }
+    },
+    {
+     "athlete": {
+      "displayName": "Tyler Dibling"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "id": "83",
+    "text": "End Regular Time",
+    "type": "end-regular-time"
+   },
+   "clock": {
+    "value": 5400,
+    "displayValue": "90'+4'"
+   },
+   "scoringPlay": false,
+   "participants": []
+  }
+ ],
+ "odds": [
+  {
+   "details": "EVE -0.5",
+   "overUnder": 2.5
+  }
+ ],
+ "pickcenter": [
+  {
+   "spread": -0.5
+  }
+ ]
+}

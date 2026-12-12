@@ -13,6 +13,7 @@ from app.config import settings
 from app.db import engine
 from app.details import POISSON_MODEL, router as details_router
 from app.nfl_detail import router as nfl_router
+from app.soccer_detail import router as soccer_router
 from app.match_status import SOURCE_SQL, live_cutoff, with_stale_flag
 from app.diagnostics import router as diagnostics_router
 from app.security.wp_bridge_router import router as wp_bridge_router
@@ -38,6 +39,7 @@ app.include_router(brand_router)
 app.include_router(tactical_shorts_router)
 app.include_router(details_router)
 app.include_router(nfl_router)
+app.include_router(soccer_router)
 app.include_router(diagnostics_router)
 app.include_router(wp_bridge_router)
 app.include_router(auto_analyst_router)
