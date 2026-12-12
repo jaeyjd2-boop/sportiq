@@ -173,6 +173,7 @@ def slim_summary(data: dict) -> dict:
         "stats_scope": "game",
         "team_stats": stats,
         "events": events,
+        "venue": ((data.get("gameInfo") or {}).get("venue") or {}).get("fullName") or None,
         "source": "ESPN",
     }
 
