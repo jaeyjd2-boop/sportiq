@@ -220,6 +220,33 @@ class StandingsFallbackTests(unittest.TestCase):
         rest = [r for r in rows if r["zone"] != "PO"]
         self.assertGreaterEqual(min(r["pct"] for r in po), max(r["pct"] for r in rest))
 
+    def test_mls_two_conferences_all_30_clubs(self):
+        # The flat soccer parser joined East and West into one table and cut it at 24 rows.
+        def ent(full, short, pts, w, rank, gf=40, ga=30):
+            return {"team": {"displayName": full, "shortDisplayName": short, "abbreviation": short[:3].upper()},
+                    "stats": [{"name": "points", "value": pts}, {"name": "wins", "value": w},
+                              {"name": "ties", "value": 4}, {"name": "losses", "value": 30 - w},
+                              {"name": "gamesPlayed", "value": 34}, {"name": "pointsFor", "value": gf},
+                              {"name": "pointsAgainst", "value": ga}, {"name": "rank", "value": rank}]}
+        east = [ent(f"East Club {i}", f"E{i}", 70 - i * 2, 20 - i, i + 1) for i in range(15)]
+        west = [ent(f"West Club {i}", f"W{i}", 70 - i * 2, 20 - i, i + 1) for i in range(15)]
+        west[0], west[1] = west[1], west[0]  # ESPN's entry order is not the table order
+        data = {"children": [{"abbreviation": "East", "name": "Eastern Conference", "standings": {"entries": east}},
+                             {"abbreviation": "West", "name": "Western Conference", "standings": {"entries": west}}]}
+        res = self.get("MLS", data)
+        rows = res["standings"]
+        self.assertEqual(len(rows), 30)
+        self.assertTrue(res["grouped"])
+        self.assertEqual(res["groups"], ["동부", "서부"])
+        self.assertEqual(res["rank_basis"], "points")
+        w = [r for r in rows if r["group"] == "서부"]
+        self.assertEqual([r["rank"] for r in w], list(range(1, 16)))
+        self.assertEqual(w[0]["team_full"], "West Club 0")
+        self.assertEqual(w[0]["team"], "W0")
+        self.assertEqual((w[0]["pts_label"], w[0]["d"], w[0]["gd"]), ("70점", 4, 10))
+        self.assertEqual(sum(1 for r in w if r["zone"] == "PO"), 9)
+        self.assertNotIn("_espn_rank", w[0])
+
     def test_nfl_season_sim_uses_17_games(self):
         data = json.loads((FIX / "football_nfl.json").read_text(encoding="utf-8"))
         dc._CACHE.pop("standings_NFL", None)

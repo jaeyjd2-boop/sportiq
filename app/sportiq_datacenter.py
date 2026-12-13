@@ -1202,6 +1202,10 @@ _US_GROUP_LEAGUES = {
     "WNBA": {"East": "동부", "West": "서부", "E": "동부", "W": "서부", "playoff": 0, "playin": 0, "mode": "pct", "league_playoff": 8},
     "NHL": {"East": "동부", "West": "서부", "playoff": 8, "playin": 0, "mode": "points"},
     "NFL": {"AFC": "AFC", "NFC": "NFC", "playoff": 7, "playin": 0, "mode": "pct"},
+    # MLS: two 15-club conferences (the flat soccer parser joined them and cut
+    # the table at 24, dropping six clubs). Top 9 per conference reach the playoffs
+    # (7 direct, 8-9 wild card); ordered by points, then ESPN's own rank.
+    "MLS": {"East": "동부", "West": "서부", "playoff": 9, "playin": 0, "mode": "soccer"},
 }
 
 
@@ -1233,7 +1237,8 @@ def _us_group_rows(league_code, data):
                 except (TypeError, ValueError):
                     return default
             w, l = int(num("wins")), int(num("losses"))
-            ties = int(num("ties")) if league_code == "NFL" else 0
+            soccer = cfg["mode"] == "soccer"
+            ties = int(num("ties")) if league_code == "NFL" or soccer else 0
             otl = int(num("otLosses", num("overtimeLosses"))) if league_code == "NHL" else None
             gp = int(num("gamesPlayed", 0)) or (w + l + ties + (otl or 0))
             pct = st.get("winPercent")
@@ -1252,7 +1257,16 @@ def _us_group_rows(league_code, data):
                 "form": [],
                 "_seed": int(num("playoffSeed", 0)) or None,
             }
-            if league_code == "NHL":
+            if soccer:
+                pts_val = int(num("points", w * 3 + ties))
+                row["team"] = team.get("shortDisplayName") or name
+                row["team_full"] = name
+                row["pct"] = None
+                row["pts"] = pts_val
+                row["pts_label"] = f"{pts_val}점"
+                row["_pts"] = pts_val
+                row["_espn_rank"] = int(num("rank", 0)) or 99
+            elif league_code == "NHL":
                 row["otl"] = otl or 0
                 row["pts"] = pts_val
                 row["pts_label"] = f"{pts_val}점"
@@ -1261,13 +1275,16 @@ def _us_group_rows(league_code, data):
                 row["pts_label"] = f"{row['pct']:.3f}".lstrip("0") if row["pct"] is not None else f"{w}승"
                 row["_pts"] = w
             group_rows.append(row)
-        if cfg["mode"] == "points":
+        if cfg["mode"] == "soccer":
+            order = lambda r: (-(r["pts"] or 0), r["_espn_rank"], -r["w"], -r["gd"], -r["gf"])
+        elif cfg["mode"] == "points":
             order = lambda r: (-(r["pts"] or 0), r["gp"], r["_seed"] or 99, -r["w"])
         else:
             order = lambda r: (-(r["pct"] or 0), r["_seed"] or 99, -r["w"], r["l"])
         group_rows.sort(key=order)
         for i, r in enumerate(group_rows, start=1):
             seed = r.pop("_seed", None)
+            r.pop("_espn_rank", None)
             r["rank"] = i
             r["seed"] = seed
             pos = seed or i
@@ -1585,7 +1602,7 @@ def get_standings(league: str = Query("EPL")):
         # Conference tables (NBA/NHL/NFL): rank is within "group".
         res["grouped"] = True
         res["groups"] = groups
-        res["rank_basis"] = "points" if lg == "NHL" else "win_pct"
+        res["rank_basis"] = "points" if lg in ("NHL", "MLS") else "win_pct"
     _cache_set(cache_key, res)
     return res
 
