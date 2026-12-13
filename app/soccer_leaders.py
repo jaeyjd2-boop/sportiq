@@ -22,6 +22,7 @@ LEAGUES = {
     "ligue1": "fra.1", "eredivisie": "ned.1", "primeira-liga": "por.1", "ucl": "uefa.champions", "brasileirao": "bra.1",
     "scottish-premiership": "sco.1", "belgian-pro-league": "bel.1", "austrian-bundesliga": "aut.1", "super-lig": "tur.1",
     "danish-superliga": "den.1", "2-bundesliga": "ger.2", "a-league": "aus.1", "csl": "chn.1",
+    "eerste-divisie": "ned.2",
 }
 _KINDS = (("goalsLeaders", "goals", "totalGoals"), ("assistsLeaders", "assists", "goalAssists"))
 _CACHE: dict = {}

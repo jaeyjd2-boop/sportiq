@@ -62,6 +62,7 @@ TEAM_LEAGUES: Dict[str, Tuple[str, str, str, str]] = {
     "2-bundesliga": ("BUNDESLIGA2", "soccer/ger.2", "soccer", "2. 분데스리가"),
     "a-league": ("ALEAGUE", "soccer/aus.1", "soccer", "A리그"),
     "csl": ("CSL", "soccer/chn.1", "soccer", "중국 슈퍼리그"),
+    "eerste-divisie": ("EERSTE", "soccer/ned.2", "soccer", "에이르스터 디비시"),
     "mls": ("MLS", "soccer/usa.1", "soccer", "MLS"),
     "mlb": ("MLB", "baseball/mlb", "baseball", "MLB"),
     "nba": ("NBA", "basketball/nba", "basketball", "NBA"),
