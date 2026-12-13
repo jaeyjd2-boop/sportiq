@@ -51,6 +51,9 @@ TEAM_LEAGUES: Dict[str, Tuple[str, str, str, str]] = {
     "seriea": ("SERIEA", "soccer/ita.1", "soccer", "세리에 A"),
     "ligue1": ("LIGUE1", "soccer/fra.1", "soccer", "리그 1"),
     "jleague": ("JLEAGUE", "soccer/jpn.1", "soccer", "J1리그"),
+    "championship": ("CHAMPIONSHIP", "soccer/eng.2", "soccer", "EFL 챔피언십"),
+    "eredivisie": ("EREDIVISIE", "soccer/ned.1", "soccer", "에레디비시"),
+    "primeira-liga": ("PRIMEIRA", "soccer/por.1", "soccer", "프리메이라리가"),
     "mls": ("MLS", "soccer/usa.1", "soccer", "MLS"),
     "mlb": ("MLB", "baseball/mlb", "baseball", "MLB"),
     "nba": ("NBA", "basketball/nba", "basketball", "NBA"),
@@ -121,7 +124,12 @@ def korean_name(name_en: str, sport: str) -> Optional[str]:
         ko = _localize_team_ko_v37(name_en, sport)
     except Exception:
         return None
-    return ko if re.search("[가-힣]", ko or "") else None
+    if re.search("[가-힣]", ko or ""):
+        return ko
+    if sport == "soccer":
+        from app.extra_team_ko import SOCCER_KO
+        return SOCCER_KO.get(name_en)
+    return None
 
 
 # --------------------------------------------------------------------------
