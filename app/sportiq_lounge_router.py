@@ -22790,6 +22790,69 @@ _STATE_RANK_V4717 = {"pre": 0, "in": 1, "post": 2}
 _LIVE_SCORE_LATCH_V5: Dict[str, Dict[str, Any]] = {}
 _LIVE_SCORE_LATCH_TTL_V5 = 1200.0
 _LIVE_SCORE_CORRECTION_SEC_V5 = 180.0
+# Render runs two uvicorn workers in one container, each with its own scoreboard cache, so a
+# per-process latch still let the board alternate between the two. The latch is shared through
+# a file both workers read and write under a lock. None = memory only (tests, no fcntl).
+_LIVE_LATCH_FILE_V5: Optional[str] = os.environ.get("SQ_LIVE_LATCH_FILE", "/tmp/sq_live_score_latch_v5.json")
+
+
+class _SharedLiveLatchV5:
+    """Load the shared live latch into _LIVE_SCORE_LATCH_V5 on enter, write it back on exit."""
+
+    def __init__(self) -> None:
+        self._fh = None
+
+    def __enter__(self) -> "_SharedLiveLatchV5":
+        path = _LIVE_LATCH_FILE_V5
+        if not path:
+            return self
+        try:
+            import fcntl as _fcntl_v5
+            self._fh = open(path + ".lock", "a+")
+            _fcntl_v5.flock(self._fh.fileno(), _fcntl_v5.LOCK_EX)
+            # time.monotonic() differs between processes; the file keeps wall-clock times.
+            off = time.monotonic() - time.time()
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                _LIVE_SCORE_LATCH_V5.clear()
+                for k, v in data.items():
+                    if isinstance(v, dict) and "seen" in v:
+                        v = dict(v)
+                        v["seen"] = float(v["seen"]) + off
+                        if v.get("lower_since"):
+                            v["lower_since"] = float(v["lower_since"]) + off
+                        _LIVE_SCORE_LATCH_V5[k] = v
+        except FileNotFoundError:
+            pass
+        except Exception:
+            pass
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        if self._fh is None:
+            return
+        try:
+            off = time.time() - time.monotonic()
+            out = {}
+            for k, v in _LIVE_SCORE_LATCH_V5.items():
+                v = dict(v)
+                v["seen"] = v["seen"] + off
+                if v.get("lower_since"):
+                    v["lower_since"] = v["lower_since"] + off
+                out[k] = v
+            tmp = _LIVE_LATCH_FILE_V5 + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(out, f, ensure_ascii=False)
+            os.replace(tmp, _LIVE_LATCH_FILE_V5)
+        except Exception:
+            pass
+        finally:
+            try:
+                self._fh.close()
+            except Exception:
+                pass
+            self._fh = None
 
 
 def _score_int_v5(v: Any) -> Optional[int]:
@@ -22830,7 +22893,7 @@ def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float]
     Latch value: (seen_at, score, state, status_badge)."""
     now_m = time.monotonic() if now_m is None else now_m
     held = 0
-    with _FINAL_LATCH_LOCK_V4717:
+    with _FINAL_LATCH_LOCK_V4717, _SharedLiveLatchV5():
         for k in [k for k, v in _FINAL_LATCH_V4717.items() if now_m - v[0] > _FINAL_LATCH_TTL_V4717]:
             _FINAL_LATCH_V4717.pop(k, None)
         for it in items or []:
