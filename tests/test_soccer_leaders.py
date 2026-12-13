@@ -76,11 +76,11 @@ class StandingsBlockTests(unittest.TestCase):
         with patch.object(soccer_leaders, "_fetch", side_effect=ValueError("HTTP 500")):
             self.assertEqual(soccer_leaders.leaders_html("laliga", str), "")
 
-    def test_standings_page_only_for_football(self):
+    def test_standings_page_football_block_not_for_other_leagues(self):
         from app import sportiq_seo
         with patch.object(soccer_leaders, "leaders_html", return_value="<h2>득점·도움 순위</h2>") as f:
             self.assertEqual(sportiq_seo._leaders_html("epl", "soccer"), "<h2>득점·도움 순위</h2>")
-            self.assertEqual(sportiq_seo._leaders_html("nba", "basketball"), "")
+            self.assertEqual(sportiq_seo._leaders_html("kbl", "basketball"), "")
         self.assertEqual(f.call_count, 1)
 
 

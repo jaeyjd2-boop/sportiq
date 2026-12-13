@@ -711,14 +711,17 @@ def _standings_today_matches_box_html(slug: str, code: str, name: str) -> str:
 
 
 def _leaders_html(slug: str, sport: str) -> str:
-    """Top scorers / assists under a football table (ESPN season statistics, app.soccer_leaders)."""
-    if sport != "soccer":
-        return ""
+    """Player leaders under a table: football goals/assists (app.soccer_leaders), NBA/NHL/NFL (app.us_leaders)."""
     try:
-        from app import soccer_leaders
-        return soccer_leaders.leaders_html(slug, lambda en: _ko_team(en, "soccer"))
+        if sport == "soccer":
+            from app import soccer_leaders
+            return soccer_leaders.leaders_html(slug, lambda en: _ko_team(en, "soccer"))
+        if slug in ("nba", "nhl", "nfl") and sport:
+            from app import us_leaders
+            return us_leaders.leaders_html(slug, lambda en: _ko_team(en, sport))
     except Exception:
         return ""
+    return ""
 
 
 def build_standings_league_html(slug: str) -> Optional[str]:
