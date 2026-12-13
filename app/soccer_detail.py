@@ -119,6 +119,20 @@ def _event_kind(k: dict) -> str | None:
     return None
 
 
+def _lineup(data: dict) -> list:
+    """Players who took part (started or came on): ESPN athlete id, side, starter."""
+    out = []
+    for t in data.get("rosters") or []:
+        side = t.get("homeAway")
+        if side not in ("home", "away"):
+            continue
+        for p in t.get("roster") or []:
+            aid = str((p.get("athlete") or {}).get("id") or "")
+            if aid and (p.get("starter") or p.get("subbedIn")):
+                out.append({"id": aid, "side": side, "starter": bool(p.get("starter"))})
+    return out
+
+
 def slim_summary(data: dict) -> dict:
     """Team stats and goal/card timeline; raises ValueError on an unexpected shape."""
     comp = (data.get("header") or {}).get("competitions", [None])[0]
@@ -176,6 +190,7 @@ def slim_summary(data: dict) -> dict:
         "team_stats": stats,
         "events": events,
         "venue": ((data.get("gameInfo") or {}).get("venue") or {}).get("fullName") or None,
+        "lineup": _lineup(data),
         "source": "ESPN",
     }
 
