@@ -159,6 +159,10 @@ def collect_schedule(espn_client=None, as_client=None, now=None, kr_client=None)
                 continue
             items = espn_client.league_window(league, first, last)
             result[league.key] = _store(items, league.sport, "espn:")
+        for league in espn.SOCCER_LEAGUES:
+            # No adoption: these leagues have no rows from another source to take over.
+            items = espn_client.league_window(league, first, last)
+            result[league.key] = _store(items, league.sport, "espn:", adopt=False)
         # API-SPORTS costs quota per date: whole window every 6 h, today otherwise.
         now_dt = now or datetime.now(timezone.utc)
         full = now_dt.hour % 6 == 0
@@ -231,7 +235,7 @@ def sports_needing_live_poll(now=None):
         rows = c.execute(text("""
             SELECT DISTINCT s.code AS sport, l.provider_league_id AS league
             FROM matches m JOIN sports s ON s.id=m.sport_id JOIN leagues l ON l.id=m.league_id
-            WHERE (s.code <> 'football' OR m.provider_match_id LIKE 'kr:%')
+            WHERE (s.code <> 'football' OR m.provider_match_id LIKE 'kr:%' OR m.provider_match_id LIKE 'espn:%')
               AND (m.provider_match_id LIKE 'espn:%' OR m.provider_match_id LIKE 'as:%'
                    OR m.provider_match_id LIKE 'kr:%')
               AND ((m.status IN :live AND m.start_time >= :old)
@@ -273,11 +277,11 @@ def collect_live(espn_client=None, as_client=None, now=None, kr_client=None, inc
         own = espn_client is None
         espn_client = espn_client or espn.EspnClient()
         try:
-            for league in espn.LEAGUES:
+            for league in espn.LEAGUES + espn.SOCCER_LEAGUES:
                 if league.key in espn_keys:
                     # league_window adds the previous US date for date-based leagues.
                     items = espn_client.league_window(league, today, today)
-                    result[league.key] = _store(items, league.sport, "espn:")
+                    result[league.key] = _store(items, league.sport, "espn:", adopt=league.sport != "football")
         finally:
             if own:
                 espn_client.close()

@@ -17,9 +17,10 @@ from app import collector, multisport
 from app.providers import api_sports, espn, kr_scoreboard
 
 FIX = Path(__file__).parent / "fixtures" / "espn"
-LEAGUE = {lg.key: lg for lg in espn.LEAGUES}
+LEAGUE = {lg.key: lg for lg in espn.LEAGUES + espn.SOCCER_LEAGUES}
 FIXTURE_FOR = {"NBA": "basketball_nba", "MLB": "baseball_mlb", "NHL": "hockey_nhl", "NFL": "football_nfl",
-               "NCAAW_VB": "volleyball_ncaaw", "ATP": "tennis_atp", "WTA": "tennis_wta", "UFC": "mma_ufc"}
+               "NCAAW_VB": "volleyball_ncaaw", "ATP": "tennis_atp", "WTA": "tennis_wta", "UFC": "mma_ufc",
+               "J1": "soccer_j1"}
 SHORT_CODES = {"NS", "LIVE", "HT", "FT", "AET", "PEN", "PST", "CANC", "SUSP", "ABD", "AWD"}
 
 
@@ -65,7 +66,7 @@ class FakeEspn:
     def handler(self, request):
         self.requests.append((request.url.path, dict(request.url.params)))
         slug = request.url.path.removeprefix("/apis/site/v2/sports/").removesuffix("/scoreboard")
-        lg = next((x for x in espn.LEAGUES if x.slug == slug), None)
+        lg = next((x for x in espn.LEAGUES + espn.SOCCER_LEAGUES if x.slug == slug), None)
         if lg is None or lg.key in self.fail:
             return httpx.Response(500, json={})
         return httpx.Response(200, json=load(FIXTURE_FOR[lg.key]))
@@ -162,10 +163,17 @@ class CollectAndApiTests(unittest.TestCase):
         counts = self.counts()
         for sport in ("basketball", "baseball", "hockey", "american_football", "volleyball", "tennis", "mma"):
             self.assertGreater(counts.get(sport, 0), 0, sport)
-        self.assertNotIn("football", counts)
+        # J1 (espn.SOCCER_LEAGUES) is the only football here: espn:... rows under the football sport.
+        self.assertEqual(counts.get("football"), 3)
+        with self.eng.connect() as c:
+            j1 = c.execute(text("SELECT m.provider_match_id, l.name, l.country, m.status FROM matches m "
+                                "JOIN sports s ON s.id=m.sport_id JOIN leagues l ON l.id=m.league_id "
+                                "WHERE s.code='football'")).all()
+        self.assertTrue(all(r[0].startswith("espn:") and r[1:3] == ("J1 League", "Japan") for r in j1))
+        self.assertTrue(all(r[3] == "LIVE" for r in j1))
         # FIXTURE_LOOKAHEAD_DAYS=2 (render.yaml): yesterday..tomorrow = 3 UTC days, plus the
-        # previous US date -> 4 requests per date-based league (5), 1 per event league (3).
-        self.assertEqual(len(fake.requests), 5 * 4 + 3)
+        # previous US date -> 4 requests per date-based league (5 + J1), 1 per event league (3).
+        self.assertEqual(len(fake.requests), 6 * 4 + 3)
         self.assertFalse(any(k.startswith("as:") for k in res))
 
     def test_api_endpoints_for_new_sports(self):
@@ -198,6 +206,23 @@ class CollectAndApiTests(unittest.TestCase):
                 "goals": {"home": 2, "away": 1}}
         self.assertEqual(collector.store_fixtures([item]), 1)
         self.assertEqual(self.counts(), {"football": 1})
+
+    def test_live_j1_game_is_refetched_without_touching_other_football(self):
+        self.run_schedule(now=datetime(2026, 11, 22, 12, tzinfo=timezone.utc))
+        collector.store_fixtures([{"fixture": {"id": "fd:9", "date": "2026-12-13T05:00:00Z",
+                                               "status": {"short": "2H", "long": "IN_PLAY"}, "venue": {"name": None},
+                                               "referee": None},
+                                   "league": {"id": "fd:2021", "name": "Premier League"}, "country": {"name": "England"},
+                                   "teams": {"home": {"id": "fd:1", "name": "A"}, "away": {"id": "fd:2", "name": "B"}},
+                                   "goals": {"home": 1, "away": 0}}])
+        targets = multisport.sports_needing_live_poll(datetime(2026, 12, 13, 6, tzinfo=timezone.utc))
+        self.assertIn(("football", "espn:J1"), targets)
+        self.assertNotIn(("football", "fd:2021"), targets)  # football-data games keep their own job
+        fake = FakeEspn()
+        with patch.object(espn.time, "sleep"):
+            res = multisport.collect_live(espn_client=espn_client(fake), now=datetime(2026, 12, 13, 6, tzinfo=timezone.utc))
+        self.assertEqual(res.get("J1"), 3)
+        self.assertTrue(any(path.endswith("/soccer/jpn.1/scoreboard") for path, _ in fake.requests))
 
     def test_live_poll_only_when_needed(self):
         fake = FakeEspn()
