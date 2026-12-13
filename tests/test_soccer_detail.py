@@ -55,6 +55,23 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual((barry["player_id"], barry["assist_id"]), ("274197", None))
         self.assertTrue(all(e["player_id"] is None for e in ev if e is not barry))  # fixture has no other ids
 
+    def test_lineup_only_players_who_played(self):
+        data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
+        self.assertEqual(soccer_detail.slim_summary(data)["lineup"], [])  # fixture has no rosters
+        data["rosters"] = [
+            {"homeAway": "home", "roster": [
+                {"starter": True, "subbedIn": False, "athlete": {"id": "274197"}},
+                {"starter": False, "subbedIn": True, "athlete": {"id": "11"}},
+                {"starter": False, "subbedIn": False, "athlete": {"id": "12"}},
+            ]},
+            {"homeAway": "away", "roster": [{"starter": True, "athlete": {"id": 21}}]},
+        ]
+        self.assertEqual(soccer_detail.slim_summary(data)["lineup"], [
+            {"id": "274197", "side": "home", "starter": True},
+            {"id": "11", "side": "home", "starter": False},
+            {"id": "21", "side": "away", "starter": True},
+        ])
+
     def test_venue(self):
         data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
         self.assertIsNone(soccer_detail.slim_summary(data)["venue"])
