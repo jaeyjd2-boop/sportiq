@@ -46,6 +46,15 @@ class MatchingTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_athlete_ids(self):
+        data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
+        first = next(k for k in data["keyEvents"] if k.get("scoringPlay"))
+        first["participants"][0]["athlete"]["id"] = "274197"
+        ev = soccer_detail.slim_summary(data)["events"]
+        barry = next(e for e in ev if e["player"] == "Thierno Barry")
+        self.assertEqual((barry["player_id"], barry["assist_id"]), ("274197", None))
+        self.assertTrue(all(e["player_id"] is None for e in ev if e is not barry))  # fixture has no other ids
+
     def test_venue(self):
         data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
         self.assertIsNone(soccer_detail.slim_summary(data)["venue"])
