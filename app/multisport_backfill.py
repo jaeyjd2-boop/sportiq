@@ -11,6 +11,11 @@ matches in small steps:
   head-to-head covers the whole current season (MLB: the 2026 season that
   just ended), then the previous season. One request per team per season
   plus one for the team list.
+* The football leagues read from ESPN (espn.SOCCER_LEAGUES: J1 and the
+  others ZYNK's Korean players play in) get team tasks only: ESPN answers
+  date ranges for soccer with nothing, and their games of the last days
+  come with the schedule job. ?season= is the start year (2025 = 2025-26).
+  Stored without adoption, so football-data rows are never touched.
 
 Every task is recorded in espn_backfill_progress once its request
 succeeded, so redeploys resume where they stopped and finished days are
@@ -33,7 +38,7 @@ log = logging.getLogger("sportiq-multisport-backfill")
 DAYS_BACK = 30
 MAX_REQUESTS_PER_RUN = 25
 FINISHED = ("FT", "AET", "PEN")
-TEAM_SCHEDULE_LEAGUES = ("NFL", "NBA", "NHL", "MLB")
+TEAM_SCHEDULE_LEAGUES = ("NFL", "NBA", "NHL", "MLB") + tuple(lg.key for lg in espn.SOCCER_LEAGUES)
 RECENT_FIRST_DAYS = 7
 
 
@@ -80,6 +85,7 @@ def plan(today, done):
     (NFL first: 30 days hold too few NFL meetings), then older days.
     """
     leagues = {lg.key: lg for lg in espn.LEAGUES if multisport.source_for(lg.sport) == "espn"}
+    team_leagues = {**leagues, **{lg.key: lg for lg in espn.SOCCER_LEAGUES}}
     first, last = today - timedelta(days=DAYS_BACK), today - timedelta(days=2)
 
     def day_tasks(offsets):
@@ -101,7 +107,7 @@ def plan(today, done):
         if lg.mode == "event" and f"range:{lg.key}" not in done:
             tasks.append((f"range:{lg.key}", "range", lg, (first, last)))
     for key in TEAM_SCHEDULE_LEAGUES:
-        lg = leagues.get(key)
+        lg = team_leagues.get(key)
         if lg is None:
             continue
         season = season_label(key, today)
@@ -114,7 +120,7 @@ def plan(today, done):
                 tasks.append((f"team:{key}:{season}:{tid}", "team", lg, (tid, season)))
     # Previous season (head-to-head across seasons), after the current one.
     for key in TEAM_SCHEDULE_LEAGUES:
-        lg = leagues.get(key)
+        lg = team_leagues.get(key)
         if lg is None:
             continue
         season = season_label(key, today)
@@ -165,7 +171,8 @@ def collect_backfill(espn_client=None, now=None, max_requests=MAX_REQUESTS_PER_R
                 items = client.team_schedule(lg, tid, param)
             if not client.last_ok:
                 continue                   # retried on a later run
-            n = multisport._store(_finished(items), lg.sport, "espn:")
+            # Football (espn.SOCCER_LEAGUES): no adoption, the fd:... rows of other leagues stay as they are.
+            n = multisport._store(_finished(items), lg.sport, "espn:", adopt=lg.sport != "football")
             detail = arg[1].isoformat() if kind == "range" else None
             _mark(key, n, detail)
             done[key] = detail

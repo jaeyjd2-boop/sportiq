@@ -49,7 +49,7 @@ class FakeEspn:
     def handler(self, request):
         path = request.url.path.removeprefix("/apis/site/v2/sports/")
         self.requests.append((path, dict(request.url.params)))
-        lg = next((x for x in espn.LEAGUES if path.startswith(x.slug + "/")), None)
+        lg = next((x for x in espn.LEAGUES + espn.SOCCER_LEAGUES if path.startswith(x.slug + "/")), None)
         if lg is None or lg.key in self.fail:
             return httpx.Response(500, json={})
         rest = path[len(lg.slug) + 1:]
@@ -95,9 +95,10 @@ class BackfillTests(unittest.TestCase):
                 break
         self.assertTrue(all(n <= 25 for n in runs), runs)
         self.assertGreater(len(runs), 1)
-        # 5 date leagues x 29 days (2..30 days ago) + 3 event ranges + 4 team lists
-        # + 4 leagues x 2 teams x 2 seasons (current, previous)
-        self.assertEqual(sum(runs), 5 * 29 + 3 + 4 + 16)
+        # 5 date leagues x 29 days (2..30 days ago) + 3 event ranges + team lists (4 US + the ESPN
+        # football leagues) + those leagues x 2 teams x 2 seasons (current, previous). Football: no day tasks.
+        n_team = 4 + len(espn.SOCCER_LEAGUES)
+        self.assertEqual(sum(runs), 5 * 29 + 3 + n_team + n_team * 4)
         self.assertTrue(self.statuses() <= set(bf.FINISHED))     # finished matches only
 
         # Done tasks are never fetched again (e.g. after a redeploy).
@@ -123,6 +124,8 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(seasons("football/nfl/teams/"), ["2025", "2025", "default", "default"])
         self.assertEqual(seasons("basketball/nba/teams/"), ["2026", "2026", "default", "default"])
         self.assertEqual(seasons("hockey/nhl/teams/"), ["2026", "2026", "default", "default"])
+        # ESPN football: start year, like NFL (2025 = 2025-26)
+        self.assertEqual(seasons("soccer/jpn.1/teams/"), ["2025", "2025", "default", "default"])
 
     def test_season_param_format(self):
         self.assertEqual(bf.espn_season_param("NBA", "2025"), "2026")
@@ -165,6 +168,26 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(dates, sorted(dates, reverse=True))
         self.assertTrue(any(d < (NOW - timedelta(days=300)).date().isoformat() for d in dates))  # last season included
         self.assertEqual(an["home"]["form"]["played"], 5)
+
+    def test_espn_football_backfill_leaves_football_data_rows_alone(self):
+        # A football-data game with the same names and kickoff as an ESPN J1 game must keep its fd: id.
+        when = (NOW - timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:00Z")
+        collector.store_fixtures([{"fixture": {"id": "fd:77", "date": when, "status": {"short": "FT", "long": "FT"},
+                                               "venue": {"name": None}, "referee": None},
+                                   "league": {"id": "fd:2021", "name": "PL"}, "country": {"name": "England"},
+                                   "teams": {"home": {"id": "fd:1", "name": "Team 2"}, "away": {"id": "fd:2", "name": "Team 1"}},
+                                   "goals": {"home": 1, "away": 0}}])
+        fake = FakeEspn()
+        for _ in range(30):
+            if self.run_bf(fake)["progress"]["tasks_left"] == 0:
+                break
+        with self.eng.connect() as c:
+            rows = c.execute(text("SELECT m.provider_match_id, l.name FROM matches m JOIN sports s ON s.id=m.sport_id "
+                                  "JOIN leagues l ON l.id=m.league_id WHERE s.code='football'")).all()
+        self.assertIn(("fd:77", "PL"), [tuple(r) for r in rows])
+        espn_rows = [r for r in rows if r[0].startswith("espn:")]
+        self.assertTrue(espn_rows)
+        self.assertTrue({r[1] for r in espn_rows} <= {lg.name for lg in espn.SOCCER_LEAGUES})
 
     def test_football_analysis_unchanged(self):
         def fd(i, when, status="FT", hs=1, as_=0):
