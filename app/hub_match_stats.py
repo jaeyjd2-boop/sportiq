@@ -15,6 +15,7 @@ import time
 import httpx
 
 from app import nfl_detail, soccer_detail
+from app.kr_players_ko import KR_PLAYERS
 
 HOSTS = ("https://site.api.espn.com", "https://site.web.api.espn.com")
 TIMEOUT = 4.0
@@ -110,14 +111,31 @@ def render(d: dict, home: str, away: str) -> str:
                      f'<tr><th {_TH}></th>{head}</tr>{row("home", q_h)}{row("away", q_a)}</table></div>')
 
     events = d.get("events") or []
+    kr = []
+    for p in d.get("lineup") or []:
+        ko = KR_PLAYERS.get(str(p.get("id") or ""))
+        if not ko or any(x[0] == ko for x in kr):
+            continue
+        g = sum(1 for ev in events if ev.get("kind") in ("goal", "penalty") and ev.get("player_id") == p["id"])
+        a = sum(1 for ev in events if ev.get("kind") == "goal" and ev.get("assist_id") == p["id"])
+        bits = [name.get(p.get("side"), ""), "선발" if p.get("starter") else "교체"] + ([f"{g}골"] if g else []) + ([f"{a}도움"] if a else [])
+        kr.append((ko, " · ".join(b for b in bits if b)))
+    if kr:
+        chips = "".join(f'<li style="display:inline-block;margin:0 6px 6px 0;padding:5px 10px;border:1px solid #2c3038;border-radius:8px">'
+                        f'<b>{e(ko)}</b> <span style="color:#9aa4b2;font-size:.84rem">{e(t)}</span></li>' for ko, t in kr)
+        parts.append('<h3 style="font-size:.95rem;margin:12px 0 6px">이 경기에 뛴 해외파 한국 선수</h3>'
+                     f'<ul style="list-style:none;margin:0;padding:0">{chips}</ul>')
     if events:
         items = []
         for ev in events:
             label, color = _KIND.get(ev.get("kind"), ("", "#9aa4b2"))
             team = name.get(ev.get("side"), "") + (" 득점" if ev.get("kind") == "own_goal" else "")
-            assist = f' <span style="color:#9aa4b2;font-size:.82rem">(도움 {e(ev["assist"])})</span>' if ev.get("assist") else ""
+            a_ko = KR_PLAYERS.get(str(ev.get("assist_id") or ""))
+            assist = f' <span style="color:#9aa4b2;font-size:.82rem">(도움 {e(a_ko or ev["assist"])})</span>' if ev.get("assist") else ""
+            p_ko = KR_PLAYERS.get(str(ev.get("player_id") or ""))
+            who = f'<b>{e(p_ko)}</b> <span style="color:#9aa4b2;font-size:.82rem">{e(ev.get("player") or "")}</span>' if p_ko else e(ev.get("player") or "")
             items.append(f'<li style="padding:5px 0;border-top:1px solid #2c3038"><span style="display:inline-block;min-width:52px;color:#9aa4b2;font-weight:700">{e(ev.get("minute") or "")}</span>'
-                         f'<span style="color:{color};font-weight:700;font-size:.82rem;margin-right:6px">{label}</span>{e(ev.get("player") or "")}{assist}'
+                         f'<span style="color:{color};font-weight:700;font-size:.82rem;margin-right:6px">{label}</span>{who}{assist}'
                          f' <span style="color:#9aa4b2;font-size:.82rem">· {e(team)}</span></li>')
         parts.append('<h3 style="font-size:.95rem;margin:12px 0 6px">득점·카드</h3>'
                      f'<ol style="list-style:none;margin:0;padding:0">{"".join(items)}</ol>')
