@@ -22823,6 +22823,15 @@ class _SharedLiveLatchV5:
                         if v.get("lower_since"):
                             v["lower_since"] = float(v["lower_since"]) + off
                         _LIVE_SCORE_LATCH_V5[k] = v
+                fin = data.get("__final__")
+                if isinstance(fin, dict):
+                    for k, v in fin.items():
+                        if isinstance(v, list) and len(v) == 4:
+                            mine = _FINAL_LATCH_V4717.get(k)
+                            theirs = (float(v[0]) + off, str(v[1]), str(v[2]), str(v[3]))
+                            # Same score: keep the more advanced state (post beats in beats pre).
+                            if mine is None or mine[1] != theirs[1] or _STATE_RANK_V4717.get(theirs[2], 0) > _STATE_RANK_V4717.get(mine[2], 0):
+                                _FINAL_LATCH_V4717[k] = theirs
         except FileNotFoundError:
             pass
         except Exception:
@@ -22841,6 +22850,7 @@ class _SharedLiveLatchV5:
                 if v.get("lower_since"):
                     v["lower_since"] = v["lower_since"] + off
                 out[k] = v
+            out["__final__"] = {k: [v[0] + off, v[1], v[2], v[3]] for k, v in _FINAL_LATCH_V4717.items()}
             tmp = _LIVE_LATCH_FILE_V5 + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(out, f, ensure_ascii=False)
@@ -22882,8 +22892,20 @@ def _serve_live_latch_v5(items: List[Dict[str, Any]], latch: Optional[Dict[str, 
     built_wall = float(latch.get("__built_wall__") or 0.0)
     now_w = time.time()
     fixed = 0
+    fin = latch.get("__final__") if isinstance(latch.get("__final__"), dict) else {}
     for it in items or []:
-        if not isinstance(it, dict) or str(it.get("state") or "") != "in":
+        if not isinstance(it, dict):
+            continue
+        st_i = str(it.get("state") or "")
+        f_rec = fin.get(_latch_key_v4717(it))
+        if isinstance(f_rec, list) and len(f_rec) == 4 and now_w - float(f_rec[0]) <= _FINAL_LATCH_TTL_V4717:
+            score_i = f"{it.get('home_score')}:{it.get('away_score')}"
+            if f_rec[1] == score_i and _STATE_RANK_V4717.get(str(f_rec[2]), 0) > _STATE_RANK_V4717.get(st_i, 0):
+                it["state"] = f_rec[2]
+                it["status_badge"] = f_rec[3] or ("종료" if f_rec[2] == "post" else it.get("status_badge"))
+                fixed += 1
+                continue
+        if st_i != "in":
             continue
         rec = latch.get(_latch_key_v4717(it))
         if not isinstance(rec, dict):
