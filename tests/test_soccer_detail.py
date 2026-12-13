@@ -51,9 +51,9 @@ class SummaryTests(unittest.TestCase):
         first = next(k for k in data["keyEvents"] if k.get("scoringPlay"))
         first["participants"][0]["athlete"]["id"] = "274197"
         ev = soccer_detail.slim_summary(data)["events"]
-        self.assertEqual((ev[0]["player"], ev[0]["player_id"]), ("Thierno Barry", "274197"))
-        self.assertIsNone(ev[1]["player_id"])  # fixture has no ids
-        self.assertIsNone(ev[0]["assist_id"])
+        barry = next(e for e in ev if e["player"] == "Thierno Barry")
+        self.assertEqual((barry["player_id"], barry["assist_id"]), ("274197", None))
+        self.assertTrue(all(e["player_id"] is None for e in ev if e is not barry))  # fixture has no other ids
 
     def test_venue(self):
         data = json.loads((FIX / "soccer_summary_final.json").read_text(encoding="utf-8"))
