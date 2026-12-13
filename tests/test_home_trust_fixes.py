@@ -1273,6 +1273,11 @@ class FinalLatchTests(unittest.TestCase):
     def setUp(self):
         lr._FINAL_LATCH_V4717.clear()
         lr._LIVE_SCORE_LATCH_V5.clear()
+        self._latch_file = lr._LIVE_LATCH_FILE_V5
+        lr._LIVE_LATCH_FILE_V5 = None
+
+    def tearDown(self):
+        lr._LIVE_LATCH_FILE_V5 = self._latch_file
 
     def _g(self, state, hs=1, as_=3, badge=None):
         return {"id": "nhl1", "league_code": "NHL", "home": "버펄로", "away": "X", "state": state,
@@ -1336,6 +1341,36 @@ class FinalLatchTests(unittest.TestCase):
         v["id"] = "EPL-var"
         lr._apply_final_latch_v4717([v], now_m=1000.0 + 10 + lr._LIVE_SCORE_CORRECTION_SEC_V5 + 1)
         self.assertEqual(v["home_score"], 1)
+
+    def test_live_latch_is_shared_between_workers(self):
+        import os, tempfile
+        path = os.path.join(tempfile.mkdtemp(), "latch.json")
+        lr._LIVE_LATCH_FILE_V5 = path
+        g = self._g("in", 76, 86, "LIVE 4:50 - 3rd")
+        g["id"] = "NBA-shared"
+        lr._apply_final_latch_v4717([g])
+        # The other worker starts with an empty in-memory latch and an older snapshot.
+        lr._LIVE_SCORE_LATCH_V5.clear()
+        old = self._g("in", 76, 84, "LIVE 5:19 - 3rd")
+        old["id"] = "NBA-shared"
+        self.assertEqual(lr._apply_final_latch_v4717([old]), 1)
+        self.assertEqual((old["away_score"], old["status_badge"]), (86, "LIVE 4:50 - 3rd"))
+
+    def test_cached_snapshot_is_brought_up_to_other_workers_latch(self):
+        import os, tempfile
+        path = os.path.join(tempfile.mkdtemp(), "latch.json")
+        lr._LIVE_LATCH_FILE_V5 = path
+        built = time.monotonic() - 10.0  # this worker built its cache 10 s ago
+        g = self._g("in", 79, 92, "LIVE 3:27 - 3rd")
+        g["id"] = "NBA-serve"
+        lr._apply_final_latch_v4717([g])  # the other worker saw a newer score
+        cached = [self._g("in", 79, 88, "LIVE 4:18 - 3rd")]
+        cached[0]["id"] = "NBA-serve"
+        latch = lr._newer_shared_latch_v5(built)
+        self.assertIsNotNone(latch)
+        self.assertEqual(lr._serve_live_latch_v5(cached, latch), 1)
+        self.assertEqual((cached[0]["away_score"], cached[0]["status_badge"]), (92, "LIVE 3:27 - 3rd"))
+        self.assertIsNone(lr._newer_shared_latch_v5(time.monotonic() + 5.0))
 
     def test_latch_expires(self):
         lr._apply_final_latch_v4717([self._g("post")], now_m=100.0)
