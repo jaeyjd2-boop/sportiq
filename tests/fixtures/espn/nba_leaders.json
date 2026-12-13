@@ -1,0 +1,360 @@
+{
+ "requestedSeason": {
+  "displayName": "2026-27"
+ },
+ "leaders": {
+  "categories": [
+   {
+    "name": "pointsPerGame",
+    "displayName": "Points Per Game",
+    "leaders": [
+     {
+      "displayValue": "35.9",
+      "value": 35.85714340209961,
+      "athlete": {
+       "displayName": "Luka Doncic"
+      },
+      "team": {
+       "displayName": "Los Angeles Lakers",
+       "abbreviation": "LAL"
+      }
+     },
+     {
+      "displayValue": "31.6",
+      "value": 31.565217971801758,
+      "athlete": {
+       "displayName": "Victor Wembanyama"
+      },
+      "team": {
+       "displayName": "San Antonio Spurs",
+       "abbreviation": "SA"
+      }
+     },
+     {
+      "displayValue": "31.3",
+      "value": 31.30434799194336,
+      "athlete": {
+       "displayName": "Shai Gilgeous-Alexander"
+      },
+      "team": {
+       "displayName": "Oklahoma City Thunder",
+       "abbreviation": "OKC"
+      }
+     },
+     {
+      "displayValue": "29.0",
+      "value": 29,
+      "athlete": {
+       "displayName": "Scottie Barnes"
+      },
+      "team": {
+       "displayName": "Toronto Raptors",
+       "abbreviation": "TOR"
+      }
+     },
+     {
+      "displayValue": "28.1",
+      "value": 28.095237731933594,
+      "athlete": {
+       "displayName": "Giannis Antetokounmpo"
+      },
+      "team": {
+       "displayName": "Miami Heat",
+       "abbreviation": "MIA"
+      }
+     },
+     {
+      "displayValue": "26.3",
+      "value": 26.31818199157715,
+      "athlete": {
+       "displayName": "Jayson Tatum"
+      },
+      "team": {
+       "displayName": "Boston Celtics",
+       "abbreviation": "BOS"
+      }
+     },
+     {
+      "displayValue": "25.7",
+      "value": 25.66666603088379,
+      "athlete": {
+       "displayName": "Jalen Brunson"
+      },
+      "team": {
+       "displayName": "New York Knicks",
+       "abbreviation": "NY"
+      }
+     },
+     {
+      "displayValue": "25.6",
+      "value": 25.619047164916992,
+      "athlete": {
+       "displayName": "Jamal Murray"
+      },
+      "team": {
+       "displayName": "Denver Nuggets",
+       "abbreviation": "DEN"
+      }
+     },
+     {
+      "displayValue": "25.2",
+      "value": 25.227272033691406,
+      "athlete": {
+       "displayName": "Cooper Flagg"
+      },
+      "team": {
+       "displayName": "Dallas Mavericks",
+       "abbreviation": "DAL"
+      }
+     },
+     {
+      "displayValue": "25.1",
+      "value": 25.086956024169922,
+      "athlete": {
+       "displayName": "Donovan Mitchell"
+      },
+      "team": {
+       "displayName": "Cleveland Cavaliers",
+       "abbreviation": "CLE"
+      }
+     }
+    ]
+   },
+   {
+    "name": "assistsPerGame",
+    "displayName": "Assists Per Game",
+    "leaders": [
+     {
+      "displayValue": "9.1",
+      "value": 9.083333015441895,
+      "athlete": {
+       "displayName": "Trae Young"
+      },
+      "team": {
+       "displayName": "Washington Wizards",
+       "abbreviation": "WSH"
+      }
+     },
+     {
+      "displayValue": "8.9",
+      "value": 8.904762268066406,
+      "athlete": {
+       "displayName": "Josh Giddey"
+      },
+      "team": {
+       "displayName": "Chicago Bulls",
+       "abbreviation": "CHI"
+      }
+     },
+     {
+      "displayValue": "8.9",
+      "value": 8.863636016845703,
+      "athlete": {
+       "displayName": "Nikola Jokic"
+      },
+      "team": {
+       "displayName": "Denver Nuggets",
+       "abbreviation": "DEN"
+      }
+     },
+     {
+      "displayValue": "8.7",
+      "value": 8.69565200805664,
+      "athlete": {
+       "displayName": "Davion Mitchell"
+      },
+      "team": {
+       "displayName": "Miami Heat",
+       "abbreviation": "MIA"
+      }
+     },
+     {
+      "displayValue": "7.9",
+      "value": 7.857142925262451,
+      "athlete": {
+       "displayName": "Luka Doncic"
+      },
+      "team": {
+       "displayName": "Los Angeles Lakers",
+       "abbreviation": "LAL"
+      }
+     },
+     {
+      "displayValue": "7.8",
+      "value": 7.7727274894714355,
+      "athlete": {
+       "displayName": "Franz Wagner"
+      },
+      "team": {
+       "displayName": "Orlando Magic",
+       "abbreviation": "ORL"
+      }
+     },
+     {
+      "displayValue": "7.4",
+      "value": 7.400000095367432,
+      "athlete": {
+       "displayName": "Immanuel Quickley"
+      },
+      "team": {
+       "displayName": "Toronto Raptors",
+       "abbreviation": "TOR"
+      }
+     },
+     {
+      "displayValue": "7.4",
+      "value": 7.363636493682861,
+      "athlete": {
+       "displayName": "Alperen Sengun"
+      },
+      "team": {
+       "displayName": "Houston Rockets",
+       "abbreviation": "HOU"
+      }
+     },
+     {
+      "displayValue": "7.2",
+      "value": 7.25,
+      "athlete": {
+       "displayName": "Andrew Nembhard"
+      },
+      "team": {
+       "displayName": "Indiana Pacers",
+       "abbreviation": "IND"
+      }
+     },
+     {
+      "displayValue": "7.0",
+      "value": 7.045454502105713,
+      "athlete": {
+       "displayName": "Cooper Flagg"
+      },
+      "team": {
+       "displayName": "Dallas Mavericks",
+       "abbreviation": "DAL"
+      }
+     }
+    ]
+   },
+   {
+    "name": "reboundsPerGame",
+    "displayName": "Rebounds Per Game",
+    "leaders": [
+     {
+      "displayValue": "13.1",
+      "value": 13.136363983154297,
+      "athlete": {
+       "displayName": "Karl-Anthony Towns"
+      },
+      "team": {
+       "displayName": "New York Knicks",
+       "abbreviation": "NY"
+      }
+     },
+     {
+      "displayValue": "13.1",
+      "value": 13.136363983154297,
+      "athlete": {
+       "displayName": "Domantas Sabonis"
+      },
+      "team": {
+       "displayName": "Sacramento Kings",
+       "abbreviation": "SAC"
+      }
+     },
+     {
+      "displayValue": "12.4",
+      "value": 12.428571701049805,
+      "athlete": {
+       "displayName": "Giannis Antetokounmpo"
+      },
+      "team": {
+       "displayName": "Miami Heat",
+       "abbreviation": "MIA"
+      }
+     },
+     {
+      "displayValue": "12.3",
+      "value": 12.260869979858398,
+      "athlete": {
+       "displayName": "Victor Wembanyama"
+      },
+      "team": {
+       "displayName": "San Antonio Spurs",
+       "abbreviation": "SA"
+      }
+     },
+     {
+      "displayValue": "11.2",
+      "value": 11.17391300201416,
+      "athlete": {
+       "displayName": "Walker Kessler"
+      },
+      "team": {
+       "displayName": "Los Angeles Lakers",
+       "abbreviation": "LAL"
+      }
+     },
+     {
+      "displayValue": "11.2",
+      "value": 11.166666984558105,
+      "athlete": {
+       "displayName": "Donovan Clingan"
+      },
+      "team": {
+       "displayName": "Portland Trail Blazers",
+       "abbreviation": "POR"
+      }
+     },
+     {
+      "displayValue": "11.1",
+      "value": 11.125,
+      "athlete": {
+       "displayName": "Isaiah Hartenstein"
+      },
+      "team": {
+       "displayName": "Oklahoma City Thunder",
+       "abbreviation": "OKC"
+      }
+     },
+     {
+      "displayValue": "10.9",
+      "value": 10.909090995788574,
+      "athlete": {
+       "displayName": "Nikola Jokic"
+      },
+      "team": {
+       "displayName": "Denver Nuggets",
+       "abbreviation": "DEN"
+      }
+     },
+     {
+      "displayValue": "10.8",
+      "value": 10.7619047164917,
+      "athlete": {
+       "displayName": "Anthony Davis"
+      },
+      "team": {
+       "displayName": "Washington Wizards",
+       "abbreviation": "WSH"
+      }
+     },
+     {
+      "displayValue": "10.4",
+      "value": 10.421052932739258,
+      "athlete": {
+       "displayName": "Moussa Diabate"
+      },
+      "team": {
+       "displayName": "Charlotte Hornets",
+       "abbreviation": "CHA"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "odds": {
+  "x": 1
+ }
+}
