@@ -67,7 +67,7 @@ class FakeEspn:
         self.requests.append((request.url.path, dict(request.url.params)))
         slug = request.url.path.removeprefix("/apis/site/v2/sports/").removesuffix("/scoreboard")
         lg = next((x for x in espn.LEAGUES + espn.SOCCER_LEAGUES if x.slug == slug), None)
-        if lg is None or lg.key in self.fail:
+        if lg is None or lg.key in self.fail or lg.key not in FIXTURE_FOR:
             return httpx.Response(500, json={})
         return httpx.Response(200, json=load(FIXTURE_FOR[lg.key]))
 
@@ -172,8 +172,8 @@ class CollectAndApiTests(unittest.TestCase):
         self.assertTrue(all(r[0].startswith("espn:") and r[1:3] == ("J1 League", "Japan") for r in j1))
         self.assertTrue(all(r[3] == "LIVE" for r in j1))
         # FIXTURE_LOOKAHEAD_DAYS=2 (render.yaml): yesterday..tomorrow = 3 UTC days, plus the
-        # previous US date -> 4 requests per date-based league (5 + J1), 1 per event league (3).
-        self.assertEqual(len(fake.requests), 6 * 4 + 3)
+        # previous US date -> 4 requests per date-based league (5 + the football ones), 1 per event league (3).
+        self.assertEqual(len(fake.requests), (5 + len(espn.SOCCER_LEAGUES)) * 4 + 3)
         self.assertFalse(any(k.startswith("as:") for k in res))
 
     def test_api_endpoints_for_new_sports(self):

@@ -51,9 +51,18 @@ SPORTS = sorted({lg.sport for lg in LEAGUES})
 
 # Football leagues football-data.org (the main football source) does not cover, stored as football
 # espn:... rows next to the fd:... rows. Kept out of LEAGUES/SPORTS so the non-football flow and the
-# API-SPORTS switch never see football. J1: eleven of the Korean players ZYNK follows play there.
+# API-SPORTS switch never see football. Each holds Korean players ZYNK follows (J1: thirteen of them;
+# the rest added 2026-12-13 for the in-season leagues of the others). Names are ESPN's, unique across countries.
 SOCCER_LEAGUES = [
     League("J1", "football", "soccer/jpn.1", "J1 League", "Japan", "dates"),
+    League("BUNDESLIGA2", "football", "soccer/ger.2", "German 2. Bundesliga", "Germany", "dates"),
+    League("SPL", "football", "soccer/sco.1", "Scottish Premiership", "Scotland", "dates"),
+    League("SUPERLIG", "football", "soccer/tur.1", "Turkish Super Lig", "Turkey", "dates"),
+    League("DANISH", "football", "soccer/den.1", "Danish Superliga", "Denmark", "dates"),
+    League("BELGIAN", "football", "soccer/bel.1", "Belgian Pro League", "Belgium", "dates"),
+    League("AUSTRIAN", "football", "soccer/aut.1", "Austrian Bundesliga", "Austria", "dates"),
+    League("ALEAGUE", "football", "soccer/aus.1", "Australian A-League Men", "Australia", "dates"),
+    League("EERSTE", "football", "soccer/ned.2", "Dutch Keuken Kampioen Divisie", "Netherlands", "dates"),
 ]
 
 
