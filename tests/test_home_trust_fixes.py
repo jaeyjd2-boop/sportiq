@@ -1356,6 +1356,20 @@ class FinalLatchTests(unittest.TestCase):
         self.assertEqual(lr._apply_final_latch_v4717([old]), 1)
         self.assertEqual((old["away_score"], old["status_badge"]), (86, "LIVE 4:50 - 3rd"))
 
+    def test_final_seen_by_other_worker_stays_final(self):
+        import os, tempfile
+        path = os.path.join(tempfile.mkdtemp(), "latch.json")
+        lr._LIVE_LATCH_FILE_V5 = path
+        built = time.monotonic() - 5.0
+        lr._apply_final_latch_v4717([self._g("post", 110, 104, "종료")])
+        lr._FINAL_LATCH_V4717.clear()  # the other worker's memory
+        live = self._g("in", 110, 104, "LIVE 0.0 - 4th")
+        self.assertEqual(lr._apply_final_latch_v4717([live]), 1)
+        self.assertEqual((live["state"], live["status_badge"]), ("post", "종료"))
+        cached = [self._g("in", 110, 104, "LIVE 0.0 - 4th")]
+        self.assertEqual(lr._serve_live_latch_v5(cached, lr._newer_shared_latch_v5(built)), 1)
+        self.assertEqual(cached[0]["state"], "post")
+
     def test_cached_snapshot_is_brought_up_to_other_workers_latch(self):
         import os, tempfile
         path = os.path.join(tempfile.mkdtemp(), "latch.json")
