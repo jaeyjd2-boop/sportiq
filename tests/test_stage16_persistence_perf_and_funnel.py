@@ -201,6 +201,7 @@ class Stage16PersistencePerfAndFunnelTests(unittest.TestCase):
                 "away_team": "첼시",
                 "state": "pre",
                 "status_text": "예정",
+                "venue": "에미레이츠 스타디움",
                 "kickoff_kst": future_dt.strftime("%Y-%m-%d %H:%M"),
                 "match_date": future_dt.strftime("%Y-%m-%d"),
             },
@@ -233,6 +234,12 @@ class Stage16PersistencePerfAndFunnelTests(unittest.TestCase):
         self.assertIn("✍️ 첫 3줄 픽 남기기", r_pre.text)
         self.assertIn('"url":"https://billnojay.com/team/epl/arsenal"', r_pre.text)
         self.assertIn('"url":"https://billnojay.com/team/epl/chelsea"', r_pre.text)
+        # Google requires 'location' on an event (Search Console, 2026-12-13)
+        self.assertIn('"location":{"@type":"Place","name":"에미레이츠 스타디움"', r_pre.text)
+        self.assertIn('"performer":[', r_pre.text)
+        self.assertIn('"description":', r_pre.text)
+        # A game with no known venue carries no SportsEvent rather than one without a location
+        self.assertNotIn('"@type":"SportsEvent"', r_post.text)
 
         # Closed match suggests next scheduled same-league match prefill button
         self.assertEqual(r_post.status_code, 200)

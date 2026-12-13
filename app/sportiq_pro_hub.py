@@ -179,8 +179,8 @@ def restore_pro_hub_from_pg() -> int:
                         INSERT OR IGNORE INTO pro_hub_matches (
                             match_key, slug, sport, league, home_team, away_team,
                             home_score, away_score, state, status_text, kickoff_kst,
-                            match_date, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            match_date, updated_at, venue
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             m["match_key"], m["slug"], m["sport"], m["league"],
@@ -188,6 +188,7 @@ def restore_pro_hub_from_pg() -> int:
                             m.get("away_score", ""), m.get("state", "pre"),
                             m.get("status_text", ""), m.get("kickoff_kst", ""),
                             m["match_date"], float(m.get("updated_at") or time.time()),
+                            str(m.get("venue") or ""),
                         ),
                     )
                     restored += 1
@@ -232,6 +233,10 @@ def _init_tables() -> None:
             )
             """
         )
+        # Venue (2026-12-13): Search Console flags a SportsEvent without 'location' as a critical error.
+        cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(pro_hub_matches)").fetchall()}
+        if "venue" not in cols:
+            conn.execute("ALTER TABLE pro_hub_matches ADD COLUMN venue TEXT DEFAULT ''")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_pro_hub_matches_date ON pro_hub_matches(match_date DESC, updated_at DESC)"
         )
@@ -584,9 +589,10 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]], notify_indexnow: bool =
                 INSERT INTO pro_hub_matches (
                     match_key, slug, sport, league, home_team, away_team,
                     home_score, away_score, state, status_text, kickoff_kst,
-                    match_date, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    match_date, updated_at, venue
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(match_key) DO UPDATE SET
+                    venue = CASE WHEN excluded.venue <> '' THEN excluded.venue ELSE pro_hub_matches.venue END,
                     home_team = excluded.home_team,
                     away_team = excluded.away_team,
                     home_score = excluded.home_score,
@@ -610,6 +616,7 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]], notify_indexnow: bool =
                     str(m.get("kickoff_kst") or m.get("match_dt_kst") or m_date),
                     m_date,
                     now_ts,
+                    str(m.get("venue") or "").strip()[:120],
                 ),
             )
     if new_urls:
@@ -671,6 +678,7 @@ def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
                     "status_text": str(r.get("status_badge") or seo.STATE_KO.get(str(r.get("state") or "pre"), "예정")),
                     "kickoff_kst": str(r.get("match_dt_kst") or today_s),
                     "match_date": today_s,
+                    "venue": str(r.get("venue") or "").strip(),
                 }
             )
         if prepared:
@@ -2557,8 +2565,12 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         "homeTeam": {"@type": "SportsTeam", "name": home},
         "awayTeam": {"@type": "SportsTeam", "name": away},
         "organizer": {"@type": "Organization", "name": league},
+        "performer": [{"@type": "SportsTeam", "name": home}, {"@type": "SportsTeam", "name": away}],
         "url": m["canonical_url"],
     }
+    venue = str(m.get("venue") or "").strip()
+    if venue:
+        ld["location"] = {"@type": "Place", "name": venue, "address": venue}
     _lg_slug_ld = _LEAGUE_TO_SLUG_MAP.get((league or "").strip().lower(), "")
     if _lg_slug_ld:
         _h_tslug = _resolve_team_slug_ko_en(home, _lg_slug_ld)
@@ -2736,13 +2748,18 @@ def page_match_detail_hub(match_slug: str, request: Request) -> HTMLResponse:
         + "})();</script>"
     )
     og_img_url = f"{SITE}/og/match/{urllib.parse.quote(m['slug'], safe='')}.png"
+    page_desc = f"{league} {home} 대 {away} 실시간 스코어, {focus_term} 관전 포인트, 실측 승부예측 투표와 3줄 퀵 픽을 확인하세요."
+    ld["description"] = page_desc
+    ld["image"] = og_img_url
     page = seo._page(
         m["canonical_path"],
         f"{home} vs {away} 라이브스코어·승부예측 투표 ({m['match_date']}) | SportIQ",
-        f"{league} {home} 대 {away} 실시간 스코어, {focus_term} 관전 포인트, 실측 승부예측 투표와 3줄 퀵 픽을 확인하세요.",
+        page_desc,
         f"{home} vs {away}",
         body,
-        ld=ld,
+        # Google requires 'location' on an event; without a known venue the page carries no
+        # SportsEvent (no made-up place) instead of an invalid one.
+        ld=ld if ld.get("location") else None,
         og_image=og_img_url,
     )
     return seo._param_guarded_response(page, request)
