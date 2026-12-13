@@ -1439,8 +1439,25 @@ class StandingsOnlyLeaguesTests(unittest.TestCase):
     def test_listed_on_index(self):
         from app import sportiq_seo as seo
         html = seo.build_standings_index_html()
-        for slug in ("championship", "eredivisie", "primeira-liga"):
+        for slug in ("championship", "eredivisie", "primeira-liga", "scottish-premiership", "belgian-pro-league",
+                     "austrian-bundesliga", "super-lig", "danish-superliga"):
             self.assertIn(f"/standings/{slug}", html)
+
+    def test_five_more_leagues_have_standings_team_pages_and_leaders(self):
+        from app import sportiq_datacenter as dc
+        from app import sportiq_seo as seo
+        from app import sportiq_team_pages as tp
+        from app import soccer_leaders
+        for slug, code, path in (("scottish-premiership", "SCOTLAND", "sco.1"), ("belgian-pro-league", "BELGIUM", "bel.1"),
+                                 ("austrian-bundesliga", "AUSTRIA", "aut.1"), ("super-lig", "TURKEY", "tur.1"),
+                                 ("danish-superliga", "DENMARK", "den.1")):
+            self.assertEqual(seo.STANDINGS_LEAGUES[slug][0], code)
+            self.assertEqual(dc.STANDINGS_ONLY[code][1], f"soccer/{path}")
+            self.assertEqual(tp.TEAM_LEAGUES[slug][1], f"soccer/{path}")
+            self.assertEqual(soccer_leaders.LEAGUES[slug], path)
+            self.assertNotIn(code, dc.LEAGUE_CONFIG)
+        self.assertEqual(tp.korean_name("Union St.-Gilloise", "soccer"), "위니옹 생질루아즈")
+        self.assertEqual(tp.korean_name("F.C. København", "soccer"), "코펜하겐")
 
 
 class DomesticStandingsPagesTests(unittest.TestCase):

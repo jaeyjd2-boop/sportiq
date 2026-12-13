@@ -27,6 +27,11 @@ STANDINGS_ONLY = {
     "CHAMPIONSHIP": ("soccer", "soccer/eng.2", "잉글랜드 EFL 챔피언십"),
     "EREDIVISIE": ("soccer", "soccer/ned.1", "네덜란드 에레디비시"),
     "PRIMEIRA": ("soccer", "soccer/por.1", "포르투갈 프리메이라리가"),
+    "SCOTLAND": ("soccer", "soccer/sco.1", "스코틀랜드 프리미어십"),
+    "BELGIUM": ("soccer", "soccer/bel.1", "벨기에 프로리그"),
+    "AUSTRIA": ("soccer", "soccer/aut.1", "오스트리아 분데스리가"),
+    "TURKEY": ("soccer", "soccer/tur.1", "튀르키예 쉬페르리그"),
+    "DENMARK": ("soccer", "soccer/den.1", "덴마크 수페르리가"),
 }
 _SCORE_ALERTS = []
 _GRADED_HISTORY = []

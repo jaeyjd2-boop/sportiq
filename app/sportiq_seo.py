@@ -89,6 +89,11 @@ STANDINGS_LEAGUES: Dict[str, Tuple[str, str]] = {
     "championship": ("CHAMPIONSHIP", "EFL 챔피언십"),
     "eredivisie": ("EREDIVISIE", "에레디비시"),
     "primeira-liga": ("PRIMEIRA", "프리메이라리가"),
+    "scottish-premiership": ("SCOTLAND", "스코틀랜드 프리미어십"),
+    "belgian-pro-league": ("BELGIUM", "벨기에 프로리그"),
+    "austrian-bundesliga": ("AUSTRIA", "오스트리아 분데스리가"),
+    "super-lig": ("TURKEY", "튀르키예 쉬페르리그"),
+    "danish-superliga": ("DENMARK", "덴마크 수페르리가"),
     "kleague": ("KLEAGUE", "K리그1"),
     "kbl": ("KBL", "KBL"),
     "wkbl": ("WKBL", "WKBL"),
@@ -818,6 +823,7 @@ def build_standings_index_html() -> str:
     groups = (
         ("국내", ("kleague", "kbl", "wkbl", "vleague-men", "vleague-women")),
         ("해외 축구", ("epl", "laliga", "bundesliga", "seriea", "ligue1", "ucl", "championship", "eredivisie", "primeira-liga",
+                     "scottish-premiership", "belgian-pro-league", "austrian-bundesliga", "super-lig", "danish-superliga",
                      "jleague", "mls")),
         ("미국 프로리그", ("nba", "wnba", "mlb", "nhl", "nfl")),
     )
