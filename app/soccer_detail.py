@@ -156,14 +156,16 @@ def slim_summary(data: dict) -> dict:
     for k in data.get("keyEvents") or []:
         kind = _event_kind(k)
         side = by_name.get((k.get("team") or {}).get("displayName") or "")
-        people = [(p.get("athlete") or {}).get("displayName") for p in k.get("participants") or []]
-        people = [p for p in people if p]
+        people = [((p.get("athlete") or {}).get("displayName"), str((p.get("athlete") or {}).get("id") or "") or None)
+                  for p in k.get("participants") or []]
+        people = [p for p in people if p[0]]
         minute = (k.get("clock") or {}).get("displayValue") or ""
         if not kind or not side or not people or not minute:
             continue
         # side = the team credited with the event; for an own goal that is the team that gains the goal
-        events.append({"minute": minute, "kind": kind, "side": side, "player": people[0],
-                       "assist": people[1] if kind == "goal" and len(people) > 1 else None})
+        assist = people[1] if kind == "goal" and len(people) > 1 else (None, None)
+        events.append({"minute": minute, "kind": kind, "side": side, "player": people[0][0], "player_id": people[0][1],
+                       "assist": assist[0], "assist_id": assist[1]})
 
     return {
         "league": "SOCCER",
