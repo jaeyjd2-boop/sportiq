@@ -63,6 +63,8 @@ SOCCER_LEAGUES = [
     League("AUSTRIAN", "football", "soccer/aut.1", "Austrian Bundesliga", "Austria", "dates"),
     League("ALEAGUE", "football", "soccer/aus.1", "Australian A-League Men", "Australia", "dates"),
     League("EERSTE", "football", "soccer/ned.2", "Dutch Keuken Kampioen Divisie", "Netherlands", "dates"),
+    # MLS (손흥민 LAFC, 정상빈 St. Louis, 김기희 Seattle; 2026-12-13, playoffs still on)
+    League("MLS", "football", "soccer/usa.1", "MLS", "USA", "dates"),
 ]
 
 

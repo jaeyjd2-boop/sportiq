@@ -45,6 +45,7 @@ LEAGUES = {
     ("Austrian Bundesliga", "Austria"): "aut.1",
     ("Australian A-League Men", "Australia"): "aus.1",
     ("Dutch Keuken Kampioen Divisie", "Netherlands"): "ned.2",
+    ("MLS", "USA"): "usa.1",
     ("UEFA Champions League", "Europe"): "uefa.champions",
     ("UEFA Champions League", "World"): "uefa.champions",
     ("UEFA Europa League", "World"): "uefa.europa",
