@@ -1406,6 +1406,43 @@ class NavAndCopyCleanupTests(unittest.TestCase):
         self.assertIn("<h2>국내</h2>", html)
 
 
+class StandingsOnlyLeaguesTests(unittest.TestCase):
+    """EFL Championship, Eredivisie, Primeira Liga: ESPN tables, not part of live scores (2026-12-13)."""
+
+    def _espn(self, names):
+        def stat(n, v):
+            return {"name": n, "value": v}
+        ents = [{"team": {"displayName": n, "shortDisplayName": n},
+                 "stats": [stat("gamesPlayed", 20), stat("wins", 24 - i), stat("ties", 0), stat("losses", i),
+                           stat("pointsFor", 40), stat("pointsAgainst", 20), stat("points", (24 - i) * 3)]}
+                for i, n in enumerate(names)]
+        return {"children": [{"standings": {"entries": ents}}]}
+
+    def test_championship_keeps_all_24_and_korean_names(self):
+        from unittest import mock
+        from app import sportiq_datacenter as dc
+        from app import sportiq_seo as seo
+        names = ["Middlesbrough", "Swansea City"] + [f"Club {i}" for i in range(22)]
+        dc._CACHE.pop("standings_CHAMPIONSHIP", None)
+        with mock.patch.object(dc, "_fetch_json", return_value=self._espn(names)) as f:
+            res = dc.get_standings("CHAMPIONSHIP")
+        self.assertIn("soccer/eng.2/standings", f.call_args[0][0])
+        self.assertEqual(len(res["standings"]), 24)
+        self.assertFalse(res.get("unavailable"))
+        self.assertNotIn("CHAMPIONSHIP", dc.LEAGUE_CONFIG)  # not fetched for live scores
+        with mock.patch.object(seo, "_standings", return_value=res):
+            page = seo.build_standings_league_html("championship")
+        self.assertIn("스완지 시티", page)
+        self.assertIn("미들즈브러", page)
+        dc._CACHE.pop("standings_CHAMPIONSHIP", None)
+
+    def test_listed_on_index(self):
+        from app import sportiq_seo as seo
+        html = seo.build_standings_index_html()
+        for slug in ("championship", "eredivisie", "primeira-liga"):
+            self.assertIn(f"/standings/{slug}", html)
+
+
 class DomesticStandingsPagesTests(unittest.TestCase):
     """/standings/kbl, wkbl, vleague-men, vleague-women from the official records feed only."""
 

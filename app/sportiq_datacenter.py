@@ -22,6 +22,12 @@ WEEKDAYS_KO = ["월", "화", "수", "목", "금", "토", "일"]
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 _SCORE_SNAPSHOT = {}
+# Leagues with a standings table only (not fetched for live scores, 2026-12-13).
+STANDINGS_ONLY = {
+    "CHAMPIONSHIP": ("soccer", "soccer/eng.2", "잉글랜드 EFL 챔피언십"),
+    "EREDIVISIE": ("soccer", "soccer/ned.1", "네덜란드 에레디비시"),
+    "PRIMEIRA": ("soccer", "soccer/por.1", "포르투갈 프리메이라리가"),
+}
 _SCORE_ALERTS = []
 _GRADED_HISTORY = []
 _LAST_BRIEFING_DATE = None
@@ -1266,7 +1272,7 @@ def _us_group_rows(league_code, data):
 
 
 def _fetch_espn_standings(league_code):
-    sport, slug, league_full = LEAGUE_CONFIG.get(league_code, ("soccer", None, league_code))
+    sport, slug, league_full = LEAGUE_CONFIG.get(league_code) or STANDINGS_ONLY.get(league_code) or ("soccer", None, league_code)
     if not slug:
         return None
     url = f"https://site.api.espn.com/apis/v2/sports/{slug}/standings"
@@ -1289,7 +1295,7 @@ def _fetch_espn_standings(league_code):
     if not entries:
         return None
     rows = []
-    for idx, ent in enumerate(entries[:20], start=1):
+    for idx, ent in enumerate(entries[:24], start=1):  # EFL Championship has 24 clubs
         try:
             who = ent.get("team") or ent.get("athlete") or {}
             tname = (who.get("shortDisplayName") or who.get("displayName") or "").strip()
@@ -1469,7 +1475,7 @@ def get_standings(league: str = Query("EPL")):
         res_m = {"ok": True, "league": raw_lg, "league_full": lf_m, "sport": sp_m, "source": "실시간 연동 없음", "is_sample": False, "unavailable": True, "leaders_is_sample": False, "standings": [], "leaders": {"scorers": [], "assists": []}}
         _cache_set(f"standings_{raw_lg}", res_m)
         return res_m
-    if lg not in LEAGUE_CONFIG:
+    if lg not in LEAGUE_CONFIG and lg not in STANDINGS_ONLY:
         # Unknown league code (e.g. KBL via this URL): answer with an empty table instead of
         # the EPL table under another league's name.
         return {
@@ -1487,7 +1493,7 @@ def get_standings(league: str = Query("EPL")):
     cached = _cache_get(cache_key, 1800)
     if cached is not None:
         return cached
-    sport, slug, league_full = LEAGUE_CONFIG[lg]
+    sport, slug, league_full = LEAGUE_CONFIG.get(lg) or STANDINGS_ONLY[lg]
     rows = _fetch_espn_standings(lg)
     source = "ESPN Live API"
     if not rows and lg == "KLEAGUE":
