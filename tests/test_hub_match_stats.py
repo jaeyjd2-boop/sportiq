@@ -61,6 +61,23 @@ class RenderTests(unittest.TestCase):
         for word in ("odds", "spread", "moneyline", "배당률"):
             self.assertNotIn(word, out.lower())
 
+    def test_korean_players_named_in_korean(self):
+        data = load("soccer_summary_final.json")
+        first = next(k for k in data["keyEvents"] if k.get("scoringPlay"))
+        first["participants"][0]["athlete"]["id"] = "274197"  # 이강인
+        data["rosters"] = [
+            {"homeAway": "home", "roster": [{"starter": True, "athlete": {"id": "274197"}},
+                                            {"starter": False, "subbedIn": False, "athlete": {"id": "157688"}}]},
+            {"homeAway": "away", "roster": [{"starter": False, "subbedIn": True, "athlete": {"id": "237224"}}]},
+        ]
+        with patch.object(hs, "_fetch", return_value=data):
+            out = hs.block_html("SOCCER_ALL-401879212", "soccer", "에버턴", "풀럼")
+        self.assertIn("이 경기에 뛴 해외파 한국 선수", out)
+        self.assertIn("<b>이강인</b> <span style=\"color:#9aa4b2;font-size:.84rem\">에버턴 · 선발 · 1골</span>", out)
+        self.assertIn("풀럼 · 교체", out)  # 황희찬
+        self.assertNotIn("김민재", out)  # 벤치
+        self.assertIn("<b>이강인</b> <span style=\"color:#9aa4b2;font-size:.82rem\">Thierno Barry</span>", out)
+
     def test_names_are_escaped(self):
         with patch.object(hs, "_fetch", return_value=load("soccer_summary_final.json")):
             out = hs.block_html("SOCCER_ALL-401879212", "soccer", "<b>x</b>", "풀럼")
