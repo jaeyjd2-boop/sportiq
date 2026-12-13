@@ -1272,6 +1272,7 @@ class FinalLatchTests(unittest.TestCase):
 
     def setUp(self):
         lr._FINAL_LATCH_V4717.clear()
+        lr._LIVE_SCORE_LATCH_V5.clear()
 
     def _g(self, state, hs=1, as_=3, badge=None):
         return {"id": "nhl1", "league_code": "NHL", "home": "버펄로", "away": "X", "state": state,
@@ -1303,6 +1304,38 @@ class FinalLatchTests(unittest.TestCase):
         src = _read("sportiq_lounge_router.py")
         i = src.index("_reconcile_stale_live_matches_v4668(deduped, target_k, now_k_fin, probe_espn=True)")
         self.assertIn("_apply_final_latch_v4717(deduped)", src[i:i + 300])
+
+    def test_live_score_does_not_step_back(self):
+        lr._LIVE_SCORE_LATCH_V5.clear()
+        g = self._g("in", 61, 67, "LIVE 11:23 - 3rd")
+        g["id"] = "NBA-live-back"
+        g["period_scores"] = ["1Q 39-24", "2Q 22-38", "3Q 0-5"]
+        lr._apply_final_latch_v4717([g], now_m=500.0)
+        old = self._g("in", 61, 64, "LIVE 11:58 - 3rd")
+        old["id"] = "NBA-live-back"
+        old["period_scores"] = ["1Q 39-24", "2Q 22-38", "3Q 0-2"]
+        self.assertEqual(lr._apply_final_latch_v4717([old], now_m=505.0), 1)
+        self.assertEqual((old["home_score"], old["away_score"], old["status_badge"]), (61, 67, "LIVE 11:23 - 3rd"))
+        self.assertEqual(old["period_scores"][-1], "3Q 0-5")
+        new = self._g("in", 63, 67, "LIVE 10:40 - 3rd")
+        new["id"] = "NBA-live-back"
+        self.assertEqual(lr._apply_final_latch_v4717([new], now_m=510.0), 0)
+        self.assertEqual(new["home_score"], 63)
+
+    def test_lower_live_score_accepted_after_correction_window(self):
+        lr._LIVE_SCORE_LATCH_V5.clear()
+        g = self._g("in", 2, 1, "LIVE 70\u0027")
+        g["id"] = "EPL-var"
+        lr._apply_final_latch_v4717([g], now_m=1000.0)
+        for t in (1010.0, 1100.0):
+            v = self._g("in", 1, 1, "LIVE 72\u0027")
+            v["id"] = "EPL-var"
+            lr._apply_final_latch_v4717([v], now_m=t)
+            self.assertEqual(v["home_score"], 2)
+        v = self._g("in", 1, 1, "LIVE 75\u0027")
+        v["id"] = "EPL-var"
+        lr._apply_final_latch_v4717([v], now_m=1000.0 + 10 + lr._LIVE_SCORE_CORRECTION_SEC_V5 + 1)
+        self.assertEqual(v["home_score"], 1)
 
     def test_latch_expires(self):
         lr._apply_final_latch_v4717([self._g("post")], now_m=100.0)

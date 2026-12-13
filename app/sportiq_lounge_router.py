@@ -22782,6 +22782,49 @@ def _latch_key_v4717(x: Dict[str, Any]) -> str:
 _STATE_RANK_V4717 = {"pre": 0, "in": 1, "post": 2}
 
 
+# Live score latch. Some sources (a slow ESPN league answer replaced by the same-day sticky copy,
+# the stale-live re-probe) hand back a snapshot from a minute ago, so a live score went
+# 61:67 -> 61:64 -> 61:67 between refreshes. A live score never goes down, so a lower one keeps
+# the last higher score, clock and quarter scores. If the lower score is still there after
+# _LIVE_SCORE_CORRECTION_SEC_V5 it is a real correction (VAR, scorer fix) and is accepted.
+_LIVE_SCORE_LATCH_V5: Dict[str, Dict[str, Any]] = {}
+_LIVE_SCORE_LATCH_TTL_V5 = 1200.0
+_LIVE_SCORE_CORRECTION_SEC_V5 = 180.0
+
+
+def _score_int_v5(v: Any) -> Optional[int]:
+    try:
+        return int(str(v).strip())
+    except Exception:
+        return None
+
+
+def _hold_live_score_v5(it: Dict[str, Any], key: str, now_m: float) -> bool:
+    """Called under _FINAL_LATCH_LOCK_V4717 for a live game. True if it was held at the last higher score."""
+    for k in [k for k, v in _LIVE_SCORE_LATCH_V5.items() if now_m - v["seen"] > _LIVE_SCORE_LATCH_TTL_V5]:
+        _LIVE_SCORE_LATCH_V5.pop(k, None)
+    hs, as_ = _score_int_v5(it.get("home_score")), _score_int_v5(it.get("away_score"))
+    if hs is None or as_ is None:
+        return False
+    prev = _LIVE_SCORE_LATCH_V5.get(key)
+    if prev and hs <= prev["hs"] and as_ <= prev["as"] and (hs, as_) != (prev["hs"], prev["as"]):
+        lower_since = prev.get("lower_since") or now_m
+        if now_m - lower_since < _LIVE_SCORE_CORRECTION_SEC_V5:
+            prev["lower_since"] = lower_since
+            it["home_score"], it["away_score"] = prev["raw_hs"], prev["raw_as"]
+            for f in ("status_badge", "period_scores"):
+                if f in prev:
+                    it[f] = prev[f]
+            return True
+    rec = {"seen": now_m, "hs": hs, "as": as_, "raw_hs": it.get("home_score"), "raw_as": it.get("away_score")}
+    for f in ("status_badge", "period_scores"):
+        if f in it:
+            v = it[f]
+            rec[f] = list(v) if isinstance(v, list) else v
+    _LIVE_SCORE_LATCH_V5[key] = rec
+    return False
+
+
 def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float] = None) -> int:
     """Never step a game backwards (종료 -> LIVE, LIVE -> 예정) while its score is unchanged.
     Latch value: (seen_at, score, state, status_badge)."""
@@ -22803,6 +22846,9 @@ def _apply_final_latch_v4717(items: List[Dict[str, Any]], now_m: Optional[float]
             if prev and prev[1] == score and _STATE_RANK_V4717.get(prev[2], 0) > rank:
                 it["state"] = prev[2]
                 it["status_badge"] = prev[3] or ("종료" if prev[2] == "post" else it.get("status_badge"))
+                held += 1
+                continue
+            if st == "in" and _hold_live_score_v5(it, key, now_m):
                 held += 1
                 continue
             if rank >= 1:
