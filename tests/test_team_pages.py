@@ -182,3 +182,37 @@ class TeamPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StandingsOnlyLeagueTeamPagesTests(unittest.TestCase):
+    """EFL Championship, Eredivisie, Primeira Liga team pages (2026-12-13), Korean names from extra_team_ko."""
+
+    def setUp(self):
+        tp._CACHE.clear()
+        tp._PAGE_CACHE.clear()
+        seo._PAGE_CACHE.clear()
+
+        def fetch(url, timeout=6):
+            if url.endswith("/soccer/eng.2/standings"):
+                return {"standings": {"entries": [
+                    entry("318", "Swansea City", "Swansea", "SWA", 21, 10, 4, 7, 34, 30, 25),
+                    entry("392", "Birmingham City", "Birmingham", "BIR", 21, 10, 6, 5, 36, 30, 17),
+                ]}}
+            if "/schedule" in url:
+                return {"events": []}
+            return None
+
+        self.p = patch.object(dc, "_fetch_json", side_effect=fetch)
+        self.p.start()
+
+    def tearDown(self):
+        self.p.stop()
+
+    def test_championship_team_page_in_korean(self):
+        self.assertEqual(tp.korean_name("Swansea City", "soccer"), "스완지 시티")
+        self.assertIsNone(tp.korean_name("Swansea City", "basketball"))
+        r = CLIENT.get("/team/championship/swansea-city")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("<h1>스완지 시티 (Swansea City) — EFL 챔피언십</h1>", r.text)
+        self.assertIn('href="/standings/championship"', r.text)
+        self.assertNotIn("zynktv", r.text)
