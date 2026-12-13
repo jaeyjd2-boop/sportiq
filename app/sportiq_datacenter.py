@@ -32,6 +32,9 @@ STANDINGS_ONLY = {
     "AUSTRIA": ("soccer", "soccer/aut.1", "오스트리아 분데스리가"),
     "TURKEY": ("soccer", "soccer/tur.1", "튀르키예 쉬페르리그"),
     "DENMARK": ("soccer", "soccer/den.1", "덴마크 수페르리가"),
+    "BUNDESLIGA2": ("soccer", "soccer/ger.2", "독일 2. 분데스리가"),
+    "ALEAGUE": ("soccer", "soccer/aus.1", "호주 A리그"),
+    "CSL": ("soccer", "soccer/chn.1", "중국 슈퍼리그"),
 }
 _SCORE_ALERTS = []
 _GRADED_HISTORY = []

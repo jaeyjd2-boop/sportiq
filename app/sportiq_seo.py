@@ -94,6 +94,9 @@ STANDINGS_LEAGUES: Dict[str, Tuple[str, str]] = {
     "austrian-bundesliga": ("AUSTRIA", "오스트리아 분데스리가"),
     "super-lig": ("TURKEY", "튀르키예 쉬페르리그"),
     "danish-superliga": ("DENMARK", "덴마크 수페르리가"),
+    "2-bundesliga": ("BUNDESLIGA2", "2. 분데스리가"),
+    "a-league": ("ALEAGUE", "A리그"),
+    "csl": ("CSL", "중국 슈퍼리그"),
     "kleague": ("KLEAGUE", "K리그1"),
     "kbl": ("KBL", "KBL"),
     "wkbl": ("WKBL", "WKBL"),
@@ -824,7 +827,7 @@ def build_standings_index_html() -> str:
         ("국내", ("kleague", "kbl", "wkbl", "vleague-men", "vleague-women")),
         ("해외 축구", ("epl", "laliga", "bundesliga", "seriea", "ligue1", "ucl", "championship", "eredivisie", "primeira-liga",
                      "scottish-premiership", "belgian-pro-league", "austrian-bundesliga", "super-lig", "danish-superliga",
-                     "jleague", "mls")),
+                     "2-bundesliga", "jleague", "a-league", "csl", "mls")),
         ("미국 프로리그", ("nba", "wnba", "mlb", "nhl", "nfl")),
     )
     listed = "".join(f'<h2>{t}</h2><ul class="grid">{items(sl)}</ul>' for t, sl in groups)
