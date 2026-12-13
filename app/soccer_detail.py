@@ -36,6 +36,7 @@ LEAGUES = {
     ("Ligue 1", "France"): "fra.1",
     ("Eredivisie", "Netherlands"): "ned.1",
     ("Primeira Liga", "Portugal"): "por.1",
+    ("J1 League", "Japan"): "jpn.1",
     ("UEFA Champions League", "Europe"): "uefa.champions",
     ("UEFA Champions League", "World"): "uefa.champions",
     ("UEFA Europa League", "World"): "uefa.europa",

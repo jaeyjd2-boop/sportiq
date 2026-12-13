@@ -49,6 +49,13 @@ LEAGUES = [
 ]
 SPORTS = sorted({lg.sport for lg in LEAGUES})
 
+# Football leagues football-data.org (the main football source) does not cover, stored as football
+# espn:... rows next to the fd:... rows. Kept out of LEAGUES/SPORTS so the non-football flow and the
+# API-SPORTS switch never see football. J1: eleven of the Korean players ZYNK follows play there.
+SOCCER_LEAGUES = [
+    League("J1", "football", "soccer/jpn.1", "J1 League", "Japan", "dates"),
+]
+
 
 def _throttle():
     with _LOCK:
