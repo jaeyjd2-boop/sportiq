@@ -22855,6 +22855,57 @@ class _SharedLiveLatchV5:
             self._fh = None
 
 
+def _newer_shared_latch_v5(built_mono: float) -> Optional[Dict[str, Any]]:
+    """The shared latch (wall-clock times) if the other worker wrote it after this snapshot was built."""
+    path = _LIVE_LATCH_FILE_V5
+    if not path:
+        return None
+    try:
+        built_wall = time.time() - (time.monotonic() - built_mono)
+        if os.path.getmtime(path) <= built_wall:
+            return None
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            data["__built_wall__"] = built_wall
+            return data
+    except Exception:
+        return None
+    return None
+
+
+def _serve_live_latch_v5(items: List[Dict[str, Any]], latch: Optional[Dict[str, Any]]) -> int:
+    """Read-only, at serve time: a cached snapshot older than the shared latch is brought up to it.
+    Each worker serves its own cache for up to 15 s, so without this the two still alternated."""
+    if not latch:
+        return 0
+    built_wall = float(latch.get("__built_wall__") or 0.0)
+    now_w = time.time()
+    fixed = 0
+    for it in items or []:
+        if not isinstance(it, dict) or str(it.get("state") or "") != "in":
+            continue
+        rec = latch.get(_latch_key_v4717(it))
+        if not isinstance(rec, dict):
+            continue
+        hs, as_ = _score_int_v5(it.get("home_score")), _score_int_v5(it.get("away_score"))
+        if hs is None or as_ is None:
+            continue
+        lower = hs <= rec.get("hs", -1) and as_ <= rec.get("as", -1) and (hs, as_) != (rec.get("hs"), rec.get("as"))
+        same_newer = (hs, as_) == (rec.get("hs"), rec.get("as")) and float(rec.get("seen") or 0) > built_wall
+        if lower:
+            ls = rec.get("lower_since")
+            if ls and now_w - float(ls) >= _LIVE_SCORE_CORRECTION_SEC_V5:
+                continue
+        if lower or same_newer:
+            it["home_score"], it["away_score"] = rec.get("raw_hs"), rec.get("raw_as")
+            for f in ("status_badge", "period_scores"):
+                if f in rec:
+                    it[f] = rec[f]
+            fixed += 1
+    return fixed
+
+
 def _score_int_v5(v: Any) -> Optional[int]:
     try:
         return int(str(v).strip())
@@ -34095,11 +34146,13 @@ def _collect_realtime_all_sports_v4616(target_k: datetime, date_offset: int) -> 
         is_rich = _is_rich_offset_items_v4648(cached[1], off_i)
         fresh_ttl = (15.0 if off_i == 0 else 1800.0) if is_rich else 4.0
         stale_max = (3600.0 if off_i == 0 else 14400.0) if is_rich else 4.0
-        if age <= fresh_ttl:
-            return [dict(x) for x in cached[1]]
-        if age <= stale_max:
-            _schedule_swr_bg_refresh_v4648(ck, target_k, off_i)
-            return [dict(x) for x in cached[1]]
+        if age <= fresh_ttl or age <= stale_max:
+            if age > fresh_ttl:
+                _schedule_swr_bg_refresh_v4648(ck, target_k, off_i)
+            out_c = [dict(x) for x in cached[1]]
+            if off_i == 0:
+                _serve_live_latch_v5(out_c, _newer_shared_latch_v5(cached[0]))
+            return out_c
 
     return _sync_collect_offset_v4648(target_k, off_i)
 
@@ -35079,8 +35132,17 @@ async def _async_api_member_scoreboard_v4652(date_offset: int = 0):
         if age <= stale_max:
             if age > fresh_ttl:
                 _schedule_swr_bg_refresh_v4648(ck, target_k, off_i)
+            body_b = r_ent[2]
+            latch_n = _newer_shared_latch_v5(r_ent[0]) if off_i == 0 else None
+            if latch_n:
+                try:
+                    payload_l = json.loads(body_b)
+                    if _serve_live_latch_v5(payload_l.get("items") or [], latch_n):
+                        body_b = json.dumps(payload_l, ensure_ascii=False).encode("utf-8")
+                except Exception:
+                    pass
             return Response(
-                content=r_ent[2],
+                content=body_b,
                 media_type="application/json; charset=utf-8",
                 headers={"Cache-Control": "no-store"},
             )
