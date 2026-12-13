@@ -1533,7 +1533,8 @@ class StandingsOnlyLeaguesTests(unittest.TestCase):
         for slug, code, path in (("scottish-premiership", "SCOTLAND", "sco.1"), ("belgian-pro-league", "BELGIUM", "bel.1"),
                                  ("austrian-bundesliga", "AUSTRIA", "aut.1"), ("super-lig", "TURKEY", "tur.1"),
                                  ("danish-superliga", "DENMARK", "den.1"), ("2-bundesliga", "BUNDESLIGA2", "ger.2"),
-                                 ("a-league", "ALEAGUE", "aus.1"), ("csl", "CSL", "chn.1")):
+                                 ("a-league", "ALEAGUE", "aus.1"), ("csl", "CSL", "chn.1"),
+                                 ("eerste-divisie", "EERSTE", "ned.2")):
             self.assertEqual(seo.STANDINGS_LEAGUES[slug][0], code)
             self.assertEqual(dc.STANDINGS_ONLY[code][1], f"soccer/{path}")
             self.assertEqual(tp.TEAM_LEAGUES[slug][1], f"soccer/{path}")

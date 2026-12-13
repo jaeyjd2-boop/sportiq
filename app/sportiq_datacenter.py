@@ -35,6 +35,7 @@ STANDINGS_ONLY = {
     "BUNDESLIGA2": ("soccer", "soccer/ger.2", "독일 2. 분데스리가"),
     "ALEAGUE": ("soccer", "soccer/aus.1", "호주 A리그"),
     "CSL": ("soccer", "soccer/chn.1", "중국 슈퍼리그"),
+    "EERSTE": ("soccer", "soccer/ned.2", "네덜란드 에이르스터 디비시"),
 }
 _SCORE_ALERTS = []
 _GRADED_HISTORY = []

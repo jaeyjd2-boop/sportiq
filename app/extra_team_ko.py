@@ -56,4 +56,10 @@ SOCCER_KO = {
     "Shanghai Shenhua FC": "상하이 선화", "Qingdao West Coast": "칭다오 시하이안", "Zhejiang Professional FC": "저장 FC",
     "Chongqing Tonglianglong": "충칭 퉁량룽", "Shenzhen Xinpengcheng": "선전 신펑청", "Tianjin Jinmen Tiger": "톈진 진먼후",
     "Liaoning Tieren": "랴오닝 톄런", "Henan": "허난 FC", "Wuhan Three Towns": "우한 싼전", "Qingdao Hainiu": "칭다오 하이뉴",
+    # Eerste Divisie (Netherlands 2nd tier)
+    "Heracles Almelo": "헤라클레스 알멜로", "NAC Breda": "NAC 브레다", "Almere City": "알메러 시티", "VVV-Venlo": "VVV 펜로",
+    "Roda JC Kerkrade": "로다 JC", "RKC Waalwijk": "RKC 발바이크", "FC Emmen": "FC 에먼", "Jong Ajax": "용 아약스",
+    "De Graafschap": "더 흐라프스합", "TOP Oss": "TOP 오스", "MVV Maastricht": "MVV 마스트리흐트", "FC Volendam": "FC 폴렌담",
+    "Jong AZ": "용 AZ", "Jong PSV": "용 PSV", "FC Den Bosch": "FC 덴보스", "Vitesse": "피테서", "FC Eindhoven": "FC 에인트호번",
+    "Helmond Sport": "헬몬트 스포르트", "FC Dordrecht": "도르드레흐트", "Jong FC Utrecht": "용 위트레흐트",
 }
