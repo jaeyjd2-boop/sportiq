@@ -311,7 +311,7 @@ _JS = r"""
     var clock;
     if (st === 'in') clock = '<div class="sb-clock live">' + sbScore(hs, as) + '<small>● ' + esc(koClock(m.status_badge, m.sport)) + '</small></div>';
     else if (st === 'post') clock = '<div class="sb-clock done">' + sbScore(hs, as) + '<small>종료</small></div>';
-    else clock = '<div class="sb-clock pre">' + esc(sbHhmm(m) || '예정') + '<small>경기 전</small></div>';
+    else clock = '<div class="sb-clock pre">' + esc(m.time_tbd ? '미정' : (sbHhmm(m) || '예정')) + '<small>' + (m.time_tbd ? '시작 시간' : '경기 전') + '</small></div>';
     var ps = String(m.period_scores || '').trim();
     return '<div class="sb' + (st === 'in' ? ' live' : (st === 'post' ? ' done' : '')) + '" data-sb-idx="' + i + '">'
       + '<div class="sb-top"><span>' + (st === 'in' ? '<b class="lv">● LIVE</b> · ' : '') + esc(lg) + '</span>'
