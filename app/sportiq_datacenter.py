@@ -706,6 +706,21 @@ def _collect_all_matches(date_offset=0):
     return all_matches
 
 
+_HHMM_TAIL = re.compile(r"\s*\d{1,2}:\d{2}(\s*KST)?\s*$")
+
+
+def _mark_tbd_time(m: dict) -> None:
+    """ESPN marks undecided start times as 'TBD' and sends a placeholder (midnight ET = 14:00 KST).
+    Show '시간 미정' instead of that placeholder clock (2026-12-14: WTA Limoges showed '14:00 경기 전')."""
+    if m.get("state") != "pre" or str(m.get("status_badge") or "").strip().upper() != "TBD":
+        return
+    m["time_tbd"] = True
+    for k in ("match_dt_kst", "match_dt_full_kst"):
+        v = str(m.get(k) or "")
+        if v:
+            m[k] = _HHMM_TAIL.sub("", v) + " 시간 미정"
+
+
 @router.get("/live-scores")
 def get_live_scores(
     sport: str = Query("all"),
@@ -728,6 +743,7 @@ def get_live_scores(
                 m["period_scores"] = [seg.strip() for seg in ps.split("·") if seg.strip()] if ps.strip() else []
             elif not isinstance(ps, list):
                 m["period_scores"] = []
+            _mark_tbd_time(m)
         counts = _live_score_counts(matches)
         filtered = matches
         if sport and sport.strip().lower() != "all":

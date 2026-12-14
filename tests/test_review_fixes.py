@@ -271,3 +271,19 @@ class H2hStringGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TbdStartTimeTests(unittest.TestCase):
+    def test_espn_tbd_placeholder_time_is_not_shown(self):
+        m = {"state": "pre", "status_badge": "TBD", "match_dt_kst": "12.14 (월) 14:00",
+             "match_dt_full_kst": "2026.12.14 (월) 14:00 KST"}
+        dc._mark_tbd_time(m)
+        self.assertTrue(m["time_tbd"])
+        self.assertEqual(m["match_dt_kst"], "12.14 (월) 시간 미정")
+        self.assertEqual(m["match_dt_full_kst"], "2026.12.14 (월) 시간 미정")
+
+    def test_scheduled_time_untouched(self):
+        m = {"state": "pre", "status_badge": "12/14 - 4:00 AM EST", "match_dt_kst": "12.14 (월) 18:00"}
+        dc._mark_tbd_time(m)
+        self.assertNotIn("time_tbd", m)
+        self.assertEqual(m["match_dt_kst"], "12.14 (월) 18:00")
