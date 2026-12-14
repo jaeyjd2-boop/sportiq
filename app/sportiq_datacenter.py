@@ -225,6 +225,21 @@ _AMBIGUOUS_SHORT_TEAM_NAMES = frozenset({
 })
 
 
+def _espn_competitor_logo(c):
+    """Team logo, or the player's country flag for tennis/UFC, as ESPN sends it (https only), or ""."""
+    c = c or {}
+    team = c.get("team") or {}
+    url = str(team.get("logo") or "")
+    if not url:
+        logos = team.get("logos") or []
+        if logos and isinstance(logos[0], dict):
+            url = str(logos[0].get("href") or "")
+    if not url:
+        flag = (c.get("athlete") or {}).get("flag") or {}
+        url = str(flag.get("href") or "")
+    return url if url.startswith("https://") else ""
+
+
 def _espn_competitor_name(c):
     """Team, athlete or doubles-pair name; ESPN uses different shapes per sport.
     Prefers full displayName when shortDisplayName is an ambiguous cross-sport nickname
@@ -404,6 +419,9 @@ def _parse_espn_competition(ev, comp, group_label, league_code, sport, league_fu
         "start_kst_iso": dt_kst.isoformat(),
         "home": h_name,
         "away": a_name,
+        # 2026-12-14: NFL·테니스 등 ESPN 보충 경기는 로고 칸이 비어 홈 점수 줄에 머리글자만 보였다
+        "home_logo": _espn_competitor_logo(home_c),
+        "away_logo": _espn_competitor_logo(away_c),
         "home_score": h_score,
         "away_score": a_score,
         "period_scores": period_scores,

@@ -287,3 +287,13 @@ class TbdStartTimeTests(unittest.TestCase):
         dc._mark_tbd_time(m)
         self.assertNotIn("time_tbd", m)
         self.assertEqual(m["match_dt_kst"], "12.14 (월) 18:00")
+
+
+class EspnSupplementLogoTests(unittest.TestCase):
+    def test_team_logo_and_tennis_flag(self):
+        self.assertEqual(dc._espn_competitor_logo({"team": {"logo": "https://a.espncdn.com/i/teamlogos/nfl/500/gb.png"}}),
+                         "https://a.espncdn.com/i/teamlogos/nfl/500/gb.png")
+        self.assertEqual(dc._espn_competitor_logo({"athlete": {"flag": {"href": "https://a.espncdn.com/i/teamlogos/countries/500/fra.png"}}}),
+                         "https://a.espncdn.com/i/teamlogos/countries/500/fra.png")
+        self.assertEqual(dc._espn_competitor_logo({"team": {"logo": "http://insecure.example/x.png"}}), "")
+        self.assertEqual(dc._espn_competitor_logo({}), "")
