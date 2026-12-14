@@ -297,3 +297,24 @@ class EspnSupplementLogoTests(unittest.TestCase):
                          "https://a.espncdn.com/i/teamlogos/countries/500/fra.png")
         self.assertEqual(dc._espn_competitor_logo({"team": {"logo": "http://insecure.example/x.png"}}), "")
         self.assertEqual(dc._espn_competitor_logo({}), "")
+
+
+class JleagueLogoTests(unittest.TestCase):
+    def test_flashscore_j1_rows_get_espn_logos_by_korean_name(self):
+        payload = {"sports": [{"leagues": [{"teams": [
+            {"team": {"displayName": "Nagoya Grampus", "logos": [{"href": "https://a.espncdn.com/i/teamlogos/soccer/500/nag.png"}]}},
+            {"team": {"displayName": "Mito Hollyhock", "logos": [{"href": "https://a.espncdn.com/i/teamlogos/soccer/500/mito.png"}]}},
+        ]}]}]}
+        orig = dc._fetch_json
+        dc._fetch_json = lambda url, timeout=6: payload
+        lr._espn_logo_cache_v122.clear()
+        try:
+            items = [{"league_code": "JLEAGUE", "home": "나고야 그램퍼스", "away": "미토 홀리호크"},
+                     {"league_code": "EPL", "home": "아스널", "away": "첼시"}]
+            lr._attach_espn_soccer_logos_v122(items)
+        finally:
+            dc._fetch_json = orig
+            lr._espn_logo_cache_v122.clear()
+        self.assertEqual(items[0]["home_logo"], "https://a.espncdn.com/i/teamlogos/soccer/500/nag.png")
+        self.assertEqual(items[0]["away_logo"], "https://a.espncdn.com/i/teamlogos/soccer/500/mito.png")
+        self.assertNotIn("home_logo", items[1])

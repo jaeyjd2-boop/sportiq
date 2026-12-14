@@ -28828,6 +28828,51 @@ def _attach_kr_team_logos_v116(items: List[Dict[str, Any]]) -> None:
                 it[side + "_logo"] = url
 
 
+# J리그 점수는 flashscore에서 오고 로고 주소가 없다(2026-12-14: 홈 점수 줄에 머리글자만 보였다).
+# ESPN 팀 목록의 로고를 한국어 팀 이름(_KO_SOCCER_TEAMS_V37)으로 짝지어 채운다. 12시간 캐시.
+_ESPN_LOGO_LEAGUES_V122 = {"JLEAGUE": "jpn.1", "JLEAGUE2": "jpn.2"}
+_espn_logo_cache_v122: Dict[str, Tuple[float, Dict[str, str]]] = {}
+
+
+def _espn_soccer_logo_map_v122(slug: str) -> Dict[str, str]:
+    hit = _espn_logo_cache_v122.get(slug)
+    if hit and time.time() - hit[0] < 43200:
+        return hit[1]
+    out: Dict[str, str] = {}
+    try:
+        from app import sportiq_datacenter as _dc
+        data = _dc._fetch_json(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/teams", timeout=5) or {}
+        teams = (((data.get("sports") or [{}])[0].get("leagues") or [{}])[0].get("teams")) or []
+        for row in teams:
+            t = (row or {}).get("team") or {}
+            logos = t.get("logos") or []
+            url = str((logos[0] or {}).get("href") or "") if logos else ""
+            if not url.startswith("https://"):
+                continue
+            for nm in (t.get("displayName"), t.get("shortDisplayName"), t.get("name"), t.get("location")):
+                ko = _KO_SOCCER_TEAMS_V37.get(str(nm or "").strip().lower())
+                if ko:
+                    out.setdefault(ko, url)
+    except Exception:
+        out = {}
+    if out:
+        _espn_logo_cache_v122[slug] = (time.time(), out)
+    return out
+
+
+def _attach_espn_soccer_logos_v122(items: List[Dict[str, Any]]) -> None:
+    for it in items:
+        slug = _ESPN_LOGO_LEAGUES_V122.get(str(it.get("league_code") or ""))
+        if not slug or (it.get("home_logo") and it.get("away_logo")):
+            continue
+        table = _espn_soccer_logo_map_v122(slug)
+        for side in ("home", "away"):
+            if not it.get(side + "_logo"):
+                url = table.get(str(it.get(side) or "").strip())
+                if url:
+                    it[side + "_logo"] = url
+
+
 _KBL_CLUBS_V121 = frozenset((
     "서울 SK", "서울 삼성", "창원 LG", "수원 KT", "울산 현대모비스",
     "원주 DB", "안양 정관장", "고양 소노", "부산 KCC", "대구 한국가스공사",
@@ -34099,6 +34144,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
             # Last step before the cached response: the ESPN re-probe above can step a game back too.
             _apply_final_latch_v4717(deduped)
         _attach_kr_team_logos_v116(deduped)
+        _attach_espn_soccer_logos_v122(deduped)
         _relabel_international_kbl_games_v121(deduped)
         deduped.sort(key=lambda x: _sb_sort_key_v4717(x, ord_st_v53))
 
