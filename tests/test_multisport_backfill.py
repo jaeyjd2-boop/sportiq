@@ -207,6 +207,25 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(an["match"]["source"], "football-data.org")
         self.assertEqual(len(an["head_to_head"]), 2)
 
+    def test_finished_game_analysis_uses_only_earlier_games(self):
+        # 2026-12-15: the 11-25 Real Madrid-PSV page listed both teams' 12-14 games as "recent".
+        def fd(i, when, hs=1, as_=0):
+            return {"fixture": {"id": f"fd:{i}", "date": when, "status": {"short": "FT", "long": "FT"},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "fd:2021", "name": "PL"}, "country": {"name": "England"},
+                    "teams": {"home": {"id": "fd:1", "name": "A"}, "away": {"id": "fd:2", "name": "B"}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([fd(1, "2026-11-01T15:00:00Z"), fd(2, "2026-11-08T15:00:00Z", 2, 2),
+                                  fd(3, "2026-11-20T15:00:00Z", 0, 3)])
+        with self.eng.connect() as c:
+            mid = c.execute(text("SELECT id FROM matches WHERE provider_match_id='fd:2'")).scalar()
+        app = FastAPI()
+        app.include_router(details.router)
+        an = TestClient(app).get(f"/v1/matches/{mid}/analysis").json()
+        self.assertEqual([str(r["start_time"])[:10] for r in an["home"]["recent"]], ["2026-11-01"])
+        self.assertEqual(an["home"]["form"]["played"], 1)
+        self.assertEqual([str(r["start_time"])[:10] for r in an["head_to_head"]], ["2026-11-01"])
+
 
     def test_korean_club_with_two_league_rows_is_one_team(self):
         # 2026-12-11: 서울 이랜드 played K League 2 as "kr:KLEAGUE2:..." and the promotion playoff (filed

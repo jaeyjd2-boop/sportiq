@@ -57,14 +57,18 @@ def analysis(match_id: int):
             if r.get("away_team_id") in home_ids: r["away_team_id"] = m["home_team_id"]
             elif r.get("away_team_id") in away_ids: r["away_team_id"] = m["away_team_id"]
             return r
-        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id IN :teams OR m.away_team_id IN :teams) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 10""").bindparams(bindparam("teams", expanding=True))
+        # Only games before this one (2026-12-15). Without this a finished game's page showed the teams' games
+        # played after it, so every page of a team carried the same "recent 5" and the 11-25 Real Madrid-PSV
+        # page listed 12-14 games. Upcoming games are unaffected: all their finished games are earlier.
+        before = " AND m.start_time<:start" if m["start_time"] is not None else ""
+        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id IN :teams OR m.away_team_id IN :teams) AND m.status IN ('FT','AET','PEN') AND m.id<>:id""" + before + """ ORDER BY m.start_time DESC,m.id DESC LIMIT 10""").bindparams(bindparam("teams", expanding=True))
 
         def _recent(ids):
-            rows = [_as_match_ids(dict(x)) for x in c.execute(recent_sql, {"teams": ids, "id": match_id}).mappings().all()]
+            rows = [_as_match_ids(dict(x)) for x in c.execute(recent_sql, {"teams": ids, "id": match_id, "start": m["start_time"]}).mappings().all()]
             return [{k: v for k, v in r.items() if k != "updated_at"} for r in dedupe_results(rows, 5)]
         home = _recent(home_ids) if home_ids else []
         away = _recent(away_ids) if away_ids else []
-        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id IN :h AND m.away_team_id IN :a) OR (m.home_team_id IN :a AND m.away_team_id IN :h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id ORDER BY m.start_time DESC,m.id DESC LIMIT 20""").bindparams(bindparam("h", expanding=True), bindparam("a", expanding=True)),{"h":home_ids,"a":away_ids,"id":match_id}).mappings().all() if home_ids and away_ids else []
+        h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id IN :h AND m.away_team_id IN :a) OR (m.home_team_id IN :a AND m.away_team_id IN :h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id""" + before + """ ORDER BY m.start_time DESC,m.id DESC LIMIT 20""").bindparams(bindparam("h", expanding=True), bindparam("a", expanding=True)),{"h":home_ids,"a":away_ids,"id":match_id,"start":m["start_time"]}).mappings().all() if home_ids and away_ids else []
         h2h = [{k: v for k, v in r.items() if k not in ("updated_at", "home_team_id", "away_team_id")}
                for r in dedupe_results([_as_match_ids(dict(x)) for x in h2h], 10)]
         stats = c.execute(text("SELECT t.name AS team,ts.statistics,ts.updated_at FROM match_team_stats ts JOIN teams t ON t.id=ts.team_id WHERE ts.match_id=:id"),{"id":match_id}).mappings().all()
