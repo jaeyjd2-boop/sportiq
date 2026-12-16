@@ -1351,7 +1351,8 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(sr._league_display_label("WC"), "월드컵")
         self.assertEqual(sr._league_display_label("EPL"), "EPL")
         self.assertEqual(sr._league_display_label("ODD LEAGUE"), "ODD LEAGUE")
-        future_ko = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        sr._SHORTS_RL_BUCKETS.clear()
+        future_ko = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat(timespec="seconds")
         r = CLIENT.post(
             "/api/shorts",
             json={
