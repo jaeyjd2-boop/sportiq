@@ -67,6 +67,22 @@ SOCCER_LEAGUES = [
     League("MLS", "football", "soccer/usa.1", "MLS", "USA", "dates"),
 ]
 
+# Cups and the second/third UEFA competitions, which football-data.org's free tier does not carry.
+# On 2026-12-16 (KST) Barcelona, Sevilla and Villarreal (Copa del Rey), Man City (League Cup) and
+# Bologna (Coppa Italia) played and none of it reached ZYNK's schedule. Scoreboard only: no team
+# backfill (a cup draws dozens of lower-league clubs). Names match ZYNK's league_names_ko table.
+SOCCER_CUP_LEAGUES = [
+    League("UEL", "football", "soccer/uefa.europa", "UEFA Europa League", "Europe", "dates"),
+    League("UECL", "football", "soccer/uefa.europa.conf", "UEFA Conference League", "Europe", "dates"),
+    League("COPA_DEL_REY", "football", "soccer/esp.copa_del_rey", "Copa del Rey", "Spain", "dates"),
+    League("EFL_CUP", "football", "soccer/eng.league_cup", "League Cup", "England", "dates"),
+    League("FA_CUP", "football", "soccer/eng.fa", "FA Cup", "England", "dates"),
+    League("COPPA_ITALIA", "football", "soccer/ita.coppa_italia", "Coppa Italia", "Italy", "dates"),
+    League("DFB_POKAL", "football", "soccer/ger.dfb_pokal", "DFB Pokal", "Germany", "dates"),
+    League("COUPE_DE_FRANCE", "football", "soccer/fra.coupe_de_france", "Coupe de France", "France", "dates"),
+    League("SAUDI", "football", "soccer/ksa.1", "Saudi Pro League", "Saudi Arabia", "dates"),
+]
+
 
 def _throttle():
     with _LOCK:
