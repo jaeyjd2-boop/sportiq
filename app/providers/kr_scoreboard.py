@@ -115,6 +115,12 @@ def normalize(item):
         return None
     sport, league_name = LEAGUES[code]
     short, detail = _status(item)
+    hs = _int(item.get("home_score"))
+    as_ = _int(item.get("away_score"))
+    # Never ingest unconfirmed 0-0 V-League finals (2026-12-04 day-late 0-0 copies polluted recent form).
+    if sport == "volleyball" and short == "FT" and (hs is None or as_ is None or (hs == 0 and as_ == 0)):
+        log.info("kr scoreboard: skipped unconfirmed volleyball 0-0 FT %s %s-%s (%s)", code, home, away, detail)
+        return None
     scored = short in ("FT", "LIVE")
     day = f"{y:04d}{mo:02d}{d:02d}"
     logos = LOGOS.get(sport, {})
@@ -126,8 +132,8 @@ def normalize(item):
         "country": {"name": COUNTRY},
         "teams": {"home": {"id": f"kr:{code}:{_key(home)}", "name": home, "logo": logos.get(home)},
                   "away": {"id": f"kr:{code}:{_key(away)}", "name": away, "logo": logos.get(away)}},
-        "goals": {"home": _int(item.get("home_score")) if scored else None,
-                  "away": _int(item.get("away_score")) if scored else None},
+        "goals": {"home": hs if scored else None,
+                  "away": as_ if scored else None},
         "source": "billnojay",
     }
 

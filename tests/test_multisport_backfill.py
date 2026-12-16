@@ -353,6 +353,75 @@ class BackfillTests(unittest.TestCase):
         self.assertEqual(moved["items"], [])                    # the unplayed 11-29 row is the moved game
         self.assertEqual(len(later["items"]), 1)                 # 3 days later is a different game
 
+    def test_vleague_unconfirmed_zero_draw_excluded_from_analysis(self):
+        # 2026-12-04: Korean scoreboard stored a day-late 0-0 FT copy (207355) of 12-03 대한항공 0-3 한국전력 (121616),
+        # creating a fake draw in 대한항공's recent 5 on /match/317689/ and pushing out 11-27 3-1 vs KB손해보험 (118650).
+        def vl(i, when, home, away, hs=None, as_=None, status="FT"):
+            return {"fixture": {"id": f"kr:vl:{i}", "date": when, "status": {"short": status, "long": "종료" if status == "FT" else "예정"},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "kr:VLEAGUE_M", "name": "V-League"}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": f"kr:VLEAGUE_M:{home}", "name": home},
+                              "away": {"id": f"kr:VLEAGUE_M:{away}", "name": away}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([
+            vl(1, "2026-11-27T10:00:00Z", "대한항공", "KB손해보험", 3, 1),
+            vl(2, "2026-12-03T10:00:00Z", "대한항공", "한국전력", 0, 3),
+            vl(3, "2026-12-04T10:00:00Z", "대한항공", "한국전력", 0, 0),  # stale day-late 0-0 copy
+            vl(4, "2026-12-06T05:00:00Z", "현대캐피탈", "대한항공", 3, 0),
+            vl(5, "2026-12-10T10:00:00Z", "대한항공", "우리카드", 3, 0),
+            vl(6, "2026-12-13T05:00:00Z", "대한항공", "OK저축은행", 3, 0),
+            vl(7, "2026-12-17T10:00:00Z", "삼성화재", "대한항공", None, None, status="NS"),
+        ], sport_code="volleyball")
+        with self.eng.connect() as c:
+            upcoming_id = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:vl:7'")).scalar()
+        app = FastAPI()
+        app.include_router(details.router)
+        an = TestClient(app).get(f"/v1/matches/{upcoming_id}/analysis").json()
+        rec = an["away"]["recent"]
+        self.assertEqual([str(r["start_time"])[:10] for r in rec],
+                         ["2026-12-13", "2026-12-10", "2026-12-06", "2026-12-03", "2026-11-27"])
+        self.assertEqual([(r["home_team"], r["away_team"], int(r["home_score"]), int(r["away_score"])) for r in rec], [
+            ("대한항공", "OK저축은행", 3, 0),
+            ("대한항공", "우리카드", 3, 0),
+            ("현대캐피탈", "대한항공", 3, 0),
+            ("대한항공", "한국전력", 0, 3),
+            ("대한항공", "KB손해보험", 3, 1),
+        ])
+        self.assertEqual(an["away"]["form"], {"played": 5, "wins": 3, "draws": 0, "losses": 2,
+                                              "goals_for": 9, "goals_against": 7, "points_per_game": 1.8})
+
+    def test_football_zero_zero_draw_preserved(self):
+        def fb(i, when, hs, as_, status="FT"):
+            return {"fixture": {"id": f"kr:fb:{i}", "date": when, "status": {"short": status, "long": status},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": "kr:KLEAGUE", "name": "K League 1"}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": "kr:KLEAGUE:a", "name": "A"}, "away": {"id": "kr:KLEAGUE:b", "name": "B"}},
+                    "goals": {"home": hs, "away": as_}}
+        collector.store_fixtures([fb(1, "2026-12-01T10:00:00Z", 0, 0), fb(2, "2026-12-10T10:00:00Z", None, None, "NS")])
+        with self.eng.connect() as c:
+            mid = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:fb:2'")).scalar()
+        app = FastAPI()
+        app.include_router(details.router)
+        an = TestClient(app).get(f"/v1/matches/{mid}/analysis").json()
+        self.assertEqual(len(an["home"]["recent"]), 1)
+        self.assertEqual((int(an["home"]["recent"][0]["home_score"]), int(an["home"]["recent"][0]["away_score"])), (0, 0))
+        self.assertEqual(an["home"]["form"]["draws"], 1)
+
+    def test_kr_scoreboard_skips_volleyball_unconfirmed_zero_final_keeps_football(self):
+        from app.providers import kr_scoreboard as kr
+        bad_vl = {"league_code": "VLEAGUE_M", "home": "대한항공", "away": "한국전력", "state": "post",
+                  "status_badge": "종료", "home_score": 0, "away_score": 0, "match_dt_full_kst": "2026.12.04 (금) 19:00 KST"}
+        pending_vl = dict(bad_vl, status_badge="종료·집계중")
+        good_vl = dict(bad_vl, home_score=0, away_score=3, match_dt_full_kst="2026.12.03 (목) 19:00 KST")
+        good_fb = {"league_code": "KLEAGUE", "home": "울산 HD", "away": "FC 서울", "state": "post",
+                   "status_badge": "종료", "home_score": 0, "away_score": 0, "match_dt_full_kst": "2026.12.04 (금) 19:00 KST"}
+        self.assertIsNone(kr.normalize(bad_vl))
+        self.assertIsNone(kr.normalize(pending_vl))
+        self.assertIsNotNone(kr.normalize(good_vl))
+        fb_norm = kr.normalize(good_fb)
+        self.assertIsNotNone(fb_norm)
+        self.assertEqual(fb_norm[1]["goals"], {"home": 0, "away": 0})
+
 
 class WorkerTests(unittest.TestCase):
     def test_backfill_job_registered(self):

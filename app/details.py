@@ -9,14 +9,32 @@ router = APIRouter(prefix="/v1/matches", tags=["analysis"])
 DUP_WINDOW_SEC = 48 * 3600
 
 
-def dedupe_results(rows, limit=None):
+def is_unconfirmed_volleyball_final(row, sport=None):
+    """True for volleyball FT rows with 0-0 or NULL scores (impossible final in volleyball).
+
+    2026-12-04: Korean scoreboard stored day-late 0-0 FT copies of 12-03 V-League games
+    (id=207355 대한항공-한국전력, id=207356 GS칼텍스-IBK기업은행). Excluding them before slicing
+    recent games keeps the true 5th official match and avoids fake draws; football 0-0 stays intact."""
+    if sport != "volleyball":
+        return False
+    hs, as_ = row.get("home_score"), row.get("away_score")
+    if hs is None or as_ is None:
+        return True
+    try:
+        return float(hs) == 0.0 and float(as_) == 0.0
+    except (TypeError, ValueError):
+        return True
+
+
+def dedupe_results(rows, limit=None, sport=None):
     """One row per game. The feed sometimes stores a finished game twice, the copy a day late
     (2026-12-11: 광주 FC had 'FC 안양 1-0' on 12-05 and 12-06, '포항 2-4' on 11-28 and 11-29; the K League
     schedule has 12-05 and 11-28). Same home, away and score within 48 h is one game; the earlier
     date wins. All 15 copies found (K League 1 and 2, 11-28..12-06) were exactly a day late, and
     'updated last' was not a safe rule: 서울 이랜드-부산 1-1 (12-02) had its 12-03 copy updated later."""
+    filtered = [r for r in rows if not is_unconfirmed_volleyball_final(r, sport)]
     groups = []
-    for r in rows:
+    for r in filtered:
         t = _as_datetime(r["start_time"]).timestamp() if r.get("start_time") else None
         key = (r.get("home_team_id"), r.get("away_team_id"), r.get("home_score"), r.get("away_score"))
         for g in groups:
@@ -32,7 +50,7 @@ def dedupe_results(rows, limit=None):
     def start(r):
         return _as_datetime(r["start_time"]).timestamp() if r.get("start_time") else float("inf")
     kept = {id(min(g, key=start)) for g in groups}
-    out = [r for r in rows if id(r) in kept]
+    out = [r for r in filtered if id(r) in kept]
     return out[:limit] if limit else out
 
 
@@ -61,16 +79,16 @@ def analysis(match_id: int):
         # played after it, so every page of a team carried the same "recent 5" and the 11-25 Real Madrid-PSV
         # page listed 12-14 games. Upcoming games are unaffected: all their finished games are earlier.
         before = " AND m.start_time<:start" if m["start_time"] is not None else ""
-        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id IN :teams OR m.away_team_id IN :teams) AND m.status IN ('FT','AET','PEN') AND m.id<>:id""" + before + """ ORDER BY m.start_time DESC,m.id DESC LIMIT 10""").bindparams(bindparam("teams", expanding=True))
+        recent_sql = text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE (m.home_team_id IN :teams OR m.away_team_id IN :teams) AND m.status IN ('FT','AET','PEN') AND m.id<>:id""" + before + """ ORDER BY m.start_time DESC,m.id DESC LIMIT 15""").bindparams(bindparam("teams", expanding=True))
 
         def _recent(ids):
             rows = [_as_match_ids(dict(x)) for x in c.execute(recent_sql, {"teams": ids, "id": match_id, "start": m["start_time"]}).mappings().all()]
-            return [{k: v for k, v in r.items() if k != "updated_at"} for r in dedupe_results(rows, 5)]
+            return [{k: v for k, v in r.items() if k != "updated_at"} for r in dedupe_results(rows, 5, sport=m["sport"])]
         home = _recent(home_ids) if home_ids else []
         away = _recent(away_ids) if away_ids else []
         h2h = c.execute(text("""SELECT m.id,m.start_time,m.status,m.home_score,m.away_score,m.home_team_id,m.away_team_id,m.updated_at,ht.name AS home_team,at.name AS away_team FROM matches m LEFT JOIN teams ht ON ht.id=m.home_team_id LEFT JOIN teams at ON at.id=m.away_team_id WHERE ((m.home_team_id IN :h AND m.away_team_id IN :a) OR (m.home_team_id IN :a AND m.away_team_id IN :h)) AND m.status IN ('FT','AET','PEN') AND m.id<>:id""" + before + """ ORDER BY m.start_time DESC,m.id DESC LIMIT 20""").bindparams(bindparam("h", expanding=True), bindparam("a", expanding=True)),{"h":home_ids,"a":away_ids,"id":match_id,"start":m["start_time"]}).mappings().all() if home_ids and away_ids else []
         h2h = [{k: v for k, v in r.items() if k not in ("updated_at", "home_team_id", "away_team_id")}
-               for r in dedupe_results([_as_match_ids(dict(x)) for x in h2h], 10)]
+               for r in dedupe_results([_as_match_ids(dict(x)) for x in h2h], 10, sport=m["sport"])]
         stats = c.execute(text("SELECT t.name AS team,ts.statistics,ts.updated_at FROM match_team_stats ts JOIN teams t ON t.id=ts.team_id WHERE ts.match_id=:id"),{"id":match_id}).mappings().all()
         events = c.execute(text("SELECT event_type,event_time,player_name,detail FROM match_events WHERE match_id=:id ORDER BY id LIMIT 100"),{"id":match_id}).mappings().all()
     def form(rows, team):
