@@ -895,7 +895,7 @@ def list_community_posts():
                     "author": r["author"],
                     "authorBadge": display_badge(r["author_badge"]),
                     "trust": int(r["trust"] or 89),
-                    "likes": int(r["likes"] or 1),
+                    "likes": int(r["likes"] or 0),
                     "bookmarked": False,
                     "liked": False,
                     "hidden": is_bl,
@@ -957,7 +957,7 @@ def create_community_post(payload: PostCreateIn):
                 """
                 INSERT INTO community_member_posts(
                     id, league, author, author_badge, is_pro, trust, title, body, tags_json, likes, pin_hash, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 90, ?, ?, ?, 1, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, 90, ?, ?, ?, 0, ?, ?, ?)
                 """,
                 (post_id, league, author, badge, is_pro, title, body, json.dumps(clean_tags, ensure_ascii=False), effective_pin_h, now, now),
             )
@@ -976,7 +976,7 @@ def create_community_post(payload: PostCreateIn):
             "author": author,
             "authorBadge": badge,
             "trust": 90,
-            "likes": 1,
+            "likes": 0,
             "bookmarked": False,
             "liked": False,
             "hidden": False,
