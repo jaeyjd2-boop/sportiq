@@ -1225,6 +1225,11 @@
                 <option value="UCL">UCL (축구)</option>
                 <option value="KLEAGUE">KLEAGUE (축구)</option>
                 <option value="LALIGA">LALIGA (축구)</option>
+                <option value="BUNDESLIGA">분데스리가 (축구)</option>
+                <option value="SERIE A">세리에 A (축구)</option>
+                <option value="LIGUE 1">리그 1 (축구)</option>
+                <option value="WC">월드컵 (축구)</option>
+                <option value="A매치">A매치 (축구)</option>
               </optgroup>
               <optgroup label="🏀 농구 (3D 하드우드 코트)">
                 <option value="NBA">NBA (농구)</option>
@@ -2484,9 +2489,17 @@
     function setLeagueSelectValue(rawLg) {
       var sel = document.getElementById("cLeague");
       if (!sel) return;
-      var up = String(rawLg || "EPL").toUpperCase();
+      var up = String(rawLg || "EPL").trim().toUpperCase() || "EPL";
       var hasOpt = Array.from(sel.options).some(function (o) { return o.value === up; });
-      sel.value = hasOpt ? up : "EPL";
+      if (!hasOpt) {
+        // A match from a league the menu does not list (월드컵, A매치, 분데스리가 …) keeps its own
+        // league instead of silently becoming EPL, which put "[EPL]" on national-team shorts.
+        var extra = document.createElement("option");
+        extra.value = up;
+        extra.textContent = String(rawLg).trim();
+        sel.appendChild(extra);
+      }
+      sel.value = up;
       syncPatternDropdown(sel.value);
     }
 
