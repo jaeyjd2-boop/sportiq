@@ -23084,7 +23084,8 @@ def _build_domestic_bball_standings_v341(code: str, home_q: str = "", away_q: st
     wd_names = ["월", "화", "수", "목", "금", "토", "일"]
     nk = datetime.now(KST)
     now_s = f"{nk.year}.{nk.month:02d}.{nk.day:02d} ({wd_names[nk.weekday()]}) {nk.hour:02d}:{nk.minute:02d}:{nk.second:02d} KST"
-    leaders = _VLEAGUE_LEADERS_V4624[cu] if is_vb else _KBL_WKBL_LEADERS_V34[cu]
+    # 리더보드는 실시간 출처가 없어 코드에 적힌 예시값뿐이다. 지어낸 선수 기록을 API로 내보내지 않는다.
+    leaders: Dict[str, Any] = {k: [] for k in (_VLEAGUE_LEADERS_V4624[cu] if is_vb else _KBL_WKBL_LEADERS_V34[cu])}
     res: Dict[str, Any] = {
         "ok": True,
         "league": cu,
