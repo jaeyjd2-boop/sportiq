@@ -986,6 +986,22 @@ class EscapeUserContentTests(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 400)
         lr._validate_clean_content_v4613(["손흥민 골 3:1 승리!"], kind_label="테스트", actor="t2", check_flood=False)
 
+    def test_unofficial_stream_links_and_keyboard_mash_kept_out(self):
+        # 2026-12-16: the home feed showed a guest post linking "짱돌TV 중계 목록" and a post "432432 / 23423432".
+        try:
+            from app import sportiq_lounge_router as lr
+        except Exception as exc:  # pragma: no cover
+            self.skipTest(f"router import failed: {exc}")
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException):
+            lr._validate_clean_content_v4613(
+                ["경기 흐름은 [짱돌TV 중계 목록](https://jjangdoltv.com/sports)에서"], kind_label="테스트", actor="t3", check_flood=False
+            )
+        self.assertTrue(lr._post_hidden_from_feed_v4613("울산 vs 전북", "https://jjangdoltv.com/sports?utm_source=billnojay.com"))
+        self.assertTrue(lr._post_hidden_from_feed_v4613("432432", "23423432"))
+        self.assertFalse(lr._post_hidden_from_feed_v4613("울산 HD vs 전북 현대", "3-1 승리 예상"))
+        self.assertFalse(lr._post_hidden_from_feed_v4613("EPL 2-1", "1-0"))
+
     def test_hashtag_charset(self):
         src = _read("sportiq_lounge_router.py")
         self.assertIn('re.fullmatch(r"#[0-9A-Za-z_가-힣]{1,31}", tag)', src)
