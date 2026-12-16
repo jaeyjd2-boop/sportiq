@@ -866,9 +866,12 @@ def _kickoff_label(iso_str: str) -> str:
     if not raw:
         return ""
     try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(KST)
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except (TypeError, ValueError):
         return raw[:24]
+    # Hub cards send "2026-12-17 19:00" with no zone: that is already KST. astimezone() on a naive
+    # value would read it as server time (UTC on Render) and show 04:00 the next day.
+    dt = dt.replace(tzinfo=KST) if dt.tzinfo is None else dt.astimezone(KST)
     day = {0: "오늘", 1: "내일", 2: "모레"}.get((dt.date() - datetime.now(KST).date()).days, f"{dt.month}/{dt.day}")
     return f"{day}({_WEEKDAYS[dt.weekday()]}) {dt:%H:%M}"
 
