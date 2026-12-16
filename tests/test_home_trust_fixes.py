@@ -335,6 +335,38 @@ class HonestAutoBriefingTests(unittest.TestCase):
         self.assertNotIn("TOP 0", post["content"])
         self.assertEqual(post["sentiment_home_pct"], 0)
 
+    def test_no_votes_means_kickoff_order_not_interest_ranking(self):
+        # 2026-12-16: all 20 games had '관심 0' yet the post said "관심 순위 1위" (insertion order).
+        import sqlite3 as _sq
+        from app import sportiq_auto_analyst as aa
+
+        conn = _sq.connect(":memory:")
+        conn.row_factory = _sq.Row
+        conn.execute(
+            "CREATE TABLE global_match_rankings (id INTEGER PRIMARY KEY, match_key TEXT, sport TEXT, league TEXT,"
+            " league_color TEXT, matchup TEXT, schedule_venue TEXT, votes INTEGER, buzz_score INTEGER, rank_change INTEGER)"
+        )
+        rows = [("a", "NHL", "A vs B", "12.16 13:00 · X"), ("b", "NBA", "C vs D", "12.16 09:30 · Y"), ("c", "EPL", "E vs F", "12.17 00:00 · Z")]
+        for key, lg, mu, sv in rows:
+            conn.execute(
+                "INSERT INTO global_match_rankings (match_key, sport, league, league_color, matchup, schedule_venue, votes, buzz_score, rank_change)"
+                " VALUES (?, '', ?, '', ?, ?, 0, 0, 0)",
+                (key, lg, mu, sv),
+            )
+        top = aa._fetch_top_20_matches(conn)
+        self.assertEqual([m["match_key"] for m in top], ["b", "a", "c"])
+        summary = aa._build_summary_post(top, "2026-12-16")
+        card = aa._build_match_analysis(top[0], 1, "2026-12-16", ranked=False)
+        self.assertNotIn("관심 순위", summary["title"] + summary["content"] + summary["badge_text"])
+        self.assertNotIn("1위", summary["content"])
+        self.assertNotIn("관심 순위", card["title"] + card["content"] + card["badge_text"])
+        self.assertEqual(summary["league"], "오늘 예정 경기")
+
+        conn.execute("UPDATE global_match_rankings SET votes = 2 WHERE match_key = 'c'")
+        top = aa._fetch_top_20_matches(conn)
+        self.assertEqual(top[0]["match_key"], "c")
+        self.assertIn("관심 순위", aa._build_summary_post(top, "2026-12-16")["title"])
+
     def test_feed_does_not_default_to_made_up_ratios(self):
         html = _read("sportiq_community.html")
         self.assertNotIn("item.sentiment_home_pct || 55", html)
@@ -687,7 +719,7 @@ class HomeMainWidthTests(unittest.TestCase):
 class FeedFoldAutoPostsTests(unittest.TestCase):
     def test_empty_summary_hidden_and_auto_posts_grouped(self):
         src = _read("sportiq_home_v2.py")
-        self.assertIn("/관심 경기 0개/.test(title)", src)
+        self.assertIn("/경기 0개/.test(title)", src)
         self.assertIn("/징크 기록봇/.test(head)", src)
         self.assertIn('#feedList>[data-sq-fold-hidden="1"],#feedList>[data-sq-empty-auto="1"]{display:none!important}', src)
         self.assertIn("개 보기 ▾", src)

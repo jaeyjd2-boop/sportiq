@@ -368,7 +368,7 @@ _JS = r"""
     var head = a.firstElementChild ? (a.firstElementChild.textContent || '') : '';
     var h = a.querySelector('h3'), title = h ? (h.textContent || '').trim() : '';
     var tag = (title.match(/^\[([^\]]{1,20})\]/) || [])[1] || '';
-    if (/관심 순위 요약/.test(head)) return {key: 'interest', label: '관심 순위 요약', empty: /관심 경기 0개/.test(title)};
+    if (/관심 순위 요약|오늘 경기 요약/.test(head)) return {key: 'interest', label: '오늘 경기 요약', empty: /경기 0개/.test(title)};
     if (/징크 기록봇/.test(head) && tag) return {key: 'zynk:' + tag, label: tag, empty: false};
     return null;
   }

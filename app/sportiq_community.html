@@ -541,7 +541,7 @@
         <div id="autoAnalystBar" class="glass-card rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-1">
             <div class="flex items-center gap-2 text-sm font-bold text-emerald-300">
-              <span>🗓️ 매일 00:00 관심 순위 요약</span>
+              <span id="autoAnalystHead">🗓️ 매일 00:00 오늘 경기 요약</span>
               <span id="autonomousStatusBadge" class="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 border border-cyan-500/30">🔄 4대 무인 자동순환·보안 가동 중</span>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
@@ -1667,6 +1667,7 @@
 
    function mapAutoLeague(rawLeague, sport) {
   const s = (rawLeague || '') + ' ' + (sport || '');
+  if (rawLeague === '오늘 예정 경기') return '오늘 경기';
   if (rawLeague === 'TOP 20 종합' || sport === '전체') return 'TOP 20 종합';
   if (['EPL', '네이션스리그', 'UCL', '챔피언스리그', '라리가', '축구'].some(k => s.includes(k))) return 'EPL';
   if (['APBC', 'KBO', 'MLB', '야구'].some(k => s.includes(k))) return 'KBO';
@@ -1683,7 +1684,10 @@ function mergeAutoAnalystPosts(data) {
   const cntEl = document.getElementById('autoAnalystCount');
   if (lastEl) lastEl.textContent = data.last_run_label || data.last_run_kst || '오늘 00:00 KST';
   if (nextEl) nextEl.textContent = data.next_run_label || data.next_run_kst || '내일 00:00 KST';
-  if (cntEl) cntEl.textContent = 'TOP ' + (data.analyzed_top_count || 20);
+  const ranked = data.ranked !== false;
+  if (cntEl) cntEl.textContent = ranked ? 'TOP ' + (data.analyzed_top_count || 20) : '예정 경기 ' + (data.analyzed_top_count || 20) + '개';
+  const headEl = document.getElementById('autoAnalystHead');
+  if (headEl) headEl.textContent = ranked ? '🗓️ 매일 00:00 관심 순위 요약' : '🗓️ 매일 00:00 오늘 경기 요약';
   // Keep the feed for people: at most 3 AI briefings (summary first), not 20+.
   const aiPosts = data.posts.slice().sort((x, y) => (y.is_summary ? 1 : 0) - (x.is_summary ? 1 : 0)).slice(0, 3);
   const mapped = aiPosts.map(item => ({
@@ -1693,7 +1697,7 @@ function mergeAutoAnalystPosts(data) {
     league: mapAutoLeague(item.league, item.sport),
     autoBadge: item.badge_text,
     isPro: true,
-    author: 'SportIQ 관심 순위 요약',
+    author: ranked ? 'SportIQ 관심 순위 요약' : 'SportIQ 오늘 경기 요약',
     trust: 0,
     time: item.is_summary ? 0 : (item.rank_num || 1),
     title: item.title,
