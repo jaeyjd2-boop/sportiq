@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -102,8 +103,16 @@ class VoteDedupeTests(unittest.TestCase):
     def setUpClass(cls):
         from app.main import app
         cls.client = TestClient(app)
+        # The list only shows games that have not finished, so vote on a game set for tomorrow.
+        ko = (datetime.now(lr.KST) + timedelta(days=1)).strftime("%m.%d %H:%M")
+        with lr._db_session(write=True) as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO global_match_rankings (match_key, sport, league, league_color, matchup, schedule_venue)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                ("test_vote_dedupe_upcoming", "soccer", "EPL", "#38003c", "테스트 홈 vs 테스트 원정", ko + " · 테스트 경기장"),
+            )
         matches = cls.client.get("/api/rankings/global-matches").json()["matches"]
-        cls.mid = matches[0]["id"]
+        cls.mid = next(m["id"] for m in matches if m["match_key"] == "test_vote_dedupe_upcoming")
 
     def setUp(self):
         lr._GM_VOTE_DEDUPE_READY[0] = False
