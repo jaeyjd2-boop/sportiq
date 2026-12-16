@@ -24739,12 +24739,21 @@ _WS_RE_V4653 = re.compile(r"\s+")
 _FC_TOKEN_RE_V4653 = re.compile(r"\b(fc|afc|cf|sc)\b")
 
 
+# Words other clubs also carry: as part of a longer name they must not pull in the big club
+# ("Inter Kashi" in the Indian Super League showed as "인터 밀란", 2026-12-16). Exact match only.
+_EXACT_ONLY_TEAM_KEYS_V4653 = frozenset({"inter", "milan"})
+
+
 def _get_sorted_padded_keys_v4653(tbl: Dict[str, str], min_sub_len: int = 4) -> List[Tuple[str, str, str]]:
     tid = id(tbl)
     cached_k = _SORTED_TBL_KEYS_CACHE_V4653.get(tid)
     if cached_k is not None:
         return cached_k
-    built = [(k, f" {k} ", tbl[k]) for k in sorted(tbl.keys(), key=len, reverse=True) if len(k) >= min_sub_len]
+    built = [
+        (k, f" {k} ", tbl[k])
+        for k in sorted(tbl.keys(), key=len, reverse=True)
+        if len(k) >= min_sub_len and k not in _EXACT_ONLY_TEAM_KEYS_V4653
+    ]
     _SORTED_TBL_KEYS_CACHE_V4653[tid] = built
     return built
 
