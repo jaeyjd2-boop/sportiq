@@ -26772,7 +26772,7 @@ _DEFAULT_BANNED_WORDS_V4613: Tuple[Tuple[str, str], ...] = (
     ("텔레그램", "연락처유도"),
     ("t.me/", "연락처유도"),
     ("open.kakao.com", "연락처유도"),
-    # 2026-12-16: a guest post linked "짱돌TV 중계 목록" (jjangdoltv.com). Only official broadcasters here.
+    # 2026-12-16: a guest post linked an unofficial stream list. Only official broadcasters here.
     ("jjangdoltv", "불법중계"),
     ("짱돌티비", "불법중계"),
     ("짱돌tv", "불법중계"),
