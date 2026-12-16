@@ -20168,6 +20168,8 @@ def list_community_posts_v22(actor_key: Optional[str] = "", nickname: Optional[s
             pid = r["id"]
             if pid in deleted_post_ids:
                 continue
+            if _post_hidden_from_feed_v4613(r["title"], r["body"]):
+                continue
             seen_ids.add(pid)
             mins = max(0, int((now - float(r["created_at"] or now)) // 60))
             base_lk = int(r["likes"] or 1)
@@ -24197,6 +24199,8 @@ def _collect_indexable_posts_v38(limit: int = 60) -> List[Dict[str, Any]]:
                     title = str((r["title"] if "title" in rk else "") or "").strip()
                     if not pid or not title or pid in seen_ids or pid in deleted_ids:
                         continue
+                    if _post_hidden_from_feed_v4613(title, r["body"] if "body" in rk else ""):
+                        continue
                     seen_ids.add(pid)
                     ts = (
                         (_to_epoch_ts(r["updated_at"]) if "updated_at" in rk else None)
@@ -26768,11 +26772,28 @@ _DEFAULT_BANNED_WORDS_V4613: Tuple[Tuple[str, str], ...] = (
     ("텔레그램", "연락처유도"),
     ("t.me/", "연락처유도"),
     ("open.kakao.com", "연락처유도"),
+    # 2026-12-16: a guest post linked "짱돌TV 중계 목록" (jjangdoltv.com). Only official broadcasters here.
+    ("jjangdoltv", "불법중계"),
+    ("짱돌티비", "불법중계"),
+    ("짱돌tv", "불법중계"),
     ("대출상담", "도배·악성"),
     ("작업대출", "도배·악성"),
     ("성인용품", "도배·악성"),
     ("조건만남", "도배·악성"),
 )
+
+_UNOFFICIAL_STREAM_RE_V4613 = re.compile(r"jjangdol|짱돌\s*(?:tv|티비)", re.IGNORECASE)
+_HAS_LETTER_RE_V4613 = re.compile(r"[가-힣A-Za-z]")
+
+
+def _post_hidden_from_feed_v4613(title: Optional[str], body: Optional[str]) -> bool:
+    """Posts kept in the DB but not listed: unofficial-stream links, and keyboard-mash posts
+    with no letters at all (e.g. title "432432", body "23423432")."""
+    text = f"{title or ''} {body or ''}"
+    if _UNOFFICIAL_STREAM_RE_V4613.search(text):
+        return True
+    return not _HAS_LETTER_RE_V4613.search(text)
+
 
 _BANWORD_STRIP_RE_V4613 = re.compile(r"[\s\u200b-\u200f\ufeff\.\,\-\_\~\!\@\#\$\%\^\&\*\(\)\[\]\{\}\|\\\:\;\'\"\?\<\>\`\+\/]+")
 _REPEAT_CHAR_RE_V4613 = re.compile(r"(.)\1{11,}")
@@ -26939,6 +26960,8 @@ def _validate_clean_content_v4613(
 
 @router.post("/api/posts")
 def create_community_post_filtered_v4613(payload: _smu.PostCreateIn):
+    if not _HAS_LETTER_RE_V4613.search(f"{payload.title or ''} {payload.body or ''}"):
+        raise HTTPException(status_code=400, detail="제목이나 내용에 글자를 넣어 주세요. 숫자나 기호만으로는 올릴 수 없어요.")
     _validate_clean_content_v4613(
         [payload.title, payload.body, payload.author, *(payload.tags or [])],
         kind_label="게시글",
