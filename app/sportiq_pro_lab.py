@@ -685,6 +685,10 @@ def get_ai_scorecard() -> Dict[str, Any]:
         r["sample_kind"] = "seed" if is_seed else "hash_pick"
     real_records = [r for r in records if not r["is_sample"]]
     real_hits = sum(1 for r in real_records if int(r["hit"]) == 1)
+    sample_count = len(records) - len(real_records)
+    # 2026-12-16: the 190 example rows (hash picks with made-up odds and "u" profit) were shown
+    # in the public 적중 성적표. They stay in the DB but are no longer served: only real records.
+    records = real_records
     total = len(records)
     hits = sum(1 for r in records if int(r["hit"]) == 1)
     accuracy_pct = round((hits * 100.0 / total), 1) if total else 0.0
@@ -717,13 +721,14 @@ def get_ai_scorecard() -> Dict[str, Any]:
         "sport_summary": sport_summary,
         "records": records,
         # 위 합계에는 예시(시드) 기록이 포함될 수 있다. 실제 채점 기록만의 수치는 real_* 키를 본다.
-        "includes_sample_records": any(r["is_sample"] for r in records),
-        "sample_records_count": sum(1 for r in records if r["is_sample"]),
+        "includes_sample_records": False,
+        "sample_records_count": 0,
+        "hidden_sample_records_count": sample_count,
         "real_total_matches": len(real_records),
         "real_hits": real_hits,
         "real_accuracy_pct": round(real_hits * 100.0 / len(real_records), 1) if real_records else None,
         "verified_records_available": bool(real_records),
-        "sample_note": "검증된 AI 예측 기록이 아직 없습니다. 아래 기록과 적중률·수익률은 예시이며 실제 실적이 아닙니다.",
+        "sample_note": "아직 검증된 AI 예측 기록이 없어요. 실제 기록이 쌓이면 여기에 그대로 공개해요.",
     }
 
 

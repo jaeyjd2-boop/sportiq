@@ -751,13 +751,8 @@ def download_scorecard_csv() -> Response:
         "ai_prob_pct", "market_prob_pct", "odds", "result_score",
         "hit", "unit_pnl", "brier_err", "review_note", "is_sample",
     ])
-    for r in rows:
-        writer.writerow([
-            r["id"], r["match_date"], r["sport"], r["league"], r["matchup"],
-            r["pick_side"], r["ai_prob_pct"], r["market_prob_pct"], r["odds"],
-            r["result_score"], r["hit"], r["unit_pnl"], r["brier_err"],
-            "[예시·실적 아님] " + str(r["review_note"] or ""), 1,
-        ])
+    # Every stored row is an example (hash pick, made-up odds); none are exported any more.
+    del rows
 
     csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
