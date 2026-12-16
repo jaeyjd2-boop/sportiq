@@ -159,7 +159,7 @@ def collect_schedule(espn_client=None, as_client=None, now=None, kr_client=None)
                 continue
             items = espn_client.league_window(league, first, last)
             result[league.key] = _store(items, league.sport, "espn:")
-        for league in espn.SOCCER_LEAGUES:
+        for league in espn.SOCCER_LEAGUES + espn.SOCCER_CUP_LEAGUES:
             # No adoption: these leagues have no rows from another source to take over.
             items = espn_client.league_window(league, first, last)
             result[league.key] = _store(items, league.sport, "espn:", adopt=False)
@@ -277,7 +277,7 @@ def collect_live(espn_client=None, as_client=None, now=None, kr_client=None, inc
         own = espn_client is None
         espn_client = espn_client or espn.EspnClient()
         try:
-            for league in espn.LEAGUES + espn.SOCCER_LEAGUES:
+            for league in espn.LEAGUES + espn.SOCCER_LEAGUES + espn.SOCCER_CUP_LEAGUES:
                 if league.key in espn_keys:
                     # league_window adds the previous US date for date-based leagues.
                     items = espn_client.league_window(league, today, today)

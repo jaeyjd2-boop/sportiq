@@ -173,7 +173,7 @@ class CollectAndApiTests(unittest.TestCase):
         self.assertTrue(all(r[3] == "LIVE" for r in j1))
         # FIXTURE_LOOKAHEAD_DAYS=2 (render.yaml): yesterday..tomorrow = 3 UTC days, plus the
         # previous US date -> 4 requests per date-based league (5 + the football ones), 1 per event league (3).
-        self.assertEqual(len(fake.requests), (5 + len(espn.SOCCER_LEAGUES)) * 4 + 3)
+        self.assertEqual(len(fake.requests), (5 + len(espn.SOCCER_LEAGUES) + len(espn.SOCCER_CUP_LEAGUES)) * 4 + 3)
         self.assertFalse(any(k.startswith("as:") for k in res))
 
     def test_api_endpoints_for_new_sports(self):
