@@ -233,12 +233,31 @@ def _fetch_top_20_matches(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
                    schedule_venue, votes, buzz_score, rank_change
             FROM global_match_rankings
             ORDER BY votes DESC, buzz_score DESC, id ASC
-            LIMIT 20
             """
         ).fetchall()
-        return [dict(r) for r in rows]
+        matches = [dict(r) for r in rows]
     except sqlite3.OperationalError:
         return []
+    if _has_interest(matches):
+        return matches[:20]
+    # 2026-12-16: with no '관심 +1' anywhere, "관심 순위" was only insertion order, so
+    # "관심 순위 1위" was not true. Without votes the list is plain upcoming games by kickoff.
+    return sorted(matches, key=_kickoff_sort_key)[:20]
+
+
+_KICKOFF_RE = re.compile(r"(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{2})")
+
+
+def _kickoff_sort_key(m: Dict[str, Any]) -> tuple:
+    hit = _KICKOFF_RE.search(str(m.get("schedule_venue") or ""))
+    if not hit:
+        return (1, 0, 0, 0, 0, int(m.get("id") or 0))
+    mo, d, h, mi = (int(x) for x in hit.groups())
+    return (0, mo, d, h, mi, int(m.get("id") or 0))
+
+
+def _has_interest(matches: List[Dict[str, Any]]) -> bool:
+    return any(int(m.get("votes") or 0) > 0 for m in matches)
 
 
 _SPORT_KO = {"soccer": "축구", "football": "축구", "basketball": "농구", "hockey": "하키",
@@ -257,7 +276,7 @@ def _split_teams(matchup: str) -> List[str]:
     return [matchup.strip(), "원정팀"]
 
 
-def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) -> Dict[str, Any]:
+def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str, ranked: bool = True) -> Dict[str, Any]:
     """A plain match card: league, time and venue, and the real "관심 +1" clicks.
 
     No crowd-sentiment ratios, confidence or picks: nothing here measures them.
@@ -272,11 +291,17 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
     home_team, away_team = teams[0], teams[1]
 
     when = f"{schedule_venue}(한국 시간)" if schedule_venue else "일정 확인 중"
-    content = (
-        f"관심 순위 {rank_num}위 경기예요. {league} {matchup}, {when}. "
-        f"지금까지 '관심 +1'은 {votes:,}번 눌렸어요. "
-        f"승부 투표는 이슈 탭에서 할 수 있어요."
-    )
+    if ranked:
+        content = (
+            f"관심 순위 {rank_num}위 경기예요. {league} {matchup}, {when}. "
+            f"지금까지 '관심 +1'은 {votes:,}번 눌렸어요. "
+            f"승부 투표는 이슈 탭에서 할 수 있어요."
+        )
+    else:
+        content = (
+            f"오늘 예정 경기예요. {league} {matchup}, {when}. "
+            f"승부 투표는 이슈 탭에서 할 수 있어요."
+        )
     clean_league = league.replace(" ", "")
     clean_sport = _sport_ko(sport).replace(" ", "")
     hashtags = f"#{clean_league} #{clean_sport} #{home_team.replace(' ', '')} #{away_team.replace(' ', '')}"
@@ -288,8 +313,8 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
         "is_summary": 0,
         "sport": sport,
         "league": league,
-        "badge_text": f"🗓️ 관심 순위 {rank_num}위",
-        "title": f"[관심 경기] {matchup} · {league}",
+        "badge_text": f"🗓️ 관심 순위 {rank_num}위" if ranked else "🗓️ 오늘 예정 경기",
+        "title": f"[관심 경기] {matchup} · {league}" if ranked else f"[예정 경기] {matchup} · {league}",
         "content": content,
         "tactical_points": "",
         "recommended_pick": "",
@@ -305,9 +330,11 @@ def _build_match_analysis(row: Dict[str, Any], rank_num: int, today_kst: str) ->
 
 def _build_summary_post(top_matches: List[Dict[str, Any]], today_kst: str) -> Dict[str, Any]:
     total_count = len(top_matches)
+    ranked = _has_interest(top_matches)
     top3_lines = []
     for idx, m in enumerate(top_matches[:3], start=1):
-        top3_lines.append(f"{idx}위 {m.get('matchup', '')}({m.get('league', '')}, {m.get('schedule_venue', '')})")
+        lead = f"{idx}위 " if ranked else ""
+        top3_lines.append(f"{lead}{m.get('matchup', '')}({m.get('league', '')}, {m.get('schedule_venue', '')})")
 
     sport_counts: Dict[str, int] = {}
     for m in top_matches:
@@ -315,6 +342,33 @@ def _build_summary_post(top_matches: List[Dict[str, Any]], today_kst: str) -> Di
         sport_counts[sp] = sport_counts.get(sp, 0) + 1
     sport_summary = ", ".join(f"{k} {v}경기" for k, v in sport_counts.items())
 
+    if total_count and not ranked:
+        content = (
+            f"{today_kst} 00:00 기준 예정 경기 {total_count}개예요. "
+            f"종목별로는 {sport_summary}. "
+            f"시작이 빠른 순으로 {' · '.join(top3_lines)} 등이 있어요. "
+            f"아직 '관심 +1'이 눌린 경기가 없어서 순위 대신 시간 순으로 보여 드려요. 시간은 모두 한국 시간이에요."
+        )
+        return {
+            "run_date_kst": today_kst,
+            "match_key": "global-top20-summary",
+            "rank_num": 0,
+            "is_summary": 1,
+            "sport": "전체",
+            "league": "오늘 예정 경기",
+            "badge_text": "🗓️ 00:00 오늘 경기 요약",
+            "title": f"[오늘 경기 요약] 오늘 예정 경기 {total_count}개",
+            "content": content,
+            "tactical_points": "",
+            "recommended_pick": "",
+            "confidence_score": 0,
+            "sentiment_home_pct": 0,
+            "sentiment_away_pct": 0,
+            "sentiment_home_label": "",
+            "sentiment_away_label": "",
+            "hashtags": "#오늘경기 #경기일정 #SportIQ",
+            "created_at_kst": f"{today_kst} 00:00 KST",
+        }
     if total_count:
         content = (
             f"{today_kst} 00:00 기준 관심 순위에 오른 예정 경기 {total_count}개예요. "
@@ -373,9 +427,10 @@ def run_auto_analysis(force: bool = False, trigger_source: str = "scheduler") ->
 
             conn.execute("DELETE FROM auto_analyst_posts WHERE run_date_kst = ?", (today_kst,))
 
+            ranked = _has_interest(top_matches)
             posts_to_insert: List[Dict[str, Any]] = [_build_summary_post(top_matches, today_kst)]
             for idx, row in enumerate(top_matches[:12], start=1):
-                posts_to_insert.append(_build_match_analysis(row, idx, today_kst))
+                posts_to_insert.append(_build_match_analysis(row, idx, today_kst, ranked=ranked))
 
             for post in posts_to_insert:
                 likes = preserved_likes.get(post["match_key"], 0)
@@ -498,6 +553,8 @@ def _build_posts_payload() -> Dict[str, Any]:
         "last_run_label": "오늘 00:00 KST",
         "next_run_label": "내일 00:00 KST",
         "analyzed_top_count": 20,
+        # False when nobody pressed '관심 +1': the list is upcoming games by kickoff, not a ranking.
+        "ranked": not any(int(r["is_summary"] or 0) == 1 and r["league"] == "오늘 예정 경기" for r in post_rows),
         "total_posts": len(post_rows),
         "posts": [dict(r) for r in post_rows],
     }
