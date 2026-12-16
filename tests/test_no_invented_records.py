@@ -146,7 +146,7 @@ class FrontEndTests(unittest.TestCase):
         html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
         for word in ("(m.ai_home_pct || 45)", "시장 대비 밸류", "labSimEdge", "추천: ' + pk"):
             self.assertNotIn(word, html)
-        self.assertIn("실제 경기 데이터나 배당으로 계산한 예측이 아니에요", html)
+        self.assertIn("실제 경기 데이터로 계산한 예측이 아니에요", html)
 
     def test_scorecard_modal_shows_example_notice(self):
         html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
