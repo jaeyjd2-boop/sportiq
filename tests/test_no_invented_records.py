@@ -143,7 +143,7 @@ class FrontEndTests(unittest.TestCase):
     def test_scorecard_modal_shows_example_notice(self):
         html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
         self.assertIn("d.verified_records_available === false", html)
-        self.assertIn("예시 기록 CSV 다운로드", html)
+        self.assertNotIn("예시 기록 CSV 다운로드", html)
 
     def test_h2h_injuries_exact_team_match(self):
         src = (APP / "sportiq_lounge_router.py").read_text(encoding="utf-8")
