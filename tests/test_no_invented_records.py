@@ -140,6 +140,14 @@ class FrontEndTests(unittest.TestCase):
                 r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, f"script {i}: {r.stderr[-300:]}")
 
+    def test_lab_simulator_starts_even_not_from_hash_odds(self):
+        # 2026-12-16: the weight simulator started from team-name-hash "AI" odds and showed
+        # 시장 대비 밸류 and 추천 픽.
+        html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
+        for word in ("(m.ai_home_pct || 45)", "시장 대비 밸류", "추천 픽", "labSimEdge"):
+            self.assertNotIn(word, html)
+        self.assertIn("실제 경기 데이터나 배당으로 계산한 예측이 아니에요", html)
+
     def test_scorecard_modal_shows_example_notice(self):
         html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
         self.assertIn("d.verified_records_available === false", html)

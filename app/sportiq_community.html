@@ -942,7 +942,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
       <div>
         <h2 class="text-base font-extrabold text-white">🎛️ 나만의 승률 시뮬레이터 (5대 신호 가중치 실험실)</h2>
-        <p class="text-xs text-slate-400">5가지 핵심 변수 가중치를 조절해 커스텀 AI 승률·예상 스코어·밸류 격차를 실시간 산출하세요.</p>
+        <p class="text-xs text-slate-400">50:50에서 시작해, 내가 정한 다섯 가지 가중치만으로 기울기를 바꿔 보는 놀이 도구예요. 실제 경기 데이터나 배당으로 계산한 예측이 아니에요.</p>
       </div>
       <button type="button" onclick="shareLabSimToFeed()" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 transition">📢 시뮬레이션 결과 전체 게시판에 공유</button>
     </div>
@@ -971,9 +971,7 @@
           <div class="flex items-center justify-between text-sm font-extrabold"><span id="labSimHomePct" class="text-emerald-400">40%</span><span id="labSimDrawPct" class="text-slate-300">25%</span><span id="labSimAwayPct" class="text-rose-400">35%</span></div>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center text-xs">
-          <div class="rounded-xl bg-slate-950/80 p-2.5 border border-slate-800"><div class="text-slate-400">예상 스코어</div><div id="labSimScore" class="text-sm font-extrabold text-white mt-0.5">-</div></div>
-          <div class="rounded-xl bg-slate-950/80 p-2.5 border border-slate-800"><div class="text-slate-400">시장 대비 밸류</div><div id="labSimEdge" class="text-sm font-extrabold text-cyan-300 mt-0.5">-</div></div>
-          <div class="rounded-xl bg-slate-950/80 p-2.5 border border-slate-800"><div class="text-slate-400">추천 픽</div><div id="labSimPick" class="text-sm font-extrabold text-amber-300 mt-0.5">-</div></div>
+          <div class="col-span-3 rounded-xl bg-slate-950/80 p-2.5 border border-slate-800"><div class="text-slate-400">내 가중치로 기운 쪽</div><div id="labSimPick" class="text-sm font-extrabold text-amber-300 mt-0.5">-</div></div>
         </div>
       </div>
     </div>
@@ -3591,8 +3589,10 @@ function recalcLabSim() {
   document.getElementById('labWDefenseVal').textContent = wd;
   document.getElementById('labWInjuryVal').textContent = wi;
   var shift = ((wf - 50) * 0.12) + ((wh - 50) * 0.15) + ((wo - 50) * 0.1) - ((wd - 50) * 0.06) - ((wi - 50) * 0.11);
-  var h = Math.max(10, Math.min(80, Math.round((m.ai_home_pct || 45) + shift)));
-  var d = Math.max(5, Math.min(35, Math.round(m.ai_draw_pct || 25)));
+  // 2026-12-16: start from an even split, not the team-name hash (ai_home_pct) that looked like a real model.
+  var isSoccer = /축구|soccer|football/i.test(String(m.sport || '')) || /EPL|라리가|분데스|세리에|리그 1|K리그|UCL|J1/.test(String(m.league || ''));
+  var d = isSoccer ? 26 : 0;
+  var h = Math.max(10, Math.min(80, Math.round((100 - d) / 2 + shift)));
   var a = Math.max(10, 100 - h - d);
   if (h + d + a !== 100) h = 100 - d - a;
   document.getElementById('labSimHomeLabel').textContent = m.home;
@@ -3603,11 +3603,8 @@ function recalcLabSim() {
   document.getElementById('labSimHomePct').textContent = h + '%';
   document.getElementById('labSimDrawPct').textContent = d + '%';
   document.getElementById('labSimAwayPct').textContent = a + '%';
-  var hs = h >= a ? 2 : 1, as = a > h ? 2 : 1;
-  document.getElementById('labSimScore').textContent = hs + ' : ' + as;
-  var edge = (h - (m.mkt_home_pct || h)).toFixed(1);
-  document.getElementById('labSimEdge').textContent = (edge > 0 ? '+' : '') + edge + '%p';
-  document.getElementById('labSimPick').textContent = h >= a ? (m.home + ' 승') : (m.away + ' 승');
+  document.getElementById('labSimDrawLabel').textContent = d ? '무' : '';
+  document.getElementById('labSimPick').textContent = h === a ? '균형' : (h > a ? m.home : m.away);
 }
 
 function shareLabSimToFeed() {
@@ -3618,12 +3615,11 @@ function shareLabSimToFeed() {
   var dp = document.getElementById('labSimDrawPct').textContent;
   var ap = document.getElementById('labSimAwayPct').textContent;
   var pk = document.getElementById('labSimPick').textContent;
-  var ed = document.getElementById('labSimEdge').textContent;
   state.posts.unshift({
     id: 'lab_' + Date.now(), league: m.league || 'PRO LAB', isPro: true, author: 'AI 실험실 시뮬레이터',
-    trust: 94, likes: 1, bookmarked: false, liked: false, hidden: false, time: 0,
-    title: '[시뮬레이션] ' + m.home + ' vs ' + m.away + ' 추천: ' + pk,
-    body: '커스텀 승률: 홈 ' + hp + ' / 무 ' + dp + ' / 원정 ' + ap + ' (시장 대비 밸류 ' + ed + ')',
+    trust: 0, likes: 0, bookmarked: false, liked: false, hidden: false, time: 0,
+    title: '[가중치 실험] ' + m.home + ' vs ' + m.away + ' · 내 가중치로 기운 쪽: ' + pk,
+    body: '50:50에서 시작해 내 가중치로만 바꾼 값: 홈 ' + hp + ' / 무 ' + dp + ' / 원정 ' + ap + '. 실제 데이터 예측이 아니에요.',
     tags: ['AI실험실', '승률시뮬레이터'], comments: []
   });
   if (typeof window.renderFeed === 'function') window.renderFeed();
