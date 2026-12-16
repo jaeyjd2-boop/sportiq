@@ -719,7 +719,7 @@ class HomeMainWidthTests(unittest.TestCase):
 class FeedFoldAutoPostsTests(unittest.TestCase):
     def test_empty_summary_hidden_and_auto_posts_grouped(self):
         src = _read("sportiq_home_v2.py")
-        self.assertIn("/관심 경기 0개/.test(title)", src)
+        self.assertIn("/경기 0개/.test(title)", src)
         self.assertIn("/징크 기록봇/.test(head)", src)
         self.assertIn('#feedList>[data-sq-fold-hidden="1"],#feedList>[data-sq-empty-auto="1"]{display:none!important}', src)
         self.assertIn("개 보기 ▾", src)
