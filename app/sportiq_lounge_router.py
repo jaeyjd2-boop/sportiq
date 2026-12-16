@@ -27890,26 +27890,34 @@ def _gm_matchup_ko(matchup: str, sport: str, league: str) -> str:
 
 @router.get("/api/rankings/global-matches")
 def get_global_matches():
-    today_mmdd = datetime.now(KST).strftime("%m.%d")
+    now_k = datetime.now(KST)
 
     def _is_current_or_upcoming_gm(sv: str) -> bool:
-        m = re.match(r"^\s*(\d{2}\.\d{2})", str(sv or ""))
+        """'다가오는' 순위라서 시작한 지 3시간이 지난 경기(사실상 끝난 경기)는 뺀다.
+        schedule_venue 앞머리는 '12.16 10:00 · 경기장' 꼴의 한국 시간이다."""
+        m = re.match(r"^\s*(\d{1,2})\.(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?", str(sv or ""))
         if not m:
             return True
-        mmdd = m.group(1)
-        # Handle Dec -> Jan year rollover gracefully
-        if today_mmdd.startswith("12.") and mmdd.startswith("01."):
+        mo, da = int(m.group(1)), int(m.group(2))
+        hh, mi = (int(m.group(3)), int(m.group(4))) if m.group(3) else (23, 59)
+        year = now_k.year
+        if now_k.month == 12 and mo == 1:
+            year += 1
+        elif now_k.month == 1 and mo == 12:
+            year -= 1
+        try:
+            ko = datetime(year, mo, da, hh % 24, mi % 60, tzinfo=KST)
+        except ValueError:
             return True
-        return mmdd >= today_mmdd
+        return ko + timedelta(hours=3) > now_k
 
     def _op() -> list[dict]:
         with _db_session(write=False) as conn:
             all_rows = conn.execute(
                 "SELECT id, match_key, sport, league, league_color, matchup, schedule_venue, votes, buzz_score, rank_change FROM global_match_rankings ORDER BY votes DESC, buzz_score DESC, id ASC"
             ).fetchall()
+            # 다가오는 경기가 없으면 끝난 경기로 채우지 않고 빈 목록을 돌려준다.
             rows = [r for r in all_rows if _is_current_or_upcoming_gm(r["schedule_venue"])]
-            if not rows:
-                rows = all_rows[:5]
             return [
                 {
                     "rank": i + 1,

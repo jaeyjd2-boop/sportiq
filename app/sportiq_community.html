@@ -1861,6 +1861,10 @@ setRole(state.role); lockQuickChallengeUI();
     const box = document.getElementById('sidebarGlobalTop5');
     if (!box) return;
     const top5 = globalMatchesData.slice(0, 5);
+    if (!top5.length) {
+      box.innerHTML = '<div class="py-3 text-center text-[11px] text-slate-400">지금은 다가오는 경기가 없어요.</div>';
+      return;
+    }
     box.innerHTML = top5.map((m) => {
       const hasVotes = Number(m.votes || 0) > 0;
       return '<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-2.5 py-2">'
