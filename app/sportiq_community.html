@@ -1374,7 +1374,7 @@
       const tags = tagsRaw ? tagsRaw.split(/\s+/).map(t => t.startsWith('#') ? t : '#' + t) : ['#' + league];
       state.posts.unshift({
         id: 'p_' + Date.now(), league, isPro: state.role === 'PRO', author: state.role + ' 작성자',
-        trust: 89, likes: 1, bookmarked: false, liked: false, hidden: false, time: 0, title, body, tags, comments: []
+        trust: 89, likes: 0, bookmarked: false, liked: false, hidden: false, time: 0, title, body, tags, comments: []
       });
       document.getElementById('postTitle').value = '';
       document.getElementById('postContent').value = '';

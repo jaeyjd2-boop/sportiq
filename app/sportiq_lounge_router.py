@@ -20115,8 +20115,10 @@ def list_community_posts_v22(actor_key: Optional[str] = "", nickname: Optional[s
             deleted_post_ids: Set[str] = {str(tr['target_id']) for tr in tomb_rows if tr['target_type'] == 'post'}
             deleted_comment_keys: Set[str] = {str(tr['target_id']) for tr in tomb_rows if tr['target_type'] in ('comment', 'comment_sig')}
             tot_rows = (
-                conn.execute("SELECT post_id, like_count FROM community_post_like_totals").fetchall()
-                if "community_post_like_totals" in tables
+                # 좋아요 수는 실제로 누른 기록(community_post_likes)만 센다. 합계 표에는 화면이 보낸
+                # 기본값(base_likes 1·12·14)이 섞여 들어가 있었다.
+                conn.execute("SELECT post_id, COUNT(*) AS like_count FROM community_post_likes WHERE is_active = 1 GROUP BY post_id").fetchall()
+                if "community_post_likes" in tables
                 else []
             )
             like_counts: Dict[str, int] = {r["post_id"]: int(r["like_count"] or 0) for r in tot_rows}
@@ -20172,8 +20174,7 @@ def list_community_posts_v22(actor_key: Optional[str] = "", nickname: Optional[s
                 continue
             seen_ids.add(pid)
             mins = max(0, int((now - float(r["created_at"] or now)) // 60))
-            base_lk = int(r["likes"] or 1)
-            eff_likes = like_counts.get(pid, base_lk)
+            eff_likes = like_counts.get(pid, 0)
             like_counts[pid] = eff_likes
             posts.append(
                 {
@@ -20220,7 +20221,7 @@ def get_post_reactions_v22(actor_key: Optional[str] = "", nickname: Optional[str
 
     def _op() -> Dict[str, Any]:
         with _smu_db_session(write=False) as conn:
-            tot_rows = conn.execute("SELECT post_id, like_count FROM community_post_like_totals").fetchall()
+            tot_rows = conn.execute("SELECT post_id, COUNT(*) AS like_count FROM community_post_likes WHERE is_active = 1 GROUP BY post_id").fetchall()
             like_counts = {r["post_id"]: int(r["like_count"] or 0) for r in tot_rows}
             placeholders = ",".join("?" for _ in actor_keys)
             lrows = conn.execute(
@@ -20266,10 +20267,13 @@ def toggle_post_like_v22(post_id: str, payload: Optional[PostReactionIn] = None)
                 "SELECT like_count FROM community_post_like_totals WHERE post_id = ?",
                 (pid,),
             ).fetchone()
-            cur_total = (
-                int(tot_row["like_count"])
-                if tot_row is not None
-                else (int(cmp_row["likes"]) if cmp_row is not None else base_likes)
+            # 실제로 누른 사람 수가 기준이다(화면이 보내는 base_likes는 쓰지 않는다).
+            del tot_row
+            cur_total = int(
+                conn.execute(
+                    "SELECT COUNT(*) AS c FROM community_post_likes WHERE post_id = ? AND is_active = 1", (pid,)
+                ).fetchone()["c"]
+                or 0
             )
 
             placeholders = ",".join("?" for _ in actor_keys)
@@ -21601,7 +21605,7 @@ def apply_dynamic_post_og_v29(html_text: str, post_meta: Optional[Dict[str, str]
             "author": post_meta.get("author") or "SportIQ AI 분석팀",
             "authorBadge": "PRO 분석",
             "trust": 96,
-            "likes": 12,
+            "likes": 0,
             "bookmarked": False,
             "liked": False,
             "hidden": False,
@@ -33591,9 +33595,9 @@ def get_single_post_detail_v4637(post_id: str):
                 pass
 
         like_Map: Dict[str, int] = {}
-        if "community_post_like_totals" in tables:
+        if "community_post_likes" in tables:
             try:
-                lr = conn.execute("SELECT like_count FROM community_post_like_totals WHERE post_id = ? LIMIT 1", (pid,)).fetchone()
+                lr = conn.execute("SELECT COUNT(*) AS like_count FROM community_post_likes WHERE post_id = ? AND is_active = 1", (pid,)).fetchone()
                 if lr:
                     like_Map[pid] = int(lr["like_count"] or 0)
             except Exception:
@@ -33614,7 +33618,7 @@ def get_single_post_detail_v4637(post_id: str):
                 now_f = time.time()
                 c_ts = (_to_epoch_ts(row["created_at"]) if "created_at" in rk else None) or now_f
                 mins = max(0, int((now_f - float(c_ts)) // 60))
-                base_lk = int((row["likes"] if "likes" in rk else 1) or 1)
+                base_lk = 0
                 return {
                     "id": str(row["id"]),
                     "alt_id": str(row["id"]),
@@ -33671,7 +33675,7 @@ def get_single_post_detail_v4637(post_id: str):
                             "author": aau,
                             "authorBadge": "AI 분석",
                             "trust": 96,
-                            "likes": like_Map.get(pid, like_Map.get(aa_hash, 14)),
+                            "likes": like_Map.get(pid, like_Map.get(aa_hash, 0)),
                             "bookmarked": False,
                             "liked": False,
                             "hidden": False,
