@@ -1344,6 +1344,32 @@ class TacticalShorts3DTests(unittest.TestCase):
         with open(tpl_path, encoding="utf-8") as fh:
             self.assertIn("아직 올라온 숏츠가 없어요", fh.read())
 
+    def test_24_headline_uses_real_league_not_epl(self) -> None:
+        # 2026-12-16: national-team shorts went live as "[EPL] 벨기에 vs 사우디아라비아" because the
+        # create form fell back to EPL for any league missing from its menu.
+        self.assertEqual(sr._league_display_label("SERIE A"), "세리에 A")
+        self.assertEqual(sr._league_display_label("WC"), "월드컵")
+        self.assertEqual(sr._league_display_label("EPL"), "EPL")
+        self.assertEqual(sr._league_display_label("ODD LEAGUE"), "ODD LEAGUE")
+        future_ko = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+        r = CLIENT.post(
+            "/api/shorts",
+            json={
+                "league": "WC",
+                "home_team": "벨기에",
+                "away_team": "사우디아라비아",
+                "kickoff_at": future_ko,
+                "author": "월드컵러",
+                "pick_direction": "HOME",
+                "one_liner": "측면 오버래핑 크로스로 선제골 공략",
+            },
+        )
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(r.json()["item"]["headline"].startswith("[월드컵] 벨기에 vs 사우디아라비아"))
+        tpl_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates", "shorts.html")
+        with open(tpl_path, encoding="utf-8") as fh:
+            self.assertNotIn('sel.value = hasOpt ? up : "EPL"', fh.read())
+
 
 if __name__ == "__main__":
     unittest.main()

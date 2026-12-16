@@ -946,6 +946,14 @@ def classify_major_pro_short_league(
     return None
 
 
+def _league_display_label(league: str) -> str:
+    """Readable league badge for a short's headline: "SERIE A" -> "세리에 A", "WC" -> "월드컵".
+    Unknown codes are shown as given rather than guessed."""
+    lg = str(league or "").strip()
+    hit = MAJOR_PRO_LEAGUE_WHITELIST.get(lg.upper()) or MAJOR_PRO_LEAGUE_WHITELIST.get(lg)
+    return hit[0] if hit else lg
+
+
 def is_major_pro_short_match(row: Dict[str, Any]) -> bool:
     if not isinstance(row, dict):
         return False
@@ -2800,7 +2808,7 @@ def api_create_tactical_short(payload: TacticalShortCreateIn, request: Request) 
     )
     pattern = kf["pattern"]
     headline = _assert_clean_text(payload.headline, "제목")[:140] if payload.headline.strip() else (
-        f"[{league}] {home} vs {away} · {ALLOWED_PATTERNS[pattern]} ({ALLOWED_PICKS[pick_dir]})"
+        f"[{_league_display_label(league)}] {home} vs {away} · {ALLOWED_PATTERNS[pattern]} ({ALLOWED_PICKS[pick_dir]})"
     )
     now_iso = _now_kst_iso()
 
