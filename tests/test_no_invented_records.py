@@ -53,16 +53,19 @@ class GraderTests(unittest.TestCase):
         sc = pl.get_ai_scorecard()
         self.assertFalse(sc["verified_records_available"])
         self.assertEqual(sc["real_total_matches"], 0)
-        self.assertTrue(all(r["is_sample"] for r in sc["records"]))
-        self.assertIn("실제 실적이 아닙니다", sc["sample_note"])
+        # 2026-12-16: example rows (hash picks, made-up odds, "u" profit) are no longer served at all.
+        self.assertEqual(sc["records"], [])
+        self.assertEqual((sc["total_matches"], sc["accuracy_pct"], sc["roi_pct"]), (0, 0.0, 0.0))
+        self.assertIn("검증된 AI 예측 기록이 없어요", sc["sample_note"])
 
         csv_text = au.download_scorecard_csv().body.decode("utf-8-sig")
         lines = csv_text.splitlines()
         self.assertTrue(lines[0].startswith("# "))
         self.assertTrue(lines[1].endswith(",is_sample"))
-        for row in lines[2:]:
-            self.assertIn("[예시·실적 아님]", row)
-            self.assertTrue(row.endswith(",1"))
+        self.assertEqual(lines[2:], [])
+        html = (Path(__file__).resolve().parent.parent / "app" / "sportiq_community.html").read_text(encoding="utf-8")
+        for word in ("밸류 픽 수익률", "고확신 밸류 픽", "예시 기록 CSV", "'u</td>"):
+            self.assertNotIn(word, html)
 
     def test_ask_ai_gives_no_hit_rate(self):
         with patch.object(au, "_compute_value_odds_list", return_value=[]):
@@ -140,7 +143,7 @@ class FrontEndTests(unittest.TestCase):
     def test_scorecard_modal_shows_example_notice(self):
         html = (APP / "sportiq_community.html").read_text(encoding="utf-8")
         self.assertIn("d.verified_records_available === false", html)
-        self.assertIn("예시 기록 CSV 다운로드", html)
+        self.assertNotIn("예시 기록 CSV 다운로드", html)
 
     def test_h2h_injuries_exact_team_match(self):
         src = (APP / "sportiq_lounge_router.py").read_text(encoding="utf-8")
