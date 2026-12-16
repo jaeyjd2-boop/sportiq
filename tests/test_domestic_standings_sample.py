@@ -117,5 +117,14 @@ class LiveRowsNotMixedTests(unittest.TestCase):
         self.assertEqual(len(sim["table"]), 10)
 
 
+
+class NoInventedLeadersTests(unittest.TestCase):
+    def test_sample_leaders_are_not_sent(self):
+        for code in LEAGUES:
+            res = build(code, "")
+            self.assertIs(res["leaders_is_sample"], True, code)
+            for key, rows in res["leaders"].items():
+                self.assertEqual(rows, [], f"{code} {key}")
+
 if __name__ == "__main__":
     unittest.main()
