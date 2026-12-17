@@ -462,6 +462,28 @@ class KoreaScoreboardTests(unittest.TestCase):
         with self.eng.connect() as c:
             self.assertEqual(c.execute(text("SELECT COUNT(*) FROM matches")).scalar(), 2)
 
+    def test_rescheduled_game_is_marked_postponed_not_left_scheduled(self):
+        # 2026-12-17: WKBL KB스타즈-신한은행 moved to 12-27 but its 12-17 row stayed "NS" on ZYNK.
+        multisport.collect_korea(self.client(), offsets=(0,))
+        self.pages[0] = [self.pages[0][1]]          # the K League game is gone from today's scoreboard
+        multisport.collect_korea(self.client(), offsets=(0,))
+        with self.eng.connect() as c:
+            rows = dict(c.execute(text("SELECT s.code, m.status FROM matches m JOIN sports s ON s.id=m.sport_id")).all())
+        self.assertEqual(rows, {"football": "PST", "volleyball": "FT"})   # kept, not deleted
+        # it comes back: the next store sets it scheduled again
+        self.pages[0] = [sb_item("KLEAGUE", "K리그1", "FC 서울", "대전 하나 시티즌", f"{self.day} (토) 14:00 KST")]
+        multisport.collect_korea(self.client(), offsets=(0,))
+        with self.eng.connect() as c:
+            self.assertEqual(c.execute(text("SELECT status FROM matches m JOIN sports s ON s.id=m.sport_id "
+                                            "WHERE s.code='football'")).scalar(), "NS")
+
+    def test_failed_or_empty_day_marks_nothing(self):
+        multisport.collect_korea(self.client(), offsets=(0,))
+        self.pages[0] = []                          # empty answer (or an error) is not proof of a move
+        multisport.collect_korea(self.client(), offsets=(0,))
+        with self.eng.connect() as c:
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM matches WHERE status='PST'")).scalar(), 0)
+
     def test_sports_served_by_api_sports_are_skipped(self):
         with patch.object(api_sports.settings, "api_sports_key", "k"), \
              patch.object(api_sports.settings, "api_sports_sports", "none"):

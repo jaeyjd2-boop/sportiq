@@ -185,6 +185,40 @@ def korea_scoreboard_sports():
     return set(kr_scoreboard.SPORTS) - via_api
 
 
+KST_OFFSET = timedelta(hours=9)
+
+
+def mark_moved_korean(sport, kept_ids, days):
+    """Mark scheduled Korean games the scoreboard no longer lists on their day as postponed.
+
+    A rescheduled game gets a new "kr:" id (the id holds the KST date), so the old row stayed
+    "NS" on the old day: WKBL KB스타즈-신한은행 moved 12-17 -> 12-27 but ZYNK still showed it on
+    12-17 (2026-12-17). Only days whose scoreboard answered count; nothing is deleted, and if the
+    game comes back the next store sets its status again."""
+    if not days:
+        return 0
+    with engine.begin() as c:
+        sid = c.execute(text("SELECT id FROM sports WHERE code=:s"), {"s": sport}).scalar()
+        if sid is None:
+            return 0
+        rows = c.execute(text("SELECT id, provider_match_id, start_time FROM matches "
+                              "WHERE sport_id=:sid AND status='NS' AND provider_match_id LIKE 'kr:%'"),
+                         {"sid": sid}).mappings().all()
+        moved = []
+        for r in rows:
+            when = _parse_when(r["start_time"])
+            if when is None or r["provider_match_id"] in kept_ids:
+                continue
+            if (when + KST_OFFSET).date() in days:
+                moved.append(r["id"])
+        for mid in moved:
+            c.execute(text("UPDATE matches SET status='PST', status_detail=:d WHERE id=:id"),
+                      {"d": "일정 변경", "id": mid})
+    if moved:
+        log.info("kr scoreboard: %s %d game(s) no longer on their day, marked PST", sport, len(moved))
+    return len(moved)
+
+
 def collect_korea(kr_client=None, offsets=range(-2, 6), sports=None):
     """Store Korean games from the scoreboard for the given KST day offsets. {"kr:<sport>": stored}."""
     sports = korea_scoreboard_sports() if sports is None else set(sports) & korea_scoreboard_sports()
@@ -195,8 +229,12 @@ def collect_korea(kr_client=None, offsets=range(-2, 6), sports=None):
     out = {}
     try:
         by_sport = kr_client.window(offsets)
+        today_kst = (datetime.now(timezone.utc) + KST_OFFSET).date()
+        ok_days = {today_kst + timedelta(days=o) for o in getattr(kr_client, "ok_offsets", ())}
         for sport in sorted(sports):
-            out["kr:" + sport] = _store(by_sport.get(sport, []), sport, "kr:", adopt=False)
+            items = by_sport.get(sport, [])
+            out["kr:" + sport] = _store(items, sport, "kr:", adopt=False)
+            mark_moved_korean(sport, {x["fixture"]["id"] for x in items}, ok_days)
     finally:
         if own:
             kr_client.close()

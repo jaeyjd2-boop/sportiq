@@ -177,6 +177,7 @@ def drop_late_copies(fixtures):
 class ScoreboardClient:
     def __init__(self, url=DEFAULT_URL, transport=None):
         self.url = url
+        self.ok_offsets = set()  # day offsets whose scoreboard answered with games (see multisport.collect_korea)
         self.client = httpx.Client(timeout=TIMEOUT, transport=transport,
                                    headers={"User-Agent": "sportiq-worker/kr-scoreboard"})
 
@@ -189,6 +190,8 @@ class ScoreboardClient:
         except (httpx.HTTPError, ValueError) as exc:
             log.warning("kr scoreboard offset %s failed: %s", offset, exc)
             return {}
+        if items:
+            self.ok_offsets.add(int(offset))
         out = {}
         for it in items:
             hit = normalize(it)
@@ -197,6 +200,7 @@ class ScoreboardClient:
         return out
 
     def window(self, offsets):
+        self.ok_offsets = set()
         out = {}
         for off in offsets:
             for sport, items in self.day(off).items():
