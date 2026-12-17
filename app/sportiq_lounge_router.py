@@ -28953,6 +28953,21 @@ _WOMENS_SOCCER_LEAGUE_IDS = {
     "20955": "프랑스 프리미에르 리그 (여자)",  # fra.w.1, French Première Ligue
     "23633": "미국 USL 슈퍼리그 (여자)",     # usa.w.usl.1, USL Super League
     "24081": "여자 축구",                  # AS FAR v Naegohyang (women's clubs) cup round
+    "19483": "UEFA 여자 챔피언스리그",      # uefa.wchampions (Roma v Real Madrid, 2026-12-16)
+    "23390": "잉글랜드 여자 리그컵",        # eng.w.league_cup, WSL Players Cup (Newcastle v Man Utd)
+}
+
+# The soccer/all scoreboard's leagues list often leaves out the league an event belongs to, so
+# cups fell back to "글로벌 축구" (2026-12-17). League ids read from espn.com match pages; the
+# competition was checked against the SportIQ store where it carries the same game.
+_ESPN_LEAGUE_ID_LABEL_V4616: Dict[str, Tuple[str, str, str]] = {
+    "3951": ("코파 델 레이", "COPA_REY", "스페인 국왕컵"),          # esp.copa_del_rey
+    "3920": ("해외축구", "SOCCER_ALL", "잉글랜드 EFL컵"),          # eng.league_cup
+    "3956": ("해외축구", "SOCCER_ALL", "코파 이탈리아"),           # ita.coppa_italia
+    "3957": ("해외축구", "SOCCER_ALL", "네덜란드 KNVB컵"),        # ned.cup
+    "21231": ("해외축구", "SOCCER_ALL", "사우디 프로리그"),       # ksa.1
+    "8316": ("해외축구", "SOCCER_ALL", "인도 슈퍼리그"),          # ind.1
+    "3937": ("해외축구", "SOCCER_ALL", "남아공 프리미어십"),      # rsa.1
 }
 
 
@@ -29102,7 +29117,10 @@ def _parse_espn_scoreboard_payload_v4616(
             if lg_meta:
                 slug_cand = str(lg_meta.get("slug") or slug_cand).lower()
                 lg_name_ev = str(lg_meta.get("name") or lg_meta.get("abbreviation") or "").strip()
-            if slug_cand in _ESPN_SLUG_KO_MAP_V4616:
+            id_hit = _ESPN_LEAGUE_ID_LABEL_V4616.get(uid_m.group(1)) if (uid_m and not lg_meta) else None
+            if id_hit:
+                lg_short, lg_code, lg_full = id_hit
+            elif slug_cand in _ESPN_SLUG_KO_MAP_V4616:
                 lg_short, lg_code, lg_full = _ESPN_SLUG_KO_MAP_V4616[slug_cand]
             else:
                 ncaa_hit = _detect_ncaa_espn_meta_v4657(slug_cand, lg_name_ev, sport)
