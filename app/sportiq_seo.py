@@ -257,7 +257,15 @@ def _page(path: str, title: str, desc: str, h1: str, body: str, ld: Optional[Dic
     for i, p in enumerate(parts, start=2):
         acc += "/" + p
         name = {"livescore": "라이브스코어", "matches": "정규 매치 허브", "leaderboard": "실측 리더보드", "match": "매치 허브", "standings": "리그 순위표", "tools": "승부예측 도구", "win-expectancy": "기대승률 계산기", "simulator": "승부예측 시뮬레이터", "tactical-board": "포메이션 보드", "privacy": "개인정보처리방침"}.get(p) or STANDINGS_LEAGUES.get(p, (None, p))[1]
-        crumbs["itemListElement"].append({"@type": "ListItem", "position": i, "name": name, "item": SITE + acc})
+        # Intermediate crumbs must point at pages that exist: /team, /team/<league> and /match
+        # are not pages (404 in Search Console), so use the league table / match hub instead.
+        href = acc
+        if i < len(parts) + 1:
+            if parts[0] == "team":
+                href = "/standings" + acc[len("/team"):]
+            elif acc == "/match":
+                href = "/matches"
+        crumbs["itemListElement"].append({"@type": "ListItem", "position": i, "name": name, "item": SITE + href})
     lds = [crumbs] + ([ld] if ld else [])
     ld_html = "".join(
         f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False, separators=(",", ":"))}</script>'

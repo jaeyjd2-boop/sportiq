@@ -124,6 +124,19 @@ class TeamPageTests(unittest.TestCase):
         self.assertIn("최근 3경기 흐름(오래된 순): 승 승 무 · 최근 3경기 무패", t)
         self.assertIn("가장 큰 점수 차 승리: 11월 2일 (월) 첼시전 2:1 (홈)", t)
 
+    def test_breadcrumb_points_at_real_pages(self):
+        t = CLIENT.get("/team/epl/arsenal").text
+        items = re.findall(r'"item":"([^"]+)"', t)
+        self.assertIn("https://billnojay.com/standings", items)
+        self.assertIn("https://billnojay.com/standings/epl", items)
+        self.assertIn("https://billnojay.com/team/epl/arsenal", items)
+        self.assertNotIn("https://billnojay.com/team", items)
+        self.assertNotIn("https://billnojay.com/team/epl", items)
+        m = seo._page("/match/abc", "t", "d", "h", "")
+        self.assertIn('"item":"https://billnojay.com/matches"', m)
+        self.assertNotIn('"item":"https://billnojay.com/match"', m)
+        self.assertIn('"item":"https://billnojay.com/match/abc"', m)
+
     def test_streak_text(self):
         def g(res):
             return {"result": res}
