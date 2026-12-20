@@ -27568,6 +27568,11 @@ def serve_lounge_home(request: Request):
                     '})();</script>'
                 )
                 rendered = rendered.replace("</body>", _inline_7tab + "\n</body>", 1)
+            try:
+                from app import sportiq_home_unslop as _home_unslop
+                rendered = _home_unslop.inject(rendered)
+            except Exception:
+                pass
             _pq = (request.query_params.get("post") if request and hasattr(request, "query_params") else "") or ""
             _status = 200
             _hdrs = {"Cache-Control": "private, no-store, no-cache, must-revalidate", "CDN-Cache-Control": "no-store", "Cloudflare-CDN-Cache-Control": "no-store"}
