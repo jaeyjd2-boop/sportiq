@@ -726,6 +726,11 @@ class FeedFoldAutoPostsTests(unittest.TestCase):
         self.assertIn("observe(fl, {childList: true})", src)
         self.assertNotIn(".remove()", src)
 
+    def test_interest_cards_without_votes_show_no_empty_bar(self):
+        html = _read("sportiq_community.html")
+        self.assertIn("아직 관심 표시 없음", html)
+        self.assertIn("(hasVotes ? '<div class=\"text-[10px] text-slate-400\">' + '관심 '", html)
+
     def test_overseas_today_post_folds_with_daily_records(self):
         src = _read("sportiq_home_v2.py")
         self.assertIn("if (tag === '오늘 경기') tag = '출전 기록';", src)

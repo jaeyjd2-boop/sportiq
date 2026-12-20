@@ -1847,12 +1847,15 @@ setRole(state.role); lockQuickChallengeUI();
         +   '<div class="text-sm font-extrabold text-white leading-snug">' + m.matchup + '</div>'
         +   '<div class="text-[11px] text-slate-400 mt-0.5">' + m.schedule_venue + '</div>'
         + '</div>'
-        + '<div class="mt-2.5 flex items-center justify-between gap-3 text-[11px]">'
-        +   '<div class="flex-1">'
-        +     '<div class="flex justify-between text-slate-300 mb-1"><span>관심</span><span class="font-bold text-slate-200">' + Number(m.votes || 0).toLocaleString() + '</span></div>'
-        +     '<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500" style="width:' + Math.min(100, Number(m.votes || 0)) + '%"></div></div>'
-        +   '</div>'
-        + '</div>'
+        // 관심이 0이면 빈 막대 대신 한 줄 안내만(0으로 가득한 카드는 멈춘 화면처럼 보인다).
+        + (hasVotes
+          ? '<div class="mt-2.5 flex items-center justify-between gap-3 text-[11px]">'
+            +   '<div class="flex-1">'
+            +     '<div class="flex justify-between text-slate-300 mb-1"><span>관심</span><span class="font-bold text-slate-200">' + Number(m.votes || 0).toLocaleString() + '</span></div>'
+            +     '<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500" style="width:' + Math.min(100, Number(m.votes || 0)) + '%"></div></div>'
+            +   '</div>'
+            + '</div>'
+          : '<div class="mt-2.5 text-[11px] text-slate-500">아직 관심 표시 없음</div>')
         + '</div>';
     }).join('');
   }
@@ -1875,7 +1878,7 @@ setRole(state.role); lockQuickChallengeUI();
         +     (hasVotes ? formatRankChange(m.rank_change) : '')
         +   '</div>'
         +   '<div class="mt-1 truncate text-xs font-bold text-white">' + m.matchup + '</div>'
-        +   '<div class="text-[10px] text-slate-400">' + '관심 ' + Number(m.votes || 0).toLocaleString() + '</div>'
+        +   (hasVotes ? '<div class="text-[10px] text-slate-400">' + '관심 ' + Number(m.votes || 0).toLocaleString() + '</div>' : '')
         + '</div>'
         + '<button type="button" onclick="voteGlobalMatch(' + m.id + ')" class="shrink-0 rounded-lg border border-orange-500/40 bg-orange-500/15 px-2 py-1 text-[11px] font-bold text-orange-300 hover:bg-orange-500/30 transition">🔥 +1</button>'
         + '</div>';
