@@ -1,6 +1,9 @@
 from datetime import date
+import asyncio
+import logging
 import time
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import Request
 from app.sportiq_client_ip import client_ip as _sportiq_client_ip
 from fastapi.responses import JSONResponse
@@ -10,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy import bindparam, text
 from app.config import settings
-from app.db import engine
+from app.db import engine, health_engine
 from app.details import POISSON_MODEL, router as details_router
 from app.nfl_detail import router as nfl_router
 from app.soccer_detail import router as soccer_router
@@ -127,9 +130,36 @@ async def sportiq_security_and_ratelimit_middleware(request: Request, call_next)
     return response
 
 
+_health_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="health")
+_health_probe: asyncio.Future[bool] | None = None
+_HEALTH_TIMEOUT = 3.0
+_health_logger = logging.getLogger(__name__)
+
+
+def _check_health_db() -> bool:
+    try:
+        with health_engine.connect() as c:
+            c.execute(text("SELECT 1"))
+        return True
+    except Exception as exc:
+        _health_logger.warning("Health DB probe failed: %s", type(exc).__name__)
+        return False
+
+
 @app.get("/health")
-def health():
-    with engine.connect() as c: c.execute(text("SELECT 1"))
+async def health():
+    # This dedicated worker does not share the API's saturated request pool.
+    # Concurrent probes share one check, even if one HTTP request times out.
+    global _health_probe
+    loop = asyncio.get_running_loop()
+    if _health_probe is None or _health_probe.done():
+        _health_probe = loop.run_in_executor(_health_executor, _check_health_db)
+    try:
+        ready = await asyncio.wait_for(asyncio.shield(_health_probe), timeout=_HEALTH_TIMEOUT)
+    except TimeoutError:
+        ready = False
+    if not ready:
+        raise HTTPException(status_code=503, detail="Database health check unavailable")
     return {"status":"ok","service":"sportiq-api"}
 @app.get("/v1/sports")
 def sports():
@@ -512,3 +542,4 @@ def forecast_performance_trend(league_provider_id: str = "fd:2013"):
     return {"league_provider_id":league_provider_id,
             "model_version":POISSON_MODEL,"points":points,
             "note":"Cumulative metrics by evaluation date; 30 samples is a display threshold, not statistical proof."}
+
