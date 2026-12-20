@@ -37,6 +37,8 @@ class HomeUnslopTest(unittest.TestCase):
         self.assertIn("article", js)
         self.assertIn("#feedList", js)
         self.assertIn("replace(EMO,'').trim()", js)
+        self.assertIn("#feedList span.rounded-md", js)
+        self.assertIn("!(el.matches&&el.matches(CHIP))", js)
 
     def test_home_page_ends_with_the_layer(self):
         r = CLIENT.get("/")

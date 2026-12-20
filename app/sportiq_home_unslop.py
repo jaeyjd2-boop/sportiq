@@ -85,7 +85,9 @@ UNSLOP_JS = r"""(function(){
   if(window.__SQ_UNSLOP_V1__)return;window.__SQ_UNSLOP_V1__=true;
   // Interface labels only (buttons, tabs, chips, section titles). Posts, news and video titles keep their text.
   var EMO=/(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D(?:\p{Extended_Pictographic}))*\uFE0F?/gu;
-  var SEL='#sqHeaderWatchBtn,#sqTopQuickPickBtn,#sqBestTop3BoxV40 span,button,[role="tab"],.tab-btn,option,summary,label,h2,h3,[class*="pill"],[class*="chip"],[class*="badge"]';
+  // small labels that sit inside posts or tickers: category chips, time chips, ticker links (not post text)
+  var CHIP='#feedList span.rounded-md,#feedList .sq-ko-badge-v4657,#proTickerList span,#matchesList span.text-xs,#sqVerifiedHitTicker a,#autoAnalystHead,body>div[class*="lg:hidden"][class*="border-b"] span,#sqMemberTierGaugeCard span,#sqSeoSiteLinks a';
+  var SEL='#sqHeaderWatchBtn,#sqTopQuickPickBtn,#sqBestTop3BoxV40 span,button,[role="tab"],.tab-btn,option,summary,label,h2,h3,[class*="pill"],[class*="chip"],[class*="badge"],'+CHIP;
   var SKIP='article,#feedList,[data-sq-user-content],.sq-shorts-card,textarea,input,[contenteditable]';
   function clean(root){
     var els=(root.querySelectorAll?root.querySelectorAll(SEL):[]);
@@ -93,7 +95,7 @@ UNSLOP_JS = r"""(function(){
     for(var i=0;i<els.length;i++)list.push(els[i]);
     for(var j=0;j<list.length;j++){
       var el=list[j];var all=(el.textContent||'');EMO.lastIndex=0;if(!all.replace(EMO,'').trim()){EMO.lastIndex=0;continue}EMO.lastIndex=0;
-      if(el.closest&&el.closest(SKIP)&&!(el.tagName==='BUTTON'))continue;
+      if(el.closest&&el.closest(SKIP)&&!(el.tagName==='BUTTON')&&!(el.matches&&el.matches(CHIP)))continue;
       if(el.closest&&el.closest('article h1,article h2,article h3,article p'))continue;
       var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),n;
       while((n=w.nextNode())){
