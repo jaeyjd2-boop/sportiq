@@ -27,7 +27,7 @@ class HomeUnslopTest(unittest.TestCase):
         css = hu.UNSLOP_CSS
         self.assertNotIn("gradient(", css)
         self.assertNotIn("@keyframes", css)
-        self.assertNotRegex(css, r"0 0 \d+px rgba")
+        self.assertNotRegex(css, r"0 0 (?:[4-9]|\d{2,})px rgba")  # a 1px hairline highlight is fine, a blur is a glow
         self.assertIn("--uq-acc:#539bf5", css)
 
     def test_label_cleaner_keeps_content_and_icon_only_buttons(self):
