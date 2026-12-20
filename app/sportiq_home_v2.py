@@ -369,7 +369,9 @@ _JS = r"""
     var h = a.querySelector('h3'), title = h ? (h.textContent || '').trim() : '';
     var tag = (title.match(/^\[([^\]]{1,20})\]/) || [])[1] || '';
     if (/관심 순위 요약|오늘 경기 요약/.test(head)) return {key: 'interest', label: '오늘 경기 요약', empty: /경기 0개/.test(title)};
-    if (/징크 기록봇/.test(head) && tag) return {key: 'zynk:' + tag, label: tag, empty: false};
+    // [오늘 경기] is the same daily series as [출전 기록] (posted on days with no finished game),
+    // so it folds under it instead of heading the feed as its own kind for weeks.
+    if (/징크 기록봇/.test(head) && tag) { if (tag === '오늘 경기') tag = '출전 기록'; return {key: 'zynk:' + tag, label: tag, empty: false}; }
     return null;
   }
   function foldFeed(){

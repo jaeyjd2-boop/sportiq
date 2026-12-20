@@ -726,6 +726,10 @@ class FeedFoldAutoPostsTests(unittest.TestCase):
         self.assertIn("observe(fl, {childList: true})", src)
         self.assertNotIn(".remove()", src)
 
+    def test_overseas_today_post_folds_with_daily_records(self):
+        src = _read("sportiq_home_v2.py")
+        self.assertIn("if (tag === '오늘 경기') tag = '출전 기록';", src)
+
 
 class ScoreTableNoFakeOddsTests(unittest.TestCase):
     def test_table_has_no_ai_or_odds_columns(self):
