@@ -76,7 +76,10 @@ html body #sqHeaderWatchBtn{background:transparent!important;border-color:transp
 html body #sqHeaderWatchBtn *{color:inherit!important;background:transparent!important}
 html body #sqHeaderWatchBtn:hover{color:var(--uq-t1)!important}
 html body #sqTopQuickPickBtn{background:var(--uq-s2)!important;border-color:var(--uq-line)!important;box-shadow:none!important;color:var(--uq-t1)!important}
-html body .role-btn{border-color:transparent!important}"""
+html body .role-btn{border-color:transparent!important}
+/* last amber labels set by inline style: hall of fame card and leaderboard link */
+html body #dcHofLaunchCard [style*="color"],html body #dcHofLaunchCard [style*="color"] *{color:var(--uq-t1)!important}
+html body #sqProHubTopFunnel a[href="/leaderboard"]{color:var(--uq-t1)!important}"""
 
 UNSLOP_JS = r"""(function(){
   if(window.__SQ_UNSLOP_V1__)return;window.__SQ_UNSLOP_V1__=true;

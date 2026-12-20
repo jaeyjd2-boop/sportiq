@@ -29,6 +29,8 @@ class HomeUnslopTest(unittest.TestCase):
         self.assertNotIn("@keyframes", css)
         self.assertNotRegex(css, r"0 0 (?:[4-9]|\d{2,})px rgba")  # a 1px hairline highlight is fine, a blur is a glow
         self.assertIn("--uq-acc:#539bf5", css)
+        self.assertIn('#sqProHubTopFunnel a[href="/leaderboard"]{color:var(--uq-t1)', css)
+        self.assertIn("#dcHofLaunchCard [style*=", css)
 
     def test_label_cleaner_keeps_content_and_icon_only_buttons(self):
         js = hu.UNSLOP_JS
