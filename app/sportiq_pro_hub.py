@@ -79,8 +79,12 @@ def _hub_conn(write: bool = False) -> Iterator[sqlite3.Connection]:
 _PG_HUB_RESTORED = [False]
 _PG_HUB_BACKUP_LOCK = threading.Lock()
 _PG_HUB_LAST_BACKUP_TS = [0.0]
-_PG_HUB_BACKUP_COOLDOWN = 15.0
-_PG_HUB_RETENTION_DAYS = 14
+# 2026-12-21: 재배포 때 로컬 SQLite가 비고 이 백업만 되살아난다. 예전 값(14일·최근 1200개)은 앞으로 열릴
+# 경기까지 1200개에 들어가 실제로는 일주일쯤 지난 /match/ 페이지가 404가 됐다(구글 색인된 페이지 포함).
+# 45일·6000개로 늘리고, 스냅샷이 커진 만큼 백업 간격은 15초 → 2분으로 늦춘다.
+_PG_HUB_BACKUP_COOLDOWN = 120.0
+_PG_HUB_RETENTION_DAYS = 45
+_PG_HUB_MAX_ROWS = 6000
 
 
 def _pg_hub_sync_enabled() -> bool:
@@ -113,8 +117,8 @@ def _backup_pro_hub_to_pg_once() -> bool:
             m_rows = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT * FROM pro_hub_matches WHERE match_date >= ? ORDER BY match_date DESC, updated_at DESC LIMIT 1200",
-                    (cutoff,),
+                    "SELECT * FROM pro_hub_matches WHERE match_date >= ? ORDER BY match_date DESC, updated_at DESC LIMIT ?",
+                    (cutoff, _PG_HUB_MAX_ROWS),
                 ).fetchall()
             ]
             m_keys = {str(r["match_key"]) for r in m_rows}
@@ -154,7 +158,7 @@ def _backup_pro_hub_to_pg_async() -> None:
 
 
 def restore_pro_hub_from_pg() -> int:
-    """Restores last 14 days of pro_hub_matches & pro_hub_match_votes from PostgreSQL once on boot."""
+    """Restores the last _PG_HUB_RETENTION_DAYS days of pro_hub_matches & pro_hub_match_votes from PostgreSQL once on boot."""
     eng = _pg_hub_engine()
     if eng is None:
         return 0
