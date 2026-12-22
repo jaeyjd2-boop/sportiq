@@ -219,7 +219,10 @@ def late_copy_ids(conn, rows):
 
     The Korean scoreboard stored 15 K League results twice, the copy a day late (11-28..12-06),
     and ZYNK listed both from here. #195 stops new copies; this hides the stored ones. The
-    copies are kept in the table; /v1/matches/{id} still answers for them."""
+    copies are kept in the table; /v1/matches/{id} still answers for them.
+
+    A volleyball copy may also be stored as 0-0 (207355, 207356: the 12-03 games again on 12-04, from before
+    #242). No volleyball game ends 0-0, so there the same two teams' real result is enough."""
     done = [r for r in rows if r["status"] in FINAL and r["_hid"] and r["_aid"] and r["home_score"] is not None]
     if not done:
         return ghost_ids(conn, rows)
@@ -235,8 +238,11 @@ def late_copy_ids(conn, rows):
     out = {}
     for r, t in zip(done, starts):
         for o in cands:
-            if (o["id"] != r["id"] and (o["home_team_id"], o["away_team_id"], o["home_score"], o["away_score"])
-                    == (r["_hid"], r["_aid"], r["home_score"], r["away_score"])
+            same_score = (o["home_score"], o["away_score"]) == (r["home_score"], r["away_score"])
+            empty_copy = (r["sport"] == "volleyball" and not r["home_score"] and not r["away_score"]
+                          and (o["home_score"] or o["away_score"]))
+            if (o["id"] != r["id"] and (o["home_team_id"], o["away_team_id"]) == (r["_hid"], r["_aid"])
+                    and (same_score or empty_copy)
                     and timedelta(0) < t - _as_datetime(o["start_time"]) <= timedelta(hours=48)):
                 out[r["id"]] = o["id"]
                 break
