@@ -309,6 +309,39 @@ class BackfillTests(unittest.TestCase):
         self.assertNotIn("duplicate_of", real)
         self.assertNotIn("_hid", copy)
 
+    def _two_day_list(self, sport, first, second):
+        """Lists of 12-03 and 12-04 after storing the same two teams on both days, and the 12-04 row's detail."""
+        from app import main
+        def kr(i, when, score):
+            return {"fixture": {"id": f"kr:{i}", "date": when, "status": {"short": "FT", "long": "종료"},
+                                "venue": {"name": None}, "referee": None},
+                    "league": {"id": f"kr:{sport}", "name": f"League {sport}"}, "country": {"name": "South Korea"},
+                    "teams": {"home": {"id": f"kr:{sport}:gs", "name": "GS칼텍스"},
+                              "away": {"id": f"kr:{sport}:ibk", "name": "IBK기업은행"}},
+                    "goals": {"home": score[0], "away": score[1]}}
+        collector.store_fixtures([kr(1, "2026-12-03T10:00:00Z", first), kr(2, "2026-12-04T10:00:00Z", second)], sport_code=sport)
+        app = FastAPI()
+        app.get("/v1/matches")(main.matches)
+        app.get("/v1/matches/{match_id}")(main.match_detail)
+        with patch.object(main, "engine", self.eng):
+            cl = TestClient(app)
+            days = [cl.get("/v1/matches", params={"sport": sport, "date": d}).json()["items"]
+                    for d in ("2026-12-03", "2026-12-04")]
+            with self.eng.connect() as c:
+                second_id = c.execute(text("SELECT id FROM matches WHERE provider_match_id='kr:2'")).scalar()
+            return days[0], days[1], cl.get(f"/v1/matches/{second_id}").json()
+
+    def test_volleyball_zero_final_copy_is_hidden(self):
+        real, copies, detail = self._two_day_list("volleyball", (3, 2), (0, 0))
+        self.assertEqual(len(real), 1)
+        self.assertEqual(copies, [])
+        self.assertEqual(detail["duplicate_of"], real[0]["id"])
+
+    def test_zero_draw_in_football_the_next_day_stays(self):
+        real, second, detail = self._two_day_list("football", (3, 2), (0, 0))
+        self.assertEqual((len(real), len(second)), (1, 1))  # 0-0 is a real football result
+        self.assertNotIn("duplicate_of", detail)
+
     def test_unplayed_misnamed_copy_is_hidden(self):
         # 12-09: the 승강 PO 1st leg was also stored as 'FC 서울 vs 광주 FC', never updated from NS.
         from app import main
