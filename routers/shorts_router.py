@@ -2972,9 +2972,8 @@ def sitemap_shorts_entries() -> List[Tuple[str, str, str, str]]:
     _ensure_ready()
     now_iso = _now_kst().strftime("%Y-%m-%dT%H:00:00+09:00")
     entries: List[Tuple[str, str, str, str]] = [("/shorts", now_iso, "hourly", "0.85")]
-    for item in list_tactical_shorts(status="ALL", limit=50):
-        lm = str(item.get("settled_at") or item.get("created_at") or now_iso)[:25]
-        entries.append((f"/shorts/{item['id']}", lm, "daily", "0.75"))
+    # Single shorts (/shorts/{id}) are one-line member posts and are noindex since 2026-12-22
+    # (_render_shorts_page), so only the hub is listed.
     return entries
 
 
@@ -3181,11 +3180,10 @@ def _render_shorts_page(
         .replace("__JSON_LD__", jsonld_str)
         .replace("__INIT_DATA_JSON__", init_json)
     )
-    return HTMLResponse(
-        content=rendered,
-        status_code=200,
-        headers={"Cache-Control": "public, max-age=20"},
-    )
+    headers = {"Cache-Control": "public, max-age=20"}
+    if active is not None:
+        headers["X-Robots-Tag"] = "noindex, follow"  # one-line member post: too thin for search
+    return HTMLResponse(content=rendered, status_code=200, headers=headers)
 
 
 @router.api_route("/shorts", methods=["GET", "HEAD"], response_class=HTMLResponse)

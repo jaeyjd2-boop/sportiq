@@ -1141,7 +1141,9 @@ def _sitemap_entries(kind: str) -> List[Tuple[str, str, str, str]]:
 SITEMAP_KINDS = ("pages", "teams", "picks", "shorts")
 # Team pages in the sitemap: the leagues Korean fans search most. Other leagues' team pages
 # stay open and linked from their standings pages (2026-12-07: 285 -> about 150 URLs).
-SITEMAP_TEAM_LEAGUES = {"epl", "laliga", "bundesliga", "seriea", "ligue1", "nba", "mlb"}
+# "nfl" added 2026-12-22: in Search Console "<NFL team> 순위" was the most shown kind of query
+# (rank 10-11) while those pages were not in the sitemap.
+SITEMAP_TEAM_LEAGUES = {"epl", "laliga", "bundesliga", "seriea", "ligue1", "nba", "mlb", "nfl"}
 
 
 def sitemap_url_blocks(now_iso: str) -> List[str]:
