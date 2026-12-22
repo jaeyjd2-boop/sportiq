@@ -91,7 +91,10 @@ class TacticalShorts3DTests(unittest.TestCase):
         self.assertEqual(r_sm.status_code, 200)
         self.assertIn("application/xml", r_sm.headers["content-type"])
         self.assertIn("https://billnojay.com/shorts</loc>", r_sm.text)
-        self.assertIn("https://billnojay.com/shorts/1</loc>", r_sm.text)
+        # Single shorts are thin one-line posts: noindex and not in the sitemap (2026-12-22).
+        self.assertNotIn("https://billnojay.com/shorts/", r_sm.text)
+        self.assertIn("noindex", CLIENT.get("/shorts/1").headers.get("x-robots-tag", ""))
+        self.assertNotIn("noindex", CLIENT.get("/shorts").headers.get("x-robots-tag", ""))
 
         r_idx = CLIENT.get("/sitemap.xml")
         self.assertEqual(r_idx.status_code, 200)

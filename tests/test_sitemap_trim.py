@@ -20,10 +20,10 @@ class SitemapTrimTests(unittest.TestCase):
         self.assertNotIn("<url>", body)
 
     def test_team_sitemap_keeps_main_leagues_only(self):
-        fake = [("/team/epl/arsenal", "epl"), ("/team/nhl/bruins", "nhl"), ("/team/mlb/yankees", "mlb"), ("/team/jleague/kashima", "jleague")]
+        fake = [("/team/epl/arsenal", "epl"), ("/team/nhl/bruins", "nhl"), ("/team/mlb/yankees", "mlb"), ("/team/nfl/new-york-giants", "nfl"), ("/team/jleague/kashima", "jleague")]
         with patch.object(tp, "sitemap_team_urls", return_value=fake):
             paths = [p for p, *_ in seo._sitemap_entries("teams")]
-        self.assertEqual(paths, ["/team/epl/arsenal", "/team/mlb/yankees"])
+        self.assertEqual(paths, ["/team/epl/arsenal", "/team/mlb/yankees", "/team/nfl/new-york-giants"])
 
 
 if __name__ == "__main__":
