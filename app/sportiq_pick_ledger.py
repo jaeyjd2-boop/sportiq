@@ -1973,6 +1973,11 @@ def _ledger_settlement_loop() -> None:
             settle_pending_picks(force=True)
         except Exception:
             pass
+        try:
+            from app import sportiq_pro_hub as ph
+            ph.warm_hub_matches()
+        except Exception:
+            pass
         qp.warm_page_lists()
         time.sleep(60)
 

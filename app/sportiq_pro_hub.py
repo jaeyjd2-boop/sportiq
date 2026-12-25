@@ -216,7 +216,33 @@ def restore_pro_hub_from_pg() -> int:
     return restored
 
 
+# (db file, inode) pairs whose tables are ready. Every read used to repeat the schema statements and re-check the
+# team names of every stored match; with a few thousand rows that made hub pages wait behind background work.
+_TABLES_READY: set = set()
+
+
+def _db_file_id() -> Optional[Tuple[str, int]]:
+    path = _db_path()
+    try:
+        return path, os.stat(path).st_ino
+    except OSError:
+        return None
+
+
 def _init_tables() -> None:
+    fid = _db_file_id()
+    if fid is None or fid not in _TABLES_READY:
+        _create_tables()
+        reconcile_mismatched_pro_hub_teams()
+        fid = _db_file_id()
+        if fid is not None:
+            _TABLES_READY.add(fid)
+    if not _PG_HUB_RESTORED[0] and _pg_hub_sync_enabled():
+        _PG_HUB_RESTORED[0] = True
+        threading.Thread(target=restore_pro_hub_from_pg, daemon=True, name="sq-pro-hub-pg-restore").start()
+
+
+def _create_tables() -> None:
     with _hub_conn(write=True) as conn:
         conn.execute(
             """
@@ -259,10 +285,6 @@ def _init_tables() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_pro_hub_votes_match ON pro_hub_match_votes(match_key)"
         )
-    reconcile_mismatched_pro_hub_teams()
-    if not _PG_HUB_RESTORED[0] and _pg_hub_sync_enabled():
-        _PG_HUB_RESTORED[0] = True
-        threading.Thread(target=restore_pro_hub_from_pg, daemon=True, name="sq-pro-hub-pg-restore").start()
 
 
 def reconcile_mismatched_pro_hub_teams() -> int:
@@ -633,6 +655,25 @@ def upsert_matches_to_hub(matches: List[Dict[str, Any]], notify_indexnow: bool =
 
 _LAST_HARVEST_BY_DB: Dict[str, float] = {}
 _HARVEST_COOLDOWN_SEC = 45.0
+# While the ledger daemon collects once a minute, pages only read the stored rows. If the daemon stops, a page
+# collects by itself again after five minutes.
+_HARVEST_DAEMON_STALE_SEC = 300.0
+
+
+def _harvest_max_age() -> float:
+    try:
+        from app import sportiq_pick_ledger as pl
+        if pl._ledger_daemon_enabled() and pl._DAEMON_STARTED[0]:
+            return _HARVEST_DAEMON_STALE_SEC
+    except Exception:
+        pass
+    return _HARVEST_COOLDOWN_SEC
+
+
+def warm_hub_matches() -> None:
+    """Called by the ledger daemon once a minute."""
+    harvest_live_matches(force=True)
+    reconcile_mismatched_pro_hub_teams()
 
 
 def _ko_pair(home: str, away: str, sport: str, league: str) -> Tuple[str, str]:
@@ -653,7 +694,7 @@ def harvest_live_matches(force: bool = False) -> List[Dict[str, Any]]:
         from app import sportiq_datacenter as dc
         is_mocked = hasattr(dc.get_live_scores, "_mock_name") or hasattr(dc.get_live_scores, "side_effect")
         last_ts = _LAST_HARVEST_BY_DB.get(db_key, 0.0)
-        if not force and not is_mocked and last_ts > 0.0 and (now_m - last_ts) < _HARVEST_COOLDOWN_SEC:
+        if not force and not is_mocked and last_ts > 0.0 and (now_m - last_ts) < _harvest_max_age():
             return list_persisted_matches(limit=120)
         res = dc.get_live_scores(sport="all", league="all", date_offset=0) or {}
         raw_rows = [
