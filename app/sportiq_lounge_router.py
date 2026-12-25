@@ -6452,7 +6452,8 @@ _FRONTEND_V22_JS = r'''
             }
             return cp;
           });
-          if (spReq === "all" && lgReq === "ALL" && (!v30ScoreState.customDateRendered || offReq === v30ScoreState.selectedDateOffset)) {
+          if (spReq === "all" && lgReq === "ALL" && offReq === (v30ScoreState.selectedDateOffset || 0)) {
+            // Only the selected day: the home also asks for yesterday (recent results), which used to show under "today".
             v30ScoreState.serverHydratedV4615 = true;
             setTimeout(function () { mergeRawScoreItemsV30(curItems, true); }, 0);
           }
