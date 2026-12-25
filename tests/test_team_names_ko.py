@@ -37,7 +37,9 @@ class TableTests(unittest.TestCase):
         older = {}
         for tbl in (lr._KO_SOCCER_TEAMS_V37, lr._ko_extra_team_map_v4666()):
             older.update(tbl)
-        clashes = {k: (older[k], v) for k, v in SOCCER_KO.items() if k in older and older[k] != v}
+        # "rangers" is New York (NHL) in the front-end table; the soccer lookup never reads such nicknames from it.
+        clashes = {k: (older[k], v) for k, v in SOCCER_KO.items()
+                   if k in older and older[k] != v and k not in lr._KO_AMBIGUOUS_SHORT_NAMES_V4668}
         self.assertEqual(clashes, {})
 
     def test_ambiguous_short_names_are_left_out(self):
@@ -52,6 +54,17 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(lr._localize_team_ko_v37("The Cong-Viettel", "soccer"), "비엣텔 FC")
         self.assertEqual(lr._localize_team_ko_v37("Al Nassr", "soccer"), "알나스르")
         self.assertEqual(lr._localize_team_ko_v37("Uganda", "soccer"), "우간다")
+
+    def test_rangers_is_the_scottish_club_in_soccer_only(self):
+        self.assertEqual(lr._localize_team_ko_v37("Rangers", "soccer", "SOCCER_ALL"), "레인저스")
+        self.assertEqual(lr._localize_team_ko_v37("Rangers", "hockey", "NHL"), "뉴욕 레인저스")
+        self.assertEqual(lr._localize_team_ko_v37("Rangers", "baseball", "MLB"), "텍사스 레인저스")
+        self.assertEqual(lr._localize_team_ko_v37("Queens Park Rangers", "soccer"), "퀸즈 파크 레인저스")
+
+    def test_lower_league_clubs_of_2026_12_27(self):
+        for en, ko in (("Motherwell", "마더웰"), ("Swindon", "스윈던 타운"), ("Newport", "뉴포트 카운티"),
+                       ("KV Mechelen", "메헬렌"), ("Worthing", "Worthing")):
+            self.assertEqual(lr._localize_team_ko_v37(en, "soccer", "SOCCER_ALL"), ko)
 
     def test_exact_keys_only_and_soccer_only(self):
         # "boca" is a key; a longer unknown name containing it must stay English.
