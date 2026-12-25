@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 KST = timezone(timedelta(hours=9))
 SITE = "https://billnojay.com"
@@ -531,6 +531,29 @@ def _refresh_team_page_bg(league: str, slug: str, key: str) -> None:
     finally:
         with _SWR_LOCK:
             _SWR_INFLIGHT.discard(key)
+
+
+# Parent addresses of real pages. Google tries them on its own and got 404s (Search Console, 2026-12-22).
+@router.api_route("/team", methods=["GET", "HEAD"])
+def team_root():
+    return RedirectResponse("/standings", status_code=301)
+
+
+@router.api_route("/match", methods=["GET", "HEAD"])
+def match_root():
+    return RedirectResponse("/matches", status_code=301)
+
+
+@router.api_route("/team/{league}", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def team_league_root(league: str, request: Request):
+    from app import sportiq_seo as seo
+
+    slug = (league or "").lower()
+    if slug in TEAM_LEAGUES and slug in seo.STANDINGS_LEAGUES:
+        return RedirectResponse(f"/standings/{slug}", status_code=301)
+    page = seo._page(request.url.path, "리그를 찾을 수 없습니다 | SportIQ", seo.SHORT_DESC, "리그를 찾을 수 없습니다",
+                     '<p><a href="/standings">리그 순위표</a>에서 리그를 찾아 주세요.</p>')
+    return HTMLResponse(seo.set_robots(page, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
 
 
 @router.api_route("/team/{league}/{slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
