@@ -18305,11 +18305,19 @@ _FRONTEND_V22_JS = r'''
 '''
 
 
+# The text the rewrite below last produced. The function runs on every home view and bundle request,
+# and several of its replacements match their own output: without this check the bundle grew each time
+# until browsers could not parse it (2026-12-25: 372 nested copies, "Maximum call stack size exceeded").
+_UPGRADE_JS_PATCHED_TEXT: Optional[str] = None
+
+
 def _ensure_upgrade_js_dedup_patched() -> bool:
-    global _SORT_DEDUP_APPLIED, _AI_SEARCH_UI_PATCHED
+    global _SORT_DEDUP_APPLIED, _AI_SEARCH_UI_PATCHED, _UPGRADE_JS_PATCHED_TEXT
     js_raw = getattr(_smu, "UPGRADE_JS", "")
     if not isinstance(js_raw, str) or not js_raw:
         return False
+    if js_raw is _UPGRADE_JS_PATCHED_TEXT:
+        return True
     updated = js_raw
     updated = updated.replace('sessionStorage.getItem(SS_ADMIN_KEY)', '(function(){try{return sessionStorage.getItem(SS_ADMIN_KEY)||window.__sqAdminSessionKeyFallbackV4612||"";}catch(e){return window.__sqAdminSessionKeyFallbackV4612||"";}})()')
     updated = re.sub(r"sessionStorage\.setItem\(SS_ADMIN_KEY,\s*([^)]+)\)", r"(function(v){window.__sqAdminSessionKeyFallbackV4612=v;try{sessionStorage.setItem(SS_ADMIN_KEY,v);}catch(e){}})(\1)", updated)
@@ -18396,6 +18404,7 @@ def _ensure_upgrade_js_dedup_patched() -> bool:
 
     if updated != js_raw:
         _smu.UPGRADE_JS = updated
+    _UPGRADE_JS_PATCHED_TEXT = _smu.UPGRADE_JS
     return _SORT_DEDUP_APPLIED or _AI_SEARCH_UI_PATCHED or ("__SPORTIQ_MEMBER_UX_V22__" in updated)
 
 
