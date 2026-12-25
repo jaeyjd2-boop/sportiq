@@ -132,6 +132,37 @@ class LiveScoresTests(unittest.TestCase):
         self.assertNotIn(stale["id"], ids)
         self.assertEqual(res["counts"]["american_football"], 3)
 
+    def test_supplement_rows_keep_korean_names(self):
+        now_iso = dc._now_kst().isoformat()
+        espn = dict(parse("football_nfl", "NFL")[0], id="NFL-401", home="Chicago Bears", away="Packers",
+                    state="post", start_kst_iso=now_iso)
+        collected = dict(real_item(1, "american_football"), id="NFL-401", league="NFL",
+                         home="시카고 베어스", away="그린베이 패커스")
+        rows = self.call([collected], {"NFL": [espn, dict(espn, id="NFL-402", home="Seahawks", away="Rams")]})["matches"]
+        self.assertEqual([(m["home"], m["away"]) for m in rows],
+                         [("시카고 베어스", "그린베이 패커스"), ("시애틀 시호크스", "LA 램스")])
+
+    def test_yesterday_holds_only_that_kst_date(self):
+        base = parse("football_nfl", "NFL")[0]
+        midnight = dc._now_kst().replace(hour=0, minute=0, second=0, microsecond=0)
+        rows = [
+            dict(base, id="NFL-1", home="Eagles A", away="Texans A", state="post",
+                 start_kst_iso=(midnight - timedelta(hours=13)).isoformat()),
+            dict(base, id="NFL-2", home="Bears B", away="Packers B", state="post",
+                 start_kst_iso=(midnight + timedelta(hours=3)).isoformat()),
+            dict(base, id="NFL-3", home="Broncos C", away="Bills C", state="in",
+                 start_kst_iso=(midnight + timedelta(hours=6)).isoformat()),
+        ]
+        with patch.object(dc, "_fetch_espn_scoreboard", side_effect=lambda lg, off=0: rows if lg == "NFL" else []):
+            dc._CACHE.pop("espn_supplement_-1", None)
+            dc._CACHE.pop("espn_supplement_0", None)
+            yesterday = [m["id"] for m in dc._supplement_espn_matches([], -1)]
+            today = [m["id"] for m in dc._supplement_espn_matches([], 0)]
+            dc._CACHE.pop("espn_supplement_-1", None)
+            dc._CACHE.pop("espn_supplement_0", None)
+        self.assertEqual(yesterday, ["NFL-1"])
+        self.assertTrue({"NFL-2", "NFL-3"} <= set(today))
+
     def test_cached_collection_is_not_mutated(self):
         collected = [real_item(1)]
         self.call(collected)
