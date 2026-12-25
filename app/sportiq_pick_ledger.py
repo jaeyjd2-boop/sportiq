@@ -1973,6 +1973,7 @@ def _ledger_settlement_loop() -> None:
             settle_pending_picks(force=True)
         except Exception:
             pass
+        qp.warm_page_lists()
         time.sleep(60)
 
 
