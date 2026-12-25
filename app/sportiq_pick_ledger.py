@@ -192,7 +192,27 @@ def _can_use_cand_cache() -> bool:
     return True
 
 
-def _collect_candidate_matches(include_yesterday: bool = False) -> List[Dict[str, Any]]:
+# Collecting today's games takes 1-5 s. Pages that only show picks may use the list the ledger daemon collected in
+# the last five minutes; writing, editing, deleting and grading always pass stored=False.
+_CAND_STORED_MAX_AGE_SEC = 300.0
+
+
+def _stored_candidate_matches() -> Optional[List[Dict[str, Any]]]:
+    if not (_ledger_daemon_enabled() and _DAEMON_STARTED[0]) or not _can_use_cand_cache():
+        return None
+    db_key = os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
+    with _CAND_LOCK:
+        hit = _CAND_CACHE.get((db_key, False))
+    if hit and (time.monotonic() - hit[0]) < _CAND_STORED_MAX_AGE_SEC:
+        return list(hit[1])
+    return None
+
+
+def _collect_candidate_matches(include_yesterday: bool = False, stored: bool = False) -> List[Dict[str, Any]]:
+    if stored and not include_yesterday:
+        rows = _stored_candidate_matches()
+        if rows is not None:
+            return rows
     db_key = os.environ.get("SPORTIQ_LOUNGE_DB", "/tmp/sportiq_lounge.db")
     use_cache = _can_use_cand_cache()
     ttl = 20.0 if include_yesterday else 15.0
@@ -504,7 +524,8 @@ def bind_pick_to_live_match(
     return fallback_key, (exp_ko.isoformat(timespec="seconds") if exp_ko else None)
 
 
-def is_pick_locked(pick: Dict[str, Any], now: Optional[datetime] = None) -> Tuple[bool, str]:
+def is_pick_locked(pick: Dict[str, Any], now: Optional[datetime] = None, stored: bool = False) -> Tuple[bool, str]:
+    """stored=True is for display only: it may read the daemon's list instead of collecting now."""
     now_k = now or datetime.now(KST)
     st = str(pick.get("settlement_status") or "pending").lower()
     if st != "pending":
@@ -517,7 +538,7 @@ def is_pick_locked(pick: Dict[str, Any], now: Optional[datetime] = None) -> Tupl
     m_key = str(pick.get("match_key") or "").strip()
     h, a = _split_matchup(str(pick.get("match_label") or ""))
     if m_key or (h and a):
-        for c in _collect_candidate_matches(include_yesterday=False):
+        for c in _collect_candidate_matches(include_yesterday=False, stored=stored):
             if (m_key and c["match_key"] == m_key) or (h and a and _teams_match(h, a, c["home"], c["away"])):
                 if str(c.get("state") or "pre").lower() in ("in", "post"):
                     return True, "경기가 이미 시작되어 픽 수정·삭제가 잠겼습니다."
@@ -1231,7 +1252,7 @@ def _build_og_png_bytes(lines: List[Tuple[str, Tuple[int, int, int], int]], acce
 
 def render_pick_og_svg(pick: Dict[str, Any], stats: Dict[str, Any]) -> str:
     st = str(pick.get("settlement_status") or "pending").lower()
-    locked, _ = is_pick_locked(pick)
+    locked, _ = is_pick_locked(pick, stored=True)
     badge_col = {"hit": "#22c55e", "miss": "#e05260", "push": "#ffd166"}.get(st, "#539bf5")
     st_ko = SETTLEMENT_LABELS_KO.get(st, "채점 대기")
     if st == "pending":
@@ -1284,7 +1305,7 @@ def serve_pick_og_png(pick_id: int) -> Response:
     if not pick or pick.get("status") != "active":
         raise HTTPException(status_code=404, detail="Not found")
     st = str(pick.get("settlement_status") or "pending").lower()
-    locked, _ = is_pick_locked(pick)
+    locked, _ = is_pick_locked(pick, stored=True)
     accent = {"hit": (34, 197, 94), "miss": (224, 82, 96), "push": (255, 209, 102)}.get(st, (83, 155, 245))
     st_en = {"hit": "VERIFIED HIT", "miss": "SETTLED MISS", "push": "SETTLED PUSH", "ungraded": "UNGRADED"}.get(
         st, "LOCKED IN-PLAY" if locked else "PRE-KICKOFF STAMPED"
@@ -1461,7 +1482,7 @@ def serve_leaderboard_og_png(league: str = "") -> Response:
 # ---------------------------------------------------------------------------
 def ledger_badges_html(pick: Dict[str, Any], live_match: Optional[Dict[str, Any]] = None) -> str:
     st = str(pick.get("settlement_status") or "pending").lower()
-    locked, _ = is_pick_locked(pick)
+    locked, _ = is_pick_locked(pick, stored=True)
     _e = qp._e
     live_badge = ""
     if st == "hit":
@@ -1976,6 +1997,10 @@ def _ledger_settlement_loop() -> None:
         try:
             from app import sportiq_pro_hub as ph
             ph.warm_hub_matches()
+        except Exception:
+            pass
+        try:
+            _collect_candidate_matches(include_yesterday=False)
         except Exception:
             pass
         qp.warm_page_lists()

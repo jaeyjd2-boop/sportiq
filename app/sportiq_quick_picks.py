@@ -578,7 +578,7 @@ def _chip_stamp_lookup() -> Dict[str, Tuple[str, str]]:
     out: Dict[str, Tuple[str, str]] = {}
     try:
         from app import sportiq_pick_ledger as pl
-        for c in pl._collect_candidate_matches(include_yesterday=False):
+        for c in pl._collect_candidate_matches(include_yesterday=False, stored=True):
             lbl = f"{c.get('home', '').strip()} vs {c.get('away', '').strip()}".strip()
             if lbl and (c.get("match_key") or c.get("kickoff_at")):
                 prev = out.get(lbl)
@@ -1344,7 +1344,7 @@ def ssr_pick_detail_page(pick_id: int, request: Request):
         "app.sportiq_pick_ledger",
         fromlist=["ledger_badges_html", "is_pick_locked", "pick_certification_card_section_html", "peek_cached_live_match_for_pick"],
     )
-    is_locked, _lock_reason = _pl_mod.is_pick_locked(pick)
+    is_locked, _lock_reason = _pl_mod.is_pick_locked(pick, stored=True)
     det_pool = _persisted_hub_matches_safe()
     det_live_m = (
         _pl_mod.peek_cached_live_match_for_pick(pick, det_pool)
