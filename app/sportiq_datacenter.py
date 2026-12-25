@@ -486,6 +486,16 @@ def _fetch_espn_scoreboard(league_code, date_offset=0):
 _SUPPLEMENT_LEAGUES = ("NFL", "MLB", "UFC", "ATP", "WTA", "F1")
 
 
+def _korean_supplement_names(rows):
+    """ESPN sends these games in English. The rows replace the collector's Korean ones below, so they
+    need the same Korean names, or /livescore shows "Chicago Bears vs Packers"."""
+    try:
+        from app import sportiq_lounge_router as lr
+        lr._localize_items_list_ko_v381(rows)
+    except Exception:
+        pass
+
+
 def _supplement_espn_matches(matches, date_offset=0):
     key = f"espn_supplement_{date_offset}"
     ttl_sec = 20 if int(date_offset or 0) == 0 else 45
@@ -499,11 +509,18 @@ def _supplement_espn_matches(matches, date_offset=0):
                     extra.extend(fut.result() or [])
                 except Exception:
                     pass
+        _korean_supplement_names(extra)
         _cache_set(key, extra)
     # ESPN's default scoreboard for tennis/UFC/F1 is the latest *event*, which
     # can be days old; keep only items around the requested KST day (or live).
     center = (_now_kst() + timedelta(days=date_offset)).replace(hour=12, minute=0, second=0, microsecond=0)
-    extra = [m for m in extra if m.get("state") == "in" or _within_day_window(m.get("start_kst_iso"), center)]
+    if int(date_offset or 0) == 0:
+        extra = [m for m in extra if m.get("state") == "in" or _within_day_window(m.get("start_kst_iso"), center)]
+    else:
+        # Another day's list holds that KST date only: "yesterday" was showing today's 03:00 NFL game
+        # and the one being played right now (2026-12-26).
+        day = center.strftime("%Y-%m-%d")
+        extra = [m for m in extra if str(m.get("start_kst_iso") or "")[:10] == day]
     out = list(matches)
     idx_by_key = {}
     for idx, m in enumerate(out):
