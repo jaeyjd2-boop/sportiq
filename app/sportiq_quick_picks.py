@@ -33,10 +33,6 @@ ALLOWED_LEAGUES: Dict[str, str] = {
     "SERIEA": "세리에 A", "LIGUE1": "리그 1", "UCL": "UEFA 챔피언스리그", "NBA": "NBA",
     "MLB": "MLB", "NHL": "NHL", "NFL": "NFL", "VLEAGUE": "V-리그", "KBL": "KBL·WKBL",
 }
-FALLBACK_MATCH_CHIPS: List[Tuple[str, str]] = [
-    ("KLEAGUE", "FC 서울 vs 울산 HD"), ("EPL", "아스널 vs 첼시"),
-    ("LALIGA", "레알 마드리드 vs 바르셀로나"), ("NBA", "보스턴 셀틱스 vs LA 레이커스"),
-]
 
 router = APIRouter(tags=["quick-picks-seo"])
 _DB_LOCK = threading.Lock()
@@ -316,10 +312,18 @@ def _today_match_chips() -> List[Tuple[str, str]]:
     return list(_page_list("chips", _build_today_match_chips))
 
 
+def _kickoff_passed(iso: Any) -> bool:
+    try:
+        ko = datetime.fromisoformat(str(iso or ""))
+    except ValueError:
+        return False
+    return ko.tzinfo is not None and ko <= datetime.now(KST)
+
+
 def _build_today_match_chips() -> List[Tuple[str, str]]:
     """Quick-pick buttons above the composer: first the same matches as the "다가오는 경기" cards
-    (those with an ergrow preview), then today's live-score games not finished yet, only in
-    leagues the composer offers. Same match label as the cards, so one match is never shown twice
+    (those with an ergrow preview), then today's live-score games not started yet (a pick for
+    a started game is refused), only in leagues the composer offers. Same match label as the cards, so one match is never shown twice
     under two names."""
     out: List[Tuple[str, str]] = []
     seen = set()
@@ -332,23 +336,26 @@ def _build_today_match_chips() -> List[Tuple[str, str]]:
     try:
         from app.sportiq_sister_links import upcoming_match_cards
         for c in upcoming_match_cards(limit=24):
+            if _kickoff_passed(c.get("kickoff")):
+                continue
             add(str(c.get("pick_league") or ""), str(c.get("match_label") or ""))
     except Exception:
         pass
     try:
+        from app import sportiq_pro_hub as ph
         from app.sportiq_datacenter import get_live_scores  # type: ignore
         res = get_live_scores(sport="all", league="all", date_offset=0)
         for m in (res.get("matches") or res.get("items") or []):
-            if not isinstance(m, dict) or m.get("is_sample") or m.get("state") == "post":
+            if not isinstance(m, dict) or m.get("is_sample") or m.get("state") in ("in", "post"):
                 continue
             h, a = str(m.get("home") or m.get("home_team") or "").strip(), str(m.get("away") or m.get("away_team") or "").strip()
             lg = _LIVE_LEAGUE_CODES.get(str(m.get("league_code") or m.get("league_key") or m.get("league") or "").strip().lower(), "")
             if h and a:
+                h, a = ph._ko_pair(h, a, str(m.get("sport") or ""), str(m.get("league") or ""))
                 add(lg, f"{h} vs {a}")
     except Exception:
         pass
-    out = sorted(out, key=lambda x: _pick_priority(x[0]))[:MAX_MATCH_CHIPS]
-    return out or FALLBACK_MATCH_CHIPS
+    return sorted(out, key=lambda x: _pick_priority(x[0]))[:MAX_MATCH_CHIPS]
 
 
 def create_pick_record(data: Dict[str, Any]) -> int:
@@ -837,7 +844,7 @@ def _composer_widget_html(default_league: str = "EPL", prefill_match: str = "", 
         mk, ko = stamp_map.get(m, ("", ""))
         extra = (f' data-mkey="{_e(mk)}"' if mk else "") + (f' data-kickoff="{_e(ko)}"' if ko else "")
         chip_parts.append(f'<button type="button" class="match-chip" data-lg="{_e(lg)}" data-match="{_e(m)}"{extra}>⚡ {_e(m)}</button>')
-    m_chips = "".join(chip_parts)
+    m_chips = "".join(chip_parts) or '<span class="sub">지금 고를 수 있는 경기가 없습니다. 아래에 경기 이름을 직접 입력해 주세요.</span>'
     return (
         '<section class="card" aria-labelledby="qpComposerTitle"><h2 id="qpComposerTitle">⚡ 3줄 퀵 픽 바로 쓰기</h2>'
         '<p class="sub" style="margin-bottom:10px">핵심 근거·변수·최종 픽 3줄만 쓰면 픽마다 고유 주소가 생깁니다. 45자 이상 쓴 글은 검색 결과에도 나올 수 있습니다.</p>'

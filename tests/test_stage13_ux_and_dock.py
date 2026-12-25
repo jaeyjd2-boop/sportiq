@@ -165,7 +165,7 @@ class Stage13UxAndDockTests(unittest.TestCase):
             qp._q_exec(ctx, "UPDATE quick_picks SET status = 'deleted' WHERE id = :id", {"id": id_del})
 
         with patch.object(pl, "maybe_settle_pending_picks", return_value=None), \
-             patch.object(qp, "_today_match_chips", return_value=qp.FALLBACK_MATCH_CHIPS), \
+             patch.object(qp, "_today_match_chips", return_value=[]), \
              patch.object(qp, "_chip_stamp_lookup", return_value={}), \
              patch.object(qp, "_match_cards_html", return_value=""):
             res = CLIENT.get("/picks")
@@ -267,7 +267,7 @@ class Stage13UxAndDockTests(unittest.TestCase):
 
         # 2. Live route responses for modified endpoints
         with patch.object(pl, "maybe_settle_pending_picks", return_value=None), \
-             patch.object(qp, "_today_match_chips", return_value=qp.FALLBACK_MATCH_CHIPS), \
+             patch.object(qp, "_today_match_chips", return_value=[]), \
              patch.object(qp, "_chip_stamp_lookup", return_value={}), \
              patch.object(qp, "_match_cards_html", return_value=""):
             picks_html = CLIENT.get("/picks").text

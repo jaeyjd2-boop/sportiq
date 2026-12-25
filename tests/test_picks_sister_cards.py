@@ -186,9 +186,33 @@ class PageTests(unittest.TestCase):
         # Domestic games first (12-11), then the rest in source order.
         self.assertEqual(chips, [("VLEAGUE", "흥국생명 vs 현대건설"), ("LALIGA", "레알 베티스 vs 라요 바예카노")])
 
-    def test_chips_fall_back_when_nothing_is_found(self):
+    def test_started_games_are_not_offered(self):
+        now = datetime.now(timezone(timedelta(hours=9)))
+        cards = [{"pick_league": "NBA", "match_label": "시작한 카드 vs 상대", "kickoff": (now - timedelta(hours=1)).isoformat()},
+                 {"pick_league": "NBA", "match_label": "남은 카드 vs 상대", "kickoff": (now + timedelta(hours=1)).isoformat()}]
+        live = {"matches": [
+            {"league": "KBL", "sport": "basketball", "home": "고양 소노", "away": "울산 현대모비스", "state": "in"},
+            {"league": "NFL", "sport": "american_football", "home": "Chicago Bears", "away": "Packers", "state": "pre"}]}
+        with patch.object(sl, "upcoming_match_cards", return_value=cards), \
+             patch("app.sportiq_datacenter.get_live_scores", return_value=live):
+            self.assertEqual(qp._today_match_chips(),
+                             [("NBA", "남은 카드 vs 상대"), ("NFL", "시카고 베어스 vs 그린베이 패커스")])
+
+    def test_same_game_in_korean_and_english_is_one_card(self):
+        from app import sportiq_pro_hub as ph
+        hub = [{"match_key": "NFL-1", "sport": "american_football", "league": "NFL", "home_team": "시카고 베어스",
+                "away_team": "그린베이 패커스", "state": "pre", "kickoff_kst": "12.26 (토) 03:00"}]
+        live = {"matches": [{"id": "NFL-1", "sport": "american_football", "league": "NFL", "home": "Chicago Bears",
+                             "away": "Packers", "state": "pre", "match_dt_kst": "12.26 (토) 03:00"}]}
+        with patch.object(ph, "harvest_live_matches", return_value=hub), \
+             patch("app.sportiq_datacenter.get_live_scores", return_value=live):
+            cards = sl.supplement_upcoming_match_cards([], limit=8)
+        self.assertEqual([c["match_label"] for c in cards], ["시카고 베어스 vs 그린베이 패커스"])
+
+    def test_no_made_up_games_when_nothing_is_found(self):
         with patch.object(sl, "upcoming_match_cards", side_effect=RuntimeError("x")),              patch("app.sportiq_datacenter.get_live_scores", side_effect=RuntimeError("y")):
-            self.assertEqual(qp._today_match_chips(), qp.FALLBACK_MATCH_CHIPS)
+            self.assertEqual(qp._today_match_chips(), [])
+            self.assertIn("지금 고를 수 있는 경기가 없습니다", qp._composer_widget_html())
 
     def test_pick_detail_shows_sister_links(self):
         pick = {"id": 5, "status": "active", "league": "EPL", "match_label": "아스널 vs 첼시", "pick_code": "HOME", "confidence": 4,

@@ -150,7 +150,7 @@ class Stage14GrowthAndSeoTests(unittest.TestCase):
              patch.object(ph, "harvest_live_matches", return_value=hub_matches), \
              patch.object(dc, "get_live_scores", return_value=live_scores_resp), \
              patch.object(qp, "_persisted_hub_matches_safe", return_value=hub_matches), \
-             patch.object(qp, "_today_match_chips", return_value=qp.FALLBACK_MATCH_CHIPS), \
+             patch.object(qp, "_today_match_chips", return_value=[]), \
              patch.object(qp, "_chip_stamp_lookup", return_value={}):
             res = CLIENT.get("/picks")
 
@@ -228,7 +228,7 @@ class Stage14GrowthAndSeoTests(unittest.TestCase):
         with patch.object(pl, "maybe_settle_pending_picks", return_value=None), \
              patch.object(sl, "upcoming_match_cards", return_value=[]), \
              patch.object(sl, "supplement_upcoming_match_cards", return_value=[]), \
-             patch.object(qp, "_today_match_chips", return_value=qp.FALLBACK_MATCH_CHIPS), \
+             patch.object(qp, "_today_match_chips", return_value=[]), \
              patch.object(qp, "_chip_stamp_lookup", return_value={}):
             res = CLIENT.get("/picks")
 
