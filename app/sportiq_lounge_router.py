@@ -6452,7 +6452,8 @@ _FRONTEND_V22_JS = r'''
             }
             return cp;
           });
-          if (spReq === "all" && lgReq === "ALL" && (!v30ScoreState.customDateRendered || offReq === v30ScoreState.selectedDateOffset)) {
+          if (spReq === "all" && lgReq === "ALL" && offReq === (v30ScoreState.selectedDateOffset || 0)) {
+            // Only the selected day: the home also asks for yesterday (recent results), which used to show under "today".
             v30ScoreState.serverHydratedV4615 = true;
             setTimeout(function () { mergeRawScoreItemsV30(curItems, true); }, 0);
           }
@@ -7377,7 +7378,8 @@ _FRONTEND_V22_JS = r'''
             }
           } catch (e) {}
           // Ignore background 20s widget.js polling for date_offset=0 if the user is actively viewing a custom date (e.g. -4 or +4) on the ±5d calendar!
-          if (v30ScoreState.customDateRendered && reqOff !== null && reqOff !== v30ScoreState.selectedDateOffset) {
+          // The same goes for the home asking for yesterday while the board is on today.
+          if (reqOff !== null && reqOff !== (v30ScoreState.selectedDateOffset || 0)) {
             return resp;
           }
           resp.clone().json().then(function (d) {

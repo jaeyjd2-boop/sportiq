@@ -39,6 +39,16 @@ class MemberBundleStableTests(unittest.TestCase):
         self.assertEqual(before, CLIENT.get("/api/member/p0p1-upgrade-bundle").text)
 
 
+class TodayBoardTests(unittest.TestCase):
+    def test_other_days_do_not_fill_the_selected_day(self):
+        """The home also fetches yesterday's scores; they must not appear on the board for today."""
+        js = CLIENT.get("/api/member/p0p1-upgrade-bundle").text
+        self.assertIn('lgReq === "ALL" && offReq === (v30ScoreState.selectedDateOffset || 0)', js)
+        self.assertNotIn("!v30ScoreState.customDateRendered || offReq ===", js)
+        self.assertIn("if (reqOff !== null && reqOff !== (v30ScoreState.selectedDateOffset || 0)) {", js)
+        self.assertNotIn("v30ScoreState.customDateRendered && reqOff", js)
+
+
 class ParentAddressTests(unittest.TestCase):
     def _location(self, path):
         r = CLIENT.get(path, follow_redirects=False)
