@@ -45,6 +45,8 @@ class TodayBoardTests(unittest.TestCase):
         js = CLIENT.get("/api/member/p0p1-upgrade-bundle").text
         self.assertIn('lgReq === "ALL" && offReq === (v30ScoreState.selectedDateOffset || 0)', js)
         self.assertNotIn("!v30ScoreState.customDateRendered || offReq ===", js)
+        self.assertIn("if (reqOff !== null && reqOff !== (v30ScoreState.selectedDateOffset || 0)) {", js)
+        self.assertNotIn("v30ScoreState.customDateRendered && reqOff", js)
 
 
 class ParentAddressTests(unittest.TestCase):
