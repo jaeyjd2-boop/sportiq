@@ -556,6 +556,8 @@ def supplement_upcoming_match_cards(
                 h = str(m.get("home") or m.get("home_team") or "").strip()
                 a = str(m.get("away") or m.get("away_team") or "").strip()
                 lg_raw = str(m.get("league_code") or m.get("league_key") or m.get("league") or m.get("league_full") or "").strip()
+                # The feed sends NFL games as "Chicago Bears vs Packers"; the hub above already has them in Korean.
+                h, a = ph._ko_pair(h, a, str(m.get("sport") or ""), lg_raw)
                 mk = str(m.get("id") or m.get("match_key") or f"{today_s}:{lg_raw}:{h}:{a}")
                 slug = ph.build_canonical_match_slug(today_s, lg_raw or "lg", h, a, mk) if (h and a) else ""
                 hub_p = f"/match/{urllib.parse.quote(slug, safe='-._~')}" if slug else ""
