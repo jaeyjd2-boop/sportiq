@@ -14,7 +14,7 @@ import urllib.parse
 from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -254,7 +254,69 @@ def _pick_priority(pick_league: Any) -> int:
     return 0 if lg in _DOMESTIC_PICK_LEAGUES else (1 if lg in ALLOWED_LEAGUES else 2)
 
 
+# /picks lists today's games from the full scoreboard. Collecting it takes 1-4 s, and visitors waited for it
+# (2026-12-25). In production the ledger daemon refreshes these lists every minute and pages only read them.
+_PAGE_LIST_FRESH_SEC = 75.0
+_PAGE_LIST_STALE_SEC = 300.0
+_PAGE_LIST_CACHE: Dict[str, Tuple[float, Any]] = {}
+_PAGE_LIST_LOCK = threading.Lock()
+_PAGE_LIST_INFLIGHT: set = set()
+
+
+def _page_list_enabled() -> bool:
+    try:
+        from app import sportiq_pick_ledger as pl
+        return pl._ledger_daemon_enabled()
+    except Exception:
+        return False
+
+
+def _refresh_page_list(key: str, build: Callable[[], Any]) -> Any:
+    value = build()
+    with _PAGE_LIST_LOCK:
+        _PAGE_LIST_CACHE[key] = (time.monotonic(), value)
+    return value
+
+
+def _page_list(key: str, build: Callable[[], Any]) -> Any:
+    """Stored list for a page. Older than 75 s: still served, refreshed behind it. Older than 5 min: built now."""
+    if not _page_list_enabled():
+        return build()
+    with _PAGE_LIST_LOCK:
+        hit = _PAGE_LIST_CACHE.get(key)
+        age = time.monotonic() - hit[0] if hit else None
+        start = hit is not None and _PAGE_LIST_FRESH_SEC <= age < _PAGE_LIST_STALE_SEC and key not in _PAGE_LIST_INFLIGHT
+        if start:
+            _PAGE_LIST_INFLIGHT.add(key)
+    if hit is None or age >= _PAGE_LIST_STALE_SEC:
+        return _refresh_page_list(key, build)
+    if start:
+        def run() -> None:
+            try:
+                _refresh_page_list(key, build)
+            except Exception:
+                pass
+            finally:
+                with _PAGE_LIST_LOCK:
+                    _PAGE_LIST_INFLIGHT.discard(key)
+        threading.Thread(target=run, name="sq-picks-list", daemon=True).start()
+    return hit[1]
+
+
+def warm_page_lists() -> None:
+    """Called by the ledger daemon once a minute."""
+    for key, build in (("chips", _build_today_match_chips), ("cards:", lambda: _build_match_cards(""))):
+        try:
+            _refresh_page_list(key, build)
+        except Exception:
+            pass
+
+
 def _today_match_chips() -> List[Tuple[str, str]]:
+    return list(_page_list("chips", _build_today_match_chips))
+
+
+def _build_today_match_chips() -> List[Tuple[str, str]]:
     """Quick-pick buttons above the composer: first the same matches as the "다가오는 경기" cards
     (those with an ergrow preview), then today's live-score games not finished yet, only in
     leagues the composer offers. Same match label as the cards, so one match is never shown twice
@@ -885,10 +947,7 @@ def _active_pick_counts_for_cards() -> List[Dict[str, Any]]:
         return []
 
 
-def _match_cards_html(active_lg: str = "", hub_pool: Optional[List[Dict[str, Any]]] = None) -> str:
-    """Upcoming matches with ergrow previews plus scheduled (pre) fallback matches from
-    sportiq_pro_hub.harvest_live_matches() and get_live_scores(date_offset=0), enriched
-    with canonical /match/{slug} links, honest pick/vote counts, and prefill buttons."""
+def _build_match_cards(active_lg: str = "") -> List[Dict[str, Any]]:
     try:
         from app.sportiq_sister_links import upcoming_match_cards
         cards = upcoming_match_cards(limit=24)
@@ -902,7 +961,14 @@ def _match_cards_html(active_lg: str = "", hub_pool: Optional[List[Dict[str, Any
             cards = supplement_upcoming_match_cards(cards, limit=24, active_lg=active_lg)
         except Exception:
             pass
-    cards = sorted(cards, key=lambda c: _pick_priority(c.get("pick_league")))[:8]
+    return sorted(cards, key=lambda c: _pick_priority(c.get("pick_league")))[:8]
+
+
+def _match_cards_html(active_lg: str = "", hub_pool: Optional[List[Dict[str, Any]]] = None) -> str:
+    """Upcoming matches with ergrow previews plus scheduled (pre) fallback matches from
+    sportiq_pro_hub.harvest_live_matches() and get_live_scores(date_offset=0), enriched
+    with canonical /match/{slug} links, honest pick/vote counts, and prefill buttons."""
+    cards = _page_list(f"cards:{active_lg}", lambda: _build_match_cards(active_lg))
     if not cards:
         return ""
 
