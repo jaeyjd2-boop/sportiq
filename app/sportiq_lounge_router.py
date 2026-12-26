@@ -33910,6 +33910,33 @@ def _format_soccer_clock_token_v4641(base_m: int, add_code: int) -> str:
     return str(base_m)
 
 
+# The date strip shows 11 days (-5..+5); a smaller cache kept throwing days away and every click rebuilt them.
+_DATE_LIST_CACHE_MAX = 14
+
+
+def _date_list_ages(off_i: int, is_rich: bool, has_items: bool) -> Tuple[float, float]:
+    """(seconds a stored list counts as fresh, seconds it may still be shown while a new one is built).
+
+    A day with few games is not "rich", so it is rebuilt soon in case a source was missing, but the
+    visitor gets the stored list at once instead of waiting for that. Empty lists and today's short
+    list are never shown old."""
+    if is_rich:
+        return (15.0, 3600.0) if off_i == 0 else (1800.0, 14400.0)
+    if has_items and off_i != 0:
+        return 4.0, 1800.0
+    return 4.0, 4.0
+
+
+def _store_date_list(ck: str, ts: float, items: List[Dict[str, Any]], is_rich: bool, body: bytes) -> None:
+    """Keep the most recently built lists. The caller holds _RT_V4616_LOCK."""
+    _RT_V4616_CACHE.pop(ck, None)
+    _RT_V4616_CACHE[ck] = (ts, items)
+    _RT_READY_JSON_BYTES_V4653[ck] = (ts, is_rich, body)
+    for old in list(_RT_V4616_CACHE.keys())[:-_DATE_LIST_CACHE_MAX]:
+        _RT_V4616_CACHE.pop(old, None)
+        _RT_READY_JSON_BYTES_V4653.pop(old, None)
+
+
 def _fetch_espn_web_cdn_v4648(url: str, timeout: float = 2.8) -> Optional[Dict[str, Any]]:
     web_u = url.replace("site.api.espn.com", "site.web.api.espn.com")
     api_u = url.replace("site.web.api.espn.com", "site.api.espn.com")
@@ -34243,12 +34270,7 @@ def _sync_collect_offset_v4648(target_k: datetime, off_i: int) -> List[Dict[str,
         ts_fin = time.monotonic()
 
         with _RT_V4616_LOCK:
-            _RT_V4616_CACHE[ck] = (ts_fin, [dict(x) for x in deduped])
-            _RT_READY_JSON_BYTES_V4653[ck] = (ts_fin, is_rich_fin, ready_bytes)
-            if len(_RT_V4616_CACHE) > 7:
-                for _ck_old in list(_RT_V4616_CACHE.keys())[:-7]:
-                    _RT_V4616_CACHE.pop(_ck_old, None)
-                    _RT_READY_JSON_BYTES_V4653.pop(_ck_old, None)
+            _store_date_list(ck, ts_fin, [dict(x) for x in deduped], is_rich_fin, ready_bytes)
             if -1 <= off_i <= 1 and deduped:
                 bucket_s = _SAME_DAY_STICKY_V4642.setdefault(ymd_key_s, {})
                 for _d_it in deduped:
@@ -34292,8 +34314,7 @@ def _collect_realtime_all_sports_v4616(target_k: datetime, date_offset: int) -> 
     if cached is not None and len(cached[1]) > 0:
         age = now_m - cached[0]
         is_rich = _is_rich_offset_items_v4648(cached[1], off_i)
-        fresh_ttl = (15.0 if off_i == 0 else 1800.0) if is_rich else 4.0
-        stale_max = (3600.0 if off_i == 0 else 14400.0) if is_rich else 4.0
+        fresh_ttl, stale_max = _date_list_ages(off_i, is_rich, True)
         if age <= fresh_ttl or age <= stale_max:
             if age > fresh_ttl:
                 _schedule_swr_bg_refresh_v4648(ck, target_k, off_i)
@@ -35200,8 +35221,7 @@ def _try_ram_fast_scoreboard_v4652(off_i: int) -> Optional[Dict[str, Any]]:
         return None
     age = now_m - cached[0]
     is_rich = _is_rich_offset_items_v4648(cached[1], off_i)
-    fresh_ttl = (15.0 if off_i == 0 else 1800.0) if is_rich else 4.0
-    stale_max = (3600.0 if off_i == 0 else 14400.0) if is_rich else 4.0
+    fresh_ttl, stale_max = _date_list_ages(off_i, is_rich, True)
     if age > stale_max:
         return None
     if age > fresh_ttl:
@@ -35272,11 +35292,10 @@ async def _async_api_member_scoreboard_v4652(date_offset: int = 0):
     ck = f"{off_i}:{target_k.strftime('%Y%m%d')}"
     with _RT_V4616_LOCK:
         r_ent = _RT_READY_JSON_BYTES_V4653.get(ck)
+        has_items = bool((_RT_V4616_CACHE.get(ck) or (0.0, []))[1])
     if r_ent is not None:
         age = time.monotonic() - r_ent[0]
-        is_rich = r_ent[1]
-        fresh_ttl = (15.0 if off_i == 0 else 1800.0) if is_rich else 4.0
-        stale_max = (3600.0 if off_i == 0 else 14400.0) if is_rich else 4.0
+        fresh_ttl, stale_max = _date_list_ages(off_i, r_ent[1], has_items)
         if age <= stale_max:
             if age > fresh_ttl:
                 _schedule_swr_bg_refresh_v4648(ck, target_k, off_i)
