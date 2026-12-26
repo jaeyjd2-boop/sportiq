@@ -61,6 +61,28 @@ class DateListCacheTests(unittest.TestCase):
         self._store(-1, [{"id": "1"}], age=1900)
         self.assertEqual(self._get(-1)[2], 1)
 
+    def _warm(self, **kw):
+        with mock.patch.object(lr, "_sync_collect_offset_v4648", **kw) as build:
+            built = lr.warm_date_lists(pause=0)
+        return built, [c.args[1] for c in build.call_args_list]
+
+    def test_warming_builds_every_missing_day_nearest_first(self):
+        built, days = self._warm(return_value=[])
+        self.assertEqual(built, 11)
+        self.assertEqual(sorted(days), list(range(-5, 6)))
+        self.assertEqual(days[:3], [0, -1, 1])
+
+    def test_warming_skips_recent_lists_and_rebuilds_old_ones(self):
+        for off in range(-5, 6):
+            self._store(off, [{"id": str(off)}], age=60)
+        self._store(-1, [{"id": "1"}], age=1300)
+        self._store(4, [{"id": "4"}], age=1300)
+        self._store(-4, [{"id": "-4"}], age=1900)
+        self.assertEqual(self._warm(return_value=[])[1], [-1, -4])
+
+    def test_one_failing_day_does_not_stop_the_others(self):
+        self.assertEqual(self._warm(side_effect=RuntimeError("down"))[0], 11)
+
 
 if __name__ == "__main__":
     unittest.main()

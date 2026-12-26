@@ -34765,6 +34765,33 @@ def _startup_warm_offsets_v4648() -> None:
 
 threading.Thread(target=_startup_warm_offsets_v4648, daemon=True, name="sq48-boot-warm").start()
 
+# Nearest days first: those are the ones people open.
+_WARM_DATE_OFFSETS = (0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5)
+
+
+def warm_date_lists(pause: float = 10.0) -> int:
+    """Build the date lists that are missing or getting old, one at a time, so a visitor never waits for one.
+
+    The pause leaves the single build slot (_WORKER_COLD_COLLECT_SEM_V4653) free for visitors in between."""
+    built = 0
+    for off_i in _WARM_DATE_OFFSETS:
+        target_k = datetime.now(KST) + timedelta(days=off_i)
+        ck = f"{off_i}:{target_k.strftime('%Y%m%d')}"
+        with _RT_V4616_LOCK:
+            cached = _RT_V4616_CACHE.get(ck)
+        if cached is not None:
+            # A short list may be shown for 30 minutes, a full one is rebuilt only after 30 minutes.
+            max_age = 1810.0 if _is_rich_offset_items_v4648(cached[1], off_i) else 1200.0
+            if time.monotonic() - cached[0] < max_age:
+                continue
+        try:
+            _sync_collect_offset_v4648(target_k, off_i)
+        except Exception:
+            pass
+        built += 1
+        time.sleep(pause)
+    return built
+
 _ORIG_DIAG_V4619 = api_live_sources_diag_v4619
 
 
