@@ -1016,6 +1016,32 @@ def fetch_domestic_realtime_scores(
     return merged
 
 
+def _stored_final_score(ymd: str, lg: str, home: str, away: str) -> Optional[Tuple[int, int]]:
+    """Final score the match hub saved on the day of the game. The WKBL site only lists nearby days, so a
+    game from three days ago came back as "종료·집계중 0-0" although its score was known here."""
+    try:
+        from app import sportiq_pro_hub as ph
+        ph._init_tables()
+        with ph._hub_conn(write=False) as conn:
+            rows = conn.execute(
+                "SELECT home_team, away_team, home_score, away_score FROM pro_hub_matches "
+                "WHERE match_date = ? AND state = 'post' AND sport = ?",
+                (ymd, DOMESTIC_LEAGUE_META[lg][0]),
+            ).fetchall()
+        for r in rows:
+            rh = normalize_domestic_team_name(str(r["home_team"] or ""), lg)
+            ra = normalize_domestic_team_name(str(r["away_team"] or ""), lg)
+            if {rh, ra} != {home, away}:
+                continue
+            hs, as_ = int(r["home_score"]), int(r["away_score"])
+            if hs == as_:
+                continue
+            return (hs, as_) if rh == home else (as_, hs)
+    except Exception:
+        pass
+    return None
+
+
 def apply_domestic_last_known_guard(items: List[Dict[str, Any]], target_k: datetime) -> int:
     """Preserve last-known live/final domestic scores on transient upstream failure,
     and update any truly unscored live item copy to '공식 기록 수신 대기중'."""
@@ -1067,6 +1093,14 @@ def apply_domestic_last_known_guard(items: List[Dict[str, Any]], target_k: datet
                     if prev.get("state") == "post":
                         it["state"] = "post"
                     restored += 1
+                elif st == "post":
+                    final = _stored_final_score(ymd, lg, h, a)
+                    if final:
+                        it["home_score"], it["away_score"] = final
+                        it["status_badge"] = "종료"
+                        if "집계중" in str(it.get("period_scores") or ""):
+                            it["period_scores"] = ""
+                        restored += 1
                 elif st == "in":
                     ps = str(it.get("period_scores") or "").strip()
                     if not ps or ps == "실시간 스코어 연동중":

@@ -3636,6 +3636,15 @@ _KNOWN_SEED_PAIR_KEYWORDS: Tuple[Tuple[str, str], ...] = (
 )
 
 
+def _is_collected_real_match(m: Dict[str, Any]) -> bool:
+    """A row the live collectors or ESPN sent (not a written-in example)."""
+    return bool(
+        m.get("_verified_live_v4616")
+        or m.get("_espn_verified_v4615")
+        or m.get("espn_event_id")
+    ) and m.get("is_sample") is not True
+
+
 def _is_seed_or_contradictory_match(m: Dict[str, Any], now_ts: Optional[float] = None) -> bool:
     """
     Detects fallback/seed or fake-date/fake-live match records with 5 independent checks:
@@ -3708,6 +3717,13 @@ def _is_seed_or_contradictory_match(m: Dict[str, Any], now_ts: Optional[float] =
     if any(tag in lg for tag in ("WC2026", "MLB", "WNBA")) and cur_month in (11, 12, 1, 2):
         if is_ended or is_live:
             return True
+
+    # A collected game is real even when it is days old (the "two days ago" list) or when the clubs match an
+    # old example pair: LG–삼성, 정관장–현대건설 and 한국전력–OK저축은행 all meet in the 2026-27 season, and check 6
+    # turned such a game into "시즌 기록 · 종료" while it was still being played.
+    if _is_collected_real_match(m):
+        return False
+
     if is_ended and ts is not None and (now_epoch - ts) > 36 * 3600:
         return True
 
