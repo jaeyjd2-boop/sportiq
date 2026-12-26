@@ -1042,6 +1042,25 @@ def _stored_final_score(ymd: str, lg: str, home: str, away: str) -> Optional[Tup
     return None
 
 
+def _league_final_score(ymd: str, lg: str, home: str, away: str) -> Optional[Tuple[int, int]]:
+    """Final score from the league's own season schedule, for a game the match hub never saved as finished."""
+    try:
+        from app import sportiq_lounge_router as lr
+        games, _src = lr._fetch_official_kr_schedule_v4710(lg)
+        for g in games or []:
+            if g.get("date") != ymd or g.get("hs") is None or g.get("as") is None:
+                continue
+            gh = normalize_domestic_team_name(str(g.get("home") or ""), lg)
+            ga = normalize_domestic_team_name(str(g.get("away") or ""), lg)
+            hs, as_ = int(g["hs"]), int(g["as"])
+            if {gh, ga} != {home, away} or hs == as_:
+                continue
+            return (hs, as_) if gh == home else (as_, hs)
+    except Exception:
+        pass
+    return None
+
+
 def apply_domestic_last_known_guard(items: List[Dict[str, Any]], target_k: datetime) -> int:
     """Preserve last-known live/final domestic scores on transient upstream failure,
     and update any truly unscored live item copy to '공식 기록 수신 대기중'."""
@@ -1050,6 +1069,7 @@ def apply_domestic_last_known_guard(items: List[Dict[str, Any]], target_k: datet
     ymd = target_k.strftime("%Y-%m-%d")
     now_m = time.monotonic()
     restored = 0
+    unscored: List[Tuple[Dict[str, Any], str, str, str]] = []
     with _CACHE_LOCK:
         for it in items:
             if not isinstance(it, dict):
@@ -1094,15 +1114,18 @@ def apply_domestic_last_known_guard(items: List[Dict[str, Any]], target_k: datet
                         it["state"] = "post"
                     restored += 1
                 elif st == "post":
-                    final = _stored_final_score(ymd, lg, h, a)
-                    if final:
-                        it["home_score"], it["away_score"] = final
-                        it["status_badge"] = "종료"
-                        if "집계중" in str(it.get("period_scores") or ""):
-                            it["period_scores"] = ""
-                        restored += 1
+                    unscored.append((it, lg, h, a))
                 elif st == "in":
                     ps = str(it.get("period_scores") or "").strip()
                     if not ps or ps == "실시간 스코어 연동중":
                         it["period_scores"] = "공식 기록 수신 대기중"
+    # Outside the lock: the league lookup can take a few seconds.
+    for it, lg, h, a in unscored:
+        final = _stored_final_score(ymd, lg, h, a) or _league_final_score(ymd, lg, h, a)
+        if final:
+            it["home_score"], it["away_score"] = final
+            it["status_badge"] = "종료"
+            if "집계중" in str(it.get("period_scores") or ""):
+                it["period_scores"] = ""
+            restored += 1
     return restored
