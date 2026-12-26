@@ -13,6 +13,10 @@ fetched once and stored in the lounge SQLite table seo_daily_results (also
 in the PG snapshot list, so it survives redeploys). The table has one row
 per date, so widening the window later needs no schema change.
 
+KBL, WKBL and the V-League are not on ESPN: their finished games come from the
+leagues' own season schedules (kept in memory by the server's background loop)
+and are added when the page is drawn, not stored in the table.
+
 Index rule (2026-11-26): date pages are noindex,follow and not in the sitemap
 or IndexNow. Date search ("11월 24일 경기 결과") belongs to zynktv's
 /schedule/{date} (three-site roles, sports-creator-ai docs/match-pages-design.md
@@ -59,6 +63,14 @@ RESULT_LEAGUES: List[Tuple[str, str, str, str, Optional[str]]] = [
     ("NHL", "hockey/nhl", "hockey", "NHL", "nhl"),
     ("NFL", "football/nfl", "american_football", "NFL", "nfl"),
     ("MLB", "baseball/mlb", "baseball", "MLB", "mlb"),
+]
+
+# Korean leagues ESPN does not carry: (key, sport, Korean league name)
+DOMESTIC_LEAGUES: List[Tuple[str, str, str]] = [
+    ("KBL", "basketball", "KBL"),
+    ("WKBL", "basketball", "WKBL"),
+    ("VLEAGUE_M", "volleyball", "V-리그 남자부"),
+    ("VLEAGUE_W", "volleyball", "V-리그 여자부"),
 ]
 
 router = APIRouter(tags=["result-pages"])
@@ -408,6 +420,39 @@ def _team_link(league: Optional[str], team: Dict[str, Any], sport: str) -> str:
     return _e(name)
 
 
+def _league_meta() -> Dict[str, Tuple[str, str, Optional[str]]]:
+    """key -> (sport, Korean league name, team-page league or None)"""
+    meta: Dict[str, Tuple[str, str, Optional[str]]] = {k: (sport, name, tl) for k, _path, sport, name, tl in RESULT_LEAGUES}
+    meta.update({k: (sport, name, None) for k, sport, name in DOMESTIC_LEAGUES})
+    return meta
+
+
+def with_domestic(day: date, res: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """`res` plus that day's finished KBL, WKBL and V-League games. Memory only, so no visitor waits for a fetch."""
+    leagues: List[Dict[str, Any]] = []
+    try:
+        from app import sportiq_lounge_router as lr
+        from app.domestic_livescore_sync import normalize_domestic_team_name as norm
+        for key, _sport, _name in DOMESTIC_LEAGUES:
+            hit = lr._KR_SCHED_CACHE_V4710.get(key)
+            games = [
+                {"home": {"name": norm(str(g.get("home") or ""), key), "id": ""},
+                 "away": {"name": norm(str(g.get("away") or ""), key), "id": ""},
+                 "hs": int(g["hs"]), "as": int(g["as"]), "detail": "종료"}
+                for g in (hit[1] if hit else [])
+                if g.get("date") == day.isoformat() and g.get("hs") is not None and g.get("as") is not None
+            ]
+            if games:
+                leagues.append({"key": key, "games": games})
+    except Exception:
+        return res
+    if not leagues:
+        return res
+    base = res or {"day": day.isoformat(), "leagues": [], "finished": 0}
+    return {**base, "leagues": leagues + list(base.get("leagues") or []),
+            "finished": int(base.get("finished") or 0) + sum(len(x["games"]) for x in leagues)}
+
+
 def _stored_results_no_fetch(day: date) -> Optional[Dict[str, Any]]:
     """Results already in memory or SQLite; never calls ESPN (the home page must stay fast)."""
     mem = _MEM.get(day.isoformat())
@@ -476,10 +521,10 @@ def home_recent_results_html(max_games: int = 12, today: Optional[date] = None) 
     from app import sportiq_team_pages as tp
 
     day = (today or today_kst()) - timedelta(days=1)
-    res = _stored_results_no_fetch(day)
+    res = with_domestic(day, _stored_results_no_fetch(day))
     if not res:
         return ""
-    meta = {k: (sport, name, tl) for k, _path, sport, name, tl in RESULT_LEAGUES}
+    meta = _league_meta()
     rows: List[str] = []
     missing: set = set()
     for lg in res.get("leagues") or []:
@@ -621,7 +666,7 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     from app import sportiq_seo as seo
     from app import sportiq_team_pages as tp
 
-    meta = {k: (path, sport, name, tl) for k, path, sport, name, tl in RESULT_LEAGUES}
+    meta = _league_meta()
     finished = int(res.get("finished") or 0)
     indexable = INDEX_DATE_PAGES and finished >= MIN_FINISHED
     hub_rows, pick_rows = _load_archive_enrichment(day, res)
@@ -629,7 +674,7 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     for lg in res.get("leagues") or []:
         if lg["key"] not in meta:
             continue
-        _path, sport, lg_name, tl = meta[lg["key"]]
+        sport, lg_name, tl = meta[lg["key"]]
         trs = []
         for g in lg["games"]:
             h_ko = tp.korean_name(g["home"]["name"], sport) or g["home"]["name"]
@@ -685,7 +730,7 @@ def build_page(day: date, res: Dict[str, Any]) -> Tuple[str, bool]:
     title = f"{date_ko(day)} 스포츠 경기 결과·최종 스코어 | SportIQ"
     desc = f"{date_ko(day)}({wd}) 끝난 {finished}경기 결과" + (f": {', '.join(samples)} 등." if samples else ".")
     intro = (f'<p class="muted">{_e(date_ko(day))}({wd}) 한국 시간 기준 · 끝난 경기 {finished}개 · '
-             "축구·농구·야구·하키·미식축구 주요 리그 최종 스코어</p>")
+             "축구·농구·배구·야구·하키·미식축구 주요 리그 최종 스코어</p>")
     body = intro + date_nav_bar + f'<p>{" · ".join(nav)}</p>' + "".join(blocks) + zynktv_note(day) + f'<p>{" · ".join(nav)}</p>'
     day_ld = {
         "@context": "https://schema.org",
@@ -718,7 +763,7 @@ def result_page(day: str, request: Request):
                          f'<p>최근 {WINDOW_DAYS}일의 지난 경기 결과만 볼 수 있습니다. '
                          '<a href="/livescore">오늘 라이브스코어</a>로 이동해 주세요.</p>')
         return HTMLResponse(seo.set_robots(page, seo.NOINDEX), status_code=404, headers={"X-Robots-Tag": seo.NOINDEX})
-    res = day_results(d)
+    res = with_domestic(d, day_results(d))
     if res is None:
         res = {"day": d.isoformat(), "leagues": [], "finished": 0}
     html_text, indexable = build_page(d, res)
