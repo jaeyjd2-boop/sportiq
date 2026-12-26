@@ -2424,7 +2424,7 @@ def _yt_parse_feed(xml_text: str, channel_label: str = "") -> List[Dict[str, Any
     return out
 
 
-def get_youtube_analysis_shorts(now: Optional[float] = None) -> Dict[str, Any]:
+def get_youtube_analysis_shorts(now: Optional[float] = None, limit: int = 12) -> Dict[str, Any]:
     now = time.time() if now is None else now
     with _yt_lock:
         if now - _yt_cache["feed_at"] > _YT_FEED_TTL:
@@ -2443,12 +2443,12 @@ def get_youtube_analysis_shorts(now: Optional[float] = None) -> Dict[str, Any]:
                 _yt_cache["feed"] = merged
                 _yt_cache["feed_at"] = now
         items = list(_yt_cache["feed"])
-    return {"ok": True, "enabled": bool(items), "count": min(len(items), 12), "items": items[:12]}
+    return {"ok": True, "enabled": bool(items), "count": min(len(items), limit), "items": items[:limit]}
 
 
 @router.get("/api/shorts/youtube")
-def api_youtube_analysis_shorts() -> Dict[str, Any]:
-    return get_youtube_analysis_shorts()
+def api_youtube_analysis_shorts(limit: int = 12) -> Dict[str, Any]:
+    return get_youtube_analysis_shorts(limit=max(1, min(60, limit)))
 
 
 @router.get("/api/shorts/highlights")
@@ -3178,6 +3178,8 @@ def _render_shorts_page(
         .replace("__CANONICAL_URL__", html.escape(canonical_url, quote=True))
         .replace("__OG_IMAGE__", html.escape(f"{SITE}/og-cover.png?v=28", quote=True))
         .replace("__JSON_LD__", jsonld_str)
+        # No member short to play: the page opens on the leagues' official shorts instead of an empty stage.
+        .replace("__BODY_CLASS__", "" if items else "sq-watch")
         .replace("__INIT_DATA_JSON__", init_json)
     )
     headers = {"Cache-Control": "public, max-age=20"}

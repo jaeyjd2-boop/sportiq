@@ -1020,14 +1020,15 @@
     }
   </style>
 </head>
-<body>
+<body class="__BODY_CLASS__">
   <header class="sq-topbar">
     <div class="sq-topbar-inner">
       <div class="sq-brand-row">
         <a href="/" class="sq-back-link">← SportIQ 라운지</a>
         <div class="sq-title-pill">
-          <span>⚡ 9:16 AI 전술 숏츠</span>
-          <span class="sq-new-tag">3D LIVE</span>
+          <span class="sq-clip-only">⚡ 9:16 AI 전술 숏츠</span>
+          <span class="sq-new-tag sq-clip-only">3D LIVE</span>
+          <span class="sq-watch-only">공식 채널 숏츠</span>
         </div>
       </div>
 
@@ -1059,6 +1060,31 @@
       <div class="sq-yt-frame" id="sqYtFrame"></div>
     </div>
   </div>
+
+  <section class="sq-watch-only" aria-label="공식 채널 숏츠">
+    <div class="sq-watch-wrap" id="sqWatch">
+      <div class="sq-watch-player">
+        <div class="sq-watch-screen" id="sqWatchScreen"></div>
+        <p class="sq-watch-now" id="sqWatchTitle" aria-live="polite">영상을 불러오고 있어요</p>
+        <p class="sq-watch-meta" id="sqWatchMeta"></p>
+        <div class="sq-watch-ctl">
+          <button type="button" class="sq-nav-btn" id="sqWatchPrev">이전 영상</button>
+          <button type="button" class="sq-nav-btn" id="sqWatchNext">다음 영상</button>
+        </div>
+      </div>
+      <div>
+        <h1 class="sq-watch-head">리그 공식 채널의 새 숏츠</h1>
+        <p class="sq-watch-sub">K리그, KBL, WKBL, KBO 공식 유튜브 채널에 올라온 짧은 영상이에요.</p>
+        <div class="sq-watch-tabs" id="sqWatchTabs"></div>
+        <div class="sq-watch-grid" id="sqWatchGrid"></div>
+        <p class="sq-watch-foot">경기 전에 내 예상을 짧은 전술 영상으로 만들 수도 있어요. <button type="button" id="sqWatchCreate">전술 숏츠 만들기</button></p>
+      </div>
+    </div>
+    <div class="sq-watch-empty" id="sqWatchEmpty" hidden>
+      <p>지금은 공식 영상을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
+      <p><a href="/livescore">오늘 경기 점수</a> <a href="/">홈으로</a></p>
+    </div>
+  </section>
 
   <main class="sq-layout">
     <!-- Left Sidebar (Desktop 1440x900) -->
@@ -1387,6 +1413,7 @@
 
     function applyFilter(filterKey, keepId) {
       state.filter = filterKey || "ALL";
+      document.body.classList.toggle("sq-watch", !state.allItems.length);
       document.querySelectorAll(".sq-filter-btn").forEach(function (b) {
         b.classList.toggle("active", b.getAttribute("data-filter") === state.filter);
       });
@@ -2838,6 +2865,43 @@
   .sq-yt-frame { width: 100%; aspect-ratio: 9 / 16; max-height: 84vh; background: #000; border-radius: 14px; overflow: hidden; }
   .sq-yt-frame iframe { width: 100%; height: 100%; border: 0; }
   .sq-yt-close { position: absolute; top: -40px; right: 0; width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--text-main); font-size: 16px; cursor: pointer; }
+  /* Watch mode: no member short to play, so the official shorts take the main stage. */
+  .sq-watch-only { display: none; }
+  .sq-watch .sq-watch-only { display: block; }
+  .sq-watch .sq-layout, .sq-watch .sq-filter-tabs, .sq-watch .sq-create-top-btn, .sq-watch .sq-fab-create,
+  .sq-watch .sq-yt-shorts, .sq-watch .sq-clip-only { display: none; }
+  .sq-watch .sq-watch-wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 40px; display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .sq-watch-player { position: sticky; top: 124px; }
+  .sq-watch-screen { position: relative; width: 100%; aspect-ratio: 9 / 16; max-height: calc(100vh - 250px); min-height: 380px; margin: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: #000; }
+  .sq-watch-screen iframe, .sq-watch-screen button, .sq-watch-screen img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; }
+  .sq-watch-screen button { background: none; cursor: pointer; }
+  .sq-watch-screen img { object-fit: cover; }
+  .sq-watch-play { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(9, 16, 28, .78); display: grid; place-items: center; }
+  .sq-watch-play svg { width: 26px; height: 26px; margin-left: 4px; fill: #fff; }
+  .sq-watch-screen button:hover .sq-watch-play { background: var(--accent); }
+  .sq-watch-now { font-size: 16px; line-height: 1.45; font-weight: 700; margin: 14px 0 4px; }
+  .sq-watch-meta { font-size: 13px; color: var(--text-sub); margin: 0; }
+  .sq-watch-ctl { display: flex; gap: 8px; margin-top: 12px; }
+  .sq-watch-ctl .sq-nav-btn { flex: 1; }
+  .sq-watch-head { font-size: 20px; line-height: 1.35; font-weight: 800; margin: 0 0 4px; }
+  .sq-watch-sub { font-size: 14px; line-height: 1.55; color: var(--text-sub); margin: 0 0 14px; }
+  .sq-watch-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .sq-watch-tabs button { min-height: 40px; padding: 6px 16px; border-radius: 999px; border: 1px solid var(--border); background: #141c2c; color: var(--text-sub); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .sq-watch-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #09101c; }
+  .sq-watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .sq-watch-grid .sq-yt-card { flex: none; width: 100%; }
+  .sq-watch-grid .sq-yt-card[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .sq-watch-foot { margin: 24px 0 0; font-size: 14px; color: var(--text-sub); }
+  .sq-watch-foot button, .sq-watch-empty a { background: none; border: 0; padding: 8px 0; color: var(--accent); font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .sq-watch-empty { max-width: 560px; margin: 0 auto; padding: 56px 16px; text-align: center; line-height: 1.6; }
+  .sq-watch-empty a { margin: 0 8px; }
+  .sq-watch [hidden] { display: none !important; }
+  @media (max-width: 760px) {
+    .sq-watch .sq-watch-wrap { grid-template-columns: 1fr; gap: 24px; padding: 12px 12px 32px; }
+    .sq-watch-player { position: static; }
+    .sq-watch-screen { width: min(100%, 330px); max-height: none; min-height: 0; margin: 0 auto; }
+    .sq-watch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>
 <script id="sqYtShortsJs">
 (function () {
@@ -2853,6 +2917,64 @@
     frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0" title="분석숏츠" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
     modal.hidden = false;
   }
+  function watchMode() {
+    var el = function (id) { return document.getElementById(id); };
+    var all = [], list = [], cur = 0, tab = "";
+    // League code in a match link (경기판 sends it) -> the channel shown first.
+    var wanted = { KBL: "KBL 공식", WKBL: "WKBL 공식", KLEAGUE: "K리그 공식", KLEAGUE2: "K리그 공식", KBO: "KBO 공식" }[
+      (new URLSearchParams(window.location.search || "").get("league") || "").trim().toUpperCase()] || "";
+    function day(iso) {
+      var d = new Date(iso);
+      return isNaN(d) ? "" : d.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+    }
+    function show(i, play) {
+      cur = (i + list.length) % list.length;
+      var it = list[cur];
+      var id = /^[A-Za-z0-9_-]{6,20}$/.test(it.video_id) ? it.video_id : "";
+      el("sqWatchScreen").innerHTML = play && id
+        ? '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0" title="' + esc(it.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'
+        : '<button type="button" aria-label="' + esc(it.title) + ' 재생"><img alt="" src="' + esc(it.thumb) + '"><span class="sq-watch-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l15 9-15 9z"/></svg></span></button>';
+      el("sqWatchTitle").textContent = it.title;
+      el("sqWatchMeta").textContent = [it.channel, day(it.published)].filter(Boolean).join(" · ");
+      el("sqWatchGrid").querySelectorAll("[data-i]").forEach(function (c) {
+        if (Number(c.getAttribute("data-i")) === cur) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current");
+      });
+    }
+    function pick(name) {
+      tab = name;
+      list = all.filter(function (it) { return !tab || it.channel === tab; });
+      el("sqWatchTabs").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-ch") === tab)); });
+      el("sqWatchGrid").innerHTML = list.map(function (it, i) {
+        return '<button type="button" class="sq-yt-card" data-i="' + i + '"><img class="sq-yt-thumb" loading="lazy" alt="" src="' + esc(it.thumb) + '">' +
+          '<span class="sq-yt-cap">' + esc(it.title) + '</span><span class="sq-yt-ch">' + esc(it.channel) + '</span></button>';
+      }).join("");
+      show(0, false);
+    }
+    function fail() { el("sqWatch").hidden = true; el("sqWatchEmpty").hidden = false; }
+    el("sqWatchScreen").addEventListener("click", function () { if (list.length) show(cur, true); });
+    el("sqWatchPrev").addEventListener("click", function () { if (list.length) show(cur - 1, true); });
+    el("sqWatchNext").addEventListener("click", function () { if (list.length) show(cur + 1, true); });
+    el("sqWatchCreate").addEventListener("click", function () { el("openCreateTopBtn").click(); });
+    el("sqWatchTabs").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-ch]");
+      if (b) pick(b.getAttribute("data-ch"));
+    });
+    el("sqWatchGrid").addEventListener("click", function (e) {
+      var c = e.target.closest("[data-i]");
+      if (!c) return;
+      show(Number(c.getAttribute("data-i")), true);
+      el("sqWatchScreen").scrollIntoView({ block: "nearest" });
+    });
+    fetch("/api/shorts/youtube?limit=60").then(function (r) { return r.json(); }).then(function (d) {
+      all = (d && Array.isArray(d.items)) ? d.items : [];
+      if (!all.length) { fail(); return; }
+      var names = all.map(function (it) { return it.channel; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+      el("sqWatchTabs").innerHTML = [""].concat(names).map(function (c) {
+        return '<button type="button" data-ch="' + esc(c) + '">' + (c ? esc(c.replace(" 공식", "")) : "전체") + '</button>';
+      }).join("");
+      pick(names.indexOf(wanted) >= 0 ? wanted : "");
+    }).catch(fail);
+  }
   document.getElementById("sqYtClose").addEventListener("click", closeModal);
   modal.addEventListener("click", function (e) { if (e.target === modal) closeModal(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) closeModal(); });
@@ -2860,6 +2982,7 @@
     var card = e.target.closest ? e.target.closest("[data-yt-id]") : null;
     if (card) openVideo(card.getAttribute("data-yt-id"));
   });
+  if (document.body.classList.contains("sq-watch")) { watchMode(); return; }
   fetch("/api/shorts/youtube").then(function (r) { return r.json(); }).then(function (d) {
     var items = (d && d.enabled && Array.isArray(d.items)) ? d.items : [];
     if (!items.length) return;
