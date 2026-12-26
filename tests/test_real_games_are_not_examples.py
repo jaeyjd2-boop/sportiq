@@ -46,6 +46,9 @@ class SavedFinalTests(unittest.TestCase):
         env = patch.dict(os.environ, {"SPORTIQ_PRO_HUB_DB": os.path.join(tempfile.mkdtemp(), "hub.db")})
         env.start()
         self.addCleanup(env.stop)
+        league = patch("app.sportiq_lounge_router._fetch_official_kr_schedule_v4710", return_value=(None, ""))
+        self.league = league.start()
+        self.addCleanup(league.stop)
         dls.reset_domestic_live_caches()
         self.addCleanup(dls.reset_domestic_live_caches)
 
@@ -76,6 +79,21 @@ class SavedFinalTests(unittest.TestCase):
         y = self.pending("KB스타즈", "BNK썸")
         dls.apply_domestic_last_known_guard([y], datetime(2026, 12, 22, 12, tzinfo=KST))
         self.assertEqual((y["home_score"], y["status_badge"]), (0, "종료·집계중"))
+
+    def test_game_the_hub_never_finished_gets_the_league_score(self):
+        self.league.return_value = ([
+            {"date": "2026-12-14", "home": "하나은행", "away": "신한은행", "hs": 60, "as": 50},
+            {"date": "2026-12-21", "home": "하나은행", "away": "신한은행", "hs": 47, "as": 72},
+        ], "WKBL 공식 일정·결과")
+        x = self.pending("하나은행", "신한은행")
+        self.assertEqual(dls.apply_domestic_last_known_guard([x], datetime(2026, 12, 21, 12, tzinfo=KST)), 1)
+        self.assertEqual((x["home_score"], x["away_score"], x["status_badge"], x["period_scores"]), (47, 72, "종료", ""))
+
+    def test_league_game_without_a_result_stays_pending(self):
+        self.league.return_value = ([{"date": "2026-12-21", "home": "하나은행", "away": "신한은행", "hs": None, "as": None}], "")
+        x = self.pending("하나은행", "신한은행")
+        dls.apply_domestic_last_known_guard([x], datetime(2026, 12, 21, 12, tzinfo=KST))
+        self.assertEqual((x["home_score"], x["status_badge"]), (0, "종료·집계중"))
 
 
 if __name__ == "__main__":
