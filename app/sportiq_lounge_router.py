@@ -22754,6 +22754,14 @@ def _fetch_official_kr_schedule_v4710(cu: str) -> Tuple[Optional[List[Dict[str, 
     return None, ""
 
 
+def warm_official_kr_schedules(max_age: float = 1800.0) -> None:
+    """Keep the four domestic season schedules in memory for pages that must not wait for a fetch."""
+    for cu in ("KBL", "WKBL", "VLEAGUE_M", "VLEAGUE_W"):
+        hit = _KR_SCHED_CACHE_V4710.get(cu)
+        if not hit or time.monotonic() - hit[0] > max_age:
+            _fetch_official_kr_schedule_v4710(cu)
+
+
 @router.get("/v1/broadcasts/vleague")
 def vleague_broadcasts_v4710(date: str = "") -> Dict[str, Any]:
     """Official per-match channels for V-League games on one KST date (YYYY-MM-DD), from KOVO's schedule.

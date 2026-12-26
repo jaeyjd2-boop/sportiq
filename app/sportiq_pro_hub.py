@@ -1145,8 +1145,8 @@ def page_tools_index(request: Request) -> HTMLResponse:
         '<strong style="color:#ffd166">📊 SportIQ 실측 검증 지표</strong> · '
         f'수집 매치 <strong>{matches_cnt}건</strong> · '
         f'자동 정산 완료 픽 <strong>{settled_cnt}건</strong> · '
-        f'누적 3줄 퀵 픽 <strong>{picks_cnt}건</strong> · '
-        f'실측 팬 투표 <strong>{votes_cnt}표</strong>'
+        f'누적 3줄 퀵 픽 <strong>{picks_cnt}건</strong>'
+        + (f' · 실측 팬 투표 <strong>{votes_cnt}표</strong>' if votes_cnt else '') +
         '</div>'
         '<div style="display:flex;flex-wrap:wrap;gap:8px">'
         '<a class="ph-btn sec" href="/matches" style="min-height:32px;padding:6px 12px;font-size:.84rem">🏟️ 매치 허브</a>'

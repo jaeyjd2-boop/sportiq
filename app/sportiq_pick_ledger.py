@@ -2012,6 +2012,7 @@ def _date_list_warm_loop() -> None:
     while True:
         try:
             from app import sportiq_lounge_router as lr_mod
+            lr_mod.warm_official_kr_schedules()
             lr_mod.warm_date_lists()
         except Exception:
             pass

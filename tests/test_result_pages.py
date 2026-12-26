@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sitemap_util import all_locs  # noqa: E402
 
 from app import sportiq_datacenter as dc  # noqa: E402
+from app import sportiq_lounge_router as lr  # noqa: E402
 from app import sportiq_results_pages as rp  # noqa: E402
 from app import sportiq_seo as seo  # noqa: E402
 from app import sportiq_team_pages as tp  # noqa: E402
@@ -58,6 +59,10 @@ def fake_fetch(url, timeout=6):
 
 class ResultPagesTests(unittest.TestCase):
     def setUp(self):
+        # Domestic schedules another test left in memory would add games to these pages.
+        domestic = patch.dict(lr._KR_SCHED_CACHE_V4710, {}, clear=True)
+        domestic.start()
+        self.addCleanup(domestic.stop)
         tp._CACHE.clear()
         rp._MEM.clear()
         rp._ensure_table()
