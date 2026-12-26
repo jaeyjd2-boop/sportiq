@@ -2007,6 +2007,17 @@ def _ledger_settlement_loop() -> None:
         time.sleep(60)
 
 
+def _date_list_warm_loop() -> None:
+    time.sleep(15)
+    while True:
+        try:
+            from app import sportiq_lounge_router as lr_mod
+            lr_mod.warm_date_lists()
+        except Exception:
+            pass
+        time.sleep(60)
+
+
 @router.on_event("startup")
 def _start_ledger_settlement_daemon() -> None:
     if not _ledger_daemon_enabled() or _DAEMON_STARTED[0]:
@@ -2016,3 +2027,4 @@ def _start_ledger_settlement_daemon() -> None:
             return
         _DAEMON_STARTED[0] = True
         threading.Thread(target=_ledger_settlement_loop, name="pick-ledger-settle", daemon=True).start()
+        threading.Thread(target=_date_list_warm_loop, name="date-list-warm", daemon=True).start()
